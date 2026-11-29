@@ -11,6 +11,7 @@ schema: spec-driven
 context: |
   language: Japanese
   proposal.md, design.md, tasks.mdは日本語で作成してください。
+skillsScope: project
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
