@@ -78,7 +78,7 @@
     - アプリの一時ディレクトリに `irodori-ref-*.wav` が残らない
 - [ ] 7.2 `lame_enc_ffi.xcframework` を置かずに iOS をビルドし、MP3 と WAV の参照音声で読み上げる
   - 確認: MP3 は `scripts/build_lame_ios.sh` を案内するエラーになり、WAV は読み上げられる
-- [ ] 7.3 macOS と Windows で、MP3 のエクスポートと、audio.cpp の variant での MP3 の参照音声が、これまでどおり動く
+- [x] 7.3 macOS と Windows で、MP3 のエクスポートと、audio.cpp の variant での MP3 の参照音声が、これまでどおり動く
   - 確認: エクスポートした MP3 が再生でき、v3 で MP3 の参照音声の読み上げができる
 
 ## 8. 最終確認
