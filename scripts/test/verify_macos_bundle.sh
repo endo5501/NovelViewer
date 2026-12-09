@@ -23,7 +23,8 @@ EXPECTED_DYLIBS="libaudiocpp_ffi.dylib
 liblame_enc_ffi.dylib
 libonnxruntime.dylib
 libpiper_plus.dylib
-libqwen3_tts_ffi.dylib"
+libqwen3_tts_ffi.dylib
+libspeech_cpp.dylib"
 
 pass=0
 fail=0
