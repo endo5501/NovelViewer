@@ -500,6 +500,18 @@ void main() {
       });
     });
 
+    test('a caption of only spaces is no caption on v5', () {
+      // speech.cpp strips the instructions and then refuses a caption scale
+      // with nothing to guide, so the memo's blank caption must not reach it.
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', caption: ' 　\n');
+
+      final request = models.single.requests.single;
+      expect(request.strings.keys, ['voice']);
+      expect(request.floats, isEmpty);
+    });
+
     test('every piece of a long sentence gets the same guidance', () {
       final engine = engineWith(
         _FakeModel.new,
