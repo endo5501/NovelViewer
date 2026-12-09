@@ -141,12 +141,11 @@ enum IrodoriModelVariant {
   /// only the size is pinned.
   final String? sha256;
 
-  /// The reference-voice extensions this variant's runtime reads, in lower
-  /// case. speech.cpp reads WAVE files and nothing else.
-  Set<String> get referenceExtensions => switch (runtime) {
-    IrodoriRuntime.audioCpp => VoiceReferenceService.supportedExtensions,
-    IrodoriRuntime.speechCpp => const {'.wav'},
-  };
+  /// The reference-voice extensions this variant accepts, in lower case. The
+  /// same on every runtime: speech.cpp reads WAVE only, so an MP3 is written
+  /// as a WAVE before it is given (`mp3-reference-decoding`).
+  Set<String> get referenceExtensions =>
+      VoiceReferenceService.supportedExtensions;
 
   /// The URL the GGUF is downloaded from.
   String get downloadUrl => sourceUrl == null

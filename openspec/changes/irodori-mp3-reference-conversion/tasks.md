@@ -52,7 +52,7 @@
 - [x] 5.1 `irodori_model_variant_test.dart` と、一覧・ピッカー・保存済みの選択の解決のテストを、spec `voice-reference-library` に合わせて先に書き換える
   - 書き換える内容: speech.cpp の variant でも `.mp3` を受け付ける。iOS で保存済みの MP3 がそのまま使われる
   - 確認: 書き換えたテストが失敗する。ここでコミットする
-- [ ] 5.2 `IrodoriModelVariant.referenceExtensions` の実行系による分岐をなくす（design D5）
+- [x] 5.2 `IrodoriModelVariant.referenceExtensions` の実行系による分岐をなくす（design D5）
   - 確認: 5.1 のテストと、既存の TTS のテストが通る
 
 ## 6. iOS 向けに LAME をビルドする
