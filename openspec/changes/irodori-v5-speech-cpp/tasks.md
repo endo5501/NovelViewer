@@ -4,7 +4,7 @@
 
 ## 1. speech.cpp を v0.15.0 に上げる
 
-- [ ] 1.1 `third_party/speech.cpp` をタグ `v0.15.0`（`13bb86b`）に合わせ、入れ子の ggml も更新する（design D2）
+- [x] 1.1 `third_party/speech.cpp` をタグ `v0.15.0`（`13bb86b`）に合わせ、入れ子の ggml も更新する（design D2）
   - 確認: `git submodule status` が `13bb86b` を指し、`git -C third_party/speech.cpp status --porcelain` が空である
 - [ ] 1.2 `scripts/build_speech_ios.sh` で xcframework を作り直す
   - 確認:
