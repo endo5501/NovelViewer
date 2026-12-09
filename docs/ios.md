@@ -217,6 +217,7 @@ fvm flutter drive --profile --driver=test_driver/integration_test.dart \
 - 実機の前提（Rosetta、ローカルネットワークの許可、profile ビルド）は Piper の合成テストと同じです。
 - 結果はホストの `build/integration_response_data.json` に出力されます。実行ごとに上書きされるので、量子化ごとに別名でコピーしてください。端末の `Documents/benchmarks/` にもレポートと、参照音声と各文の WAV が保存されます。ただし、実行が終わるとアプリと一緒に消えます。端末のファイルが残るのは、強制終了されてアプリが削除されなかった場合だけです。
 - モデル（Q4_K 約 0.9GB、Q8_0 約 1.2GB、F16 約 1.9GB）は、実行のたびに `Documents/models/speech-cpp/` へ取得されます。
+- v5 Small は `SPEECH_CPP_VARIANT=v5_q8_0` で計測します（Q8_0 約 1.7GB、`Documents/models/speech-cpp/Irodori-TTS-v5-Small/` に取得）。アプリの既定値と同じく、step 数 40 と、参照音声があるときは speaker の scale 5.0 を渡します。判定の基準は v4.1 MF と同じです。
 - 実行が終わったらアプリが消えているので、`scripts/build_app.sh ios` で作った release ビルドを `xcrun devicectl device install app` でインストールし直します。そのうえで、アプリを起動する前に、バックアップを `xcrun devicectl device copy to`（`--domain-type appDataContainer`）で `Documents/NovelViewer`・`Library/Application Support`・`Library/Preferences` に書き戻します。
 - Simulator では framework を開いてバージョンを読むだけで、モデルの取得と合成は行いません。Simulator の Metal では、モデルの読み込み中にプロセスが止められるためです。
 

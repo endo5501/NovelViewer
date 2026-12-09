@@ -15,10 +15,18 @@ import 'package:crypto/crypto.dart' as crypto;
 
 import '../piper/piper_ios_report.dart';
 
-/// The Hugging Face repository the models come from, pinned by revision: it is
-/// not ours, so the branch may move under us.
-const speechCppModelRepository = 'sakasegawa/Irodori-TTS-v4.1-Small-MF-GGUF';
-const speechCppModelRevision = '9db7da1bec3d1069ef8e29732e0497be60c7b047';
+/// The Hugging Face repositories the models come from, each pinned by
+/// revision: they are not ours, so a branch may move under us.
+const _mfRepository = 'sakasegawa/Irodori-TTS-v4.1-Small-MF-GGUF';
+const _mfRevision = '9db7da1bec3d1069ef8e29732e0497be60c7b047';
+const _v5Repository = 'sakasegawa/Irodori-TTS-v5-Small-GGUF';
+const _v5Revision = '2ee8d8a2446038ea34ef09d55f5c0ad51251af33';
+
+/// The app's default step count and speaker guidance scale
+/// (`SettingsRepository`), sent to v5 as the app sends them
+/// (irodori-v5-speech-cpp design D5, D8).
+const _appDefaultSteps = 40;
+const _appDefaultSpeakerScale = 5.0;
 
 /// The least headroom (`os_proc_available_memory`) a run may leave, design D8.
 const minHeadroomBytes = 512 * 1024 * 1024;
@@ -26,8 +34,9 @@ const minHeadroomBytes = 512 * 1024 * 1024;
 /// The long sentence's real-time factor must stay below this, design D8.
 const maxLongRtf = 1.0;
 
-/// Irodori-TTS v4.1 Small MF in one quantization. The names are the values
-/// passed with `--dart-define=SPEECH_CPP_VARIANT=`.
+/// Irodori-TTS v4.1 Small MF in one quantization, or v5 Small in the Q8_0 the
+/// app downloads. The names are the values passed with
+/// `--dart-define=SPEECH_CPP_VARIANT=`.
 // ignore: constant_identifier_names
 enum SpeechCppVariant {
   // ignore: constant_identifier_names
@@ -46,21 +55,44 @@ enum SpeechCppVariant {
     fileName: 'Irodori-TTS-866M-MF-v4.1-F16.gguf',
     bytes: 1920321792,
     sha256: 'e237dc3eefe469b8bba87872beacf12fb7fe00dbdf85767edca8ec04ab910d13',
+  ),
+  // ignore: constant_identifier_names
+  v5_q8_0(
+    fileName: 'Irodori-TTS-1.3B-v5-Q8_0.gguf',
+    bytes: 1658369632,
+    sha256: 'b7e32a22df96c0de6c720b8f1fefcb44e4f4f2660e8e55d1ca310e703ac6cda7',
+    repository: _v5Repository,
+    revision: _v5Revision,
+    modelDirName: 'Irodori-TTS-v5-Small',
+    acceptsGuidance: true,
   );
 
   const SpeechCppVariant({
     required this.fileName,
     required this.bytes,
     required this.sha256,
+    this.repository = _mfRepository,
+    this.revision = _mfRevision,
+    this.modelDirName = 'Irodori-TTS-v4.1-Small-MF',
+    this.acceptsGuidance = false,
   });
 
   final String fileName;
   final int bytes;
   final String sha256;
+  final String repository;
+  final String revision;
+
+  /// The directory under the measurement's models directory holding this
+  /// file.
+  final String modelDirName;
+
+  /// Whether the model takes the step count and the guidance scales. MF does
+  /// not: speech.cpp refuses them for it.
+  final bool acceptsGuidance;
 
   Uri get downloadUrl => Uri.parse(
-    'https://huggingface.co/$speechCppModelRepository/resolve/'
-    '$speechCppModelRevision/$fileName',
+    'https://huggingface.co/$repository/resolve/$revision/$fileName',
   );
 
   static SpeechCppVariant parse(String value) {
@@ -74,6 +106,27 @@ enum SpeechCppVariant {
     );
   }
 }
+
+/// The int and float options of one measured request.
+typedef SpeechCppRequestOptions = ({
+  Map<String, int> ints,
+  Map<String, double> floats,
+});
+
+/// The options the app would send [variant] for a request in [voice] (`none`
+/// for no reference) with its default settings and no caption, so the
+/// measurement times what the reader gets.
+SpeechCppRequestOptions speechCppRequestOptions(
+  SpeechCppVariant variant, {
+  required String voice,
+  required int seed,
+}) => (
+  ints: {'seed': seed, if (variant.acceptsGuidance) 'steps': _appDefaultSteps},
+  floats: {
+    if (variant.acceptsGuidance && voice != 'none')
+      'cfg_scale_speaker': _appDefaultSpeakerScale,
+  },
+);
 
 /// Whether the app at [executablePath] runs in the iOS Simulator.
 ///
