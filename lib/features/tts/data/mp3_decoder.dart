@@ -80,10 +80,10 @@ typedef _FreePcmDart = void Function(Pointer<Int16>);
 /// decoding never touches the encoder's global state.
 class LameDecoderBindings {
   LameDecoderBindings(DynamicLibrary library)
-    : decode = library.lookupFunction<_DecodeC, _DecodeDart>(
+    : _decode = library.lookupFunction<_DecodeC, _DecodeDart>(
         'lame_enc_decode_mp3',
       ),
-      freePcm = library.lookupFunction<_FreePcmC, _FreePcmDart>(
+      _freePcm = library.lookupFunction<_FreePcmC, _FreePcmDart>(
         'lame_enc_free_pcm',
       );
 
@@ -131,8 +131,8 @@ class LameDecoderBindings {
         _ => 'scripts/build_lame_$operatingSystem.sh',
       };
 
-  final _DecodeDart decode;
-  final _FreePcmDart freePcm;
+  final _DecodeDart _decode;
+  final _FreePcmDart _freePcm;
 }
 
 /// Decodes MP3 files to PCM (spec `mp3-reference-decoding`).
@@ -166,7 +166,7 @@ class Mp3Decoder {
       final numChannels = arena<Int32>();
       final error = arena<Char>(_errorSize);
 
-      final status = _bindings.decode(
+      final status = _bindings._decode(
         input,
         bytes.length,
         pcm,
@@ -190,7 +190,7 @@ class Mp3Decoder {
           samples: samples,
         );
       } finally {
-        _bindings.freePcm(pcm.value);
+        _bindings._freePcm(pcm.value);
       }
     });
   }

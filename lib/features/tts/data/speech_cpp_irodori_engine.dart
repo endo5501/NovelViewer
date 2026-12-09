@@ -68,10 +68,13 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
        _random = random ?? Random();
 
   /// Loads models through the speech.cpp framework the app embeds.
-  factory SpeechCppIrodoriEngine.open() {
+  factory SpeechCppIrodoriEngine.open({
+    String Function(String mp3Path)? convertMp3,
+  }) {
     final bindings = SpeechCppNativeBindings.open();
     return SpeechCppIrodoriEngine(
       loadModelAt: (path) => _NativeModel(SpeechCppModel.load(bindings, path)),
+      convertMp3: convertMp3,
     );
   }
 

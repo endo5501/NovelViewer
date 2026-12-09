@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
+import 'package:novel_viewer/shared/utils/temp_directory_utils.dart';
 import 'package:path/path.dart' as p;
 
 import 'irodori_model_spec_installer.dart';
@@ -22,7 +24,9 @@ class TtsSession {
     Logger? logger,
     Duration modelLoadTimeout = const Duration(seconds: 120),
     IrodoriModelSpecInstaller? irodoriSpecInstaller,
+    Future<Directory> Function() temporaryDirectory = ensureTemporaryDirectory,
   }) : _isolate = isolate,
+       _temporaryDirectory = temporaryDirectory,
        _log = logger ?? Logger('tts.session'),
        _irodoriSpecInstaller =
            irodoriSpecInstaller ?? IrodoriModelSpecInstaller(),
@@ -31,6 +35,10 @@ class TtsSession {
   final TtsIsolate _isolate;
   final Logger _log;
   final IrodoriModelSpecInstaller _irodoriSpecInstaller;
+
+  /// Where speech.cpp's worker writes an MP3 reference as a WAVE. Found here
+  /// because the worker isolate cannot reach path_provider (design D4).
+  final Future<Directory> Function() _temporaryDirectory;
 
   /// Backstop for a worker that stays alive but never replies (e.g. stuck in a
   /// native load). Worker *death* is handled deterministically via
@@ -52,6 +60,19 @@ class TtsSession {
   StreamSubscription<TtsIsolateResponse>? _deathWatch;
 
   bool get modelLoaded => _modelLoaded;
+
+  /// The temporary directory, or null when it cannot be found. The model is
+  /// loaded either way: only an MP3 reference needs it, and that one then
+  /// fails with its own error when it is used.
+  Future<String?> _referenceTempDir() async {
+    try {
+      return (await _temporaryDirectory()).path;
+    } catch (e) {
+      _log.warning('No temporary directory for MP3 references: $e');
+      return null;
+    }
+  }
+
   bool get disposed => _disposed;
 
   /// Why the most recent [synthesize] failed, or `null` if it succeeded or the
@@ -165,6 +186,11 @@ class TtsSession {
           if (runtime == IrodoriRuntime.audioCpp) {
             await _irodoriSpecInstaller.install(config.modelDir);
           }
+          // audio.cpp reads MP3 itself; speech.cpp is given a WAVE written
+          // from it.
+          final referenceTempDir = runtime == IrodoriRuntime.speechCpp
+              ? await _referenceTempDir()
+              : null;
           // Duration correction is the exception to load-time minimalism: it is
           // calibrated per variant, so it travels with the load rather than
           // with each request.
@@ -179,6 +205,7 @@ class TtsSession {
             engineType: TtsEngineType.irodori,
             durationCorrection: config.variant.needsDurationCorrection,
             irodoriRuntime: config.variant.runtime,
+            referenceTempDir: referenceTempDir,
           );
       }
       final success = await completer.future.timeout(

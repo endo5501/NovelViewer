@@ -44,7 +44,7 @@
   - 確認: テストが失敗する。ここでコミットする
 - [x] 4.2 エンジンに変換関数を注入できるようにし、`_voiceFor()` で `.mp3` のときに通す
   - 確認: 4.1 のテストと、既存の `speech_cpp_irodori_engine_test.dart` が通る
-- [ ] 4.3 `TtsSession` がモデルを読み込むときに、`ensureTemporaryDirectory()` で一時ディレクトリを確保し、読み込みのメッセージで worker に渡す（design D4）。先にテストを書く
+- [x] 4.3 `TtsSession` がモデルを読み込むときに、`ensureTemporaryDirectory()` で一時ディレクトリを確保し、読み込みのメッセージで worker に渡す（design D4）。先にテストを書く
   - 確認: `tts_session_test.dart` と `tts_isolate_test.dart` で、speech.cpp の variant の読み込みに一時ディレクトリのパスが渡ることを確かめるテストが通る
 
 ## 5. 受け付ける拡張子をそろえる
