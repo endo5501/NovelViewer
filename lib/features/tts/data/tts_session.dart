@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:logging/logging.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
+import 'irodori_model_variant.dart';
 import 'package:novel_viewer/shared/utils/temp_directory_utils.dart';
 import 'package:path/path.dart' as p;
 

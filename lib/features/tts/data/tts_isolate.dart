@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:logging/logging.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
+import 'irodori_model_variant.dart';
 import 'package:path/path.dart' as p;
 
 import 'audiocpp_native_bindings.dart';

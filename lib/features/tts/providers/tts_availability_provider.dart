@@ -23,7 +23,7 @@ final ttsSupportedProvider = Provider<bool>(
 /// them.
 ///
 /// On iOS this is Piper and Irodori-TTS: Qwen3-TTS has no iOS library, and
-/// Irodori-TTS runs there on speech.cpp ([irodoriRuntimeProvider]). The
+/// Irodori-TTS runs there on speech.cpp ([irodoriLineupProvider]). The
 /// voice-reference UI comes with Irodori-TTS, without the parts iOS lacks
 /// (the voice library feature providers below).
 final supportedTtsEnginesProvider = Provider<List<TtsEngineType>>((ref) {
@@ -41,10 +41,9 @@ final ttsAudioExportSupportedProvider = Provider<bool>(
   (ref) => ref.watch(platformCapabilitiesProvider).ttsAudioExport,
 );
 
-/// The runtime Irodori-TTS runs on here, which decides the model variants
-/// offered (`irodori-model-variant`).
-final irodoriRuntimeProvider = Provider<IrodoriRuntime>(
-  (ref) => ref.watch(platformCapabilitiesProvider).irodoriRuntime,
+/// The Irodori-TTS variants offered here (`irodori-model-variant`).
+final irodoriLineupProvider = Provider<IrodoriLineup>(
+  (ref) => ref.watch(platformCapabilitiesProvider).irodoriLineup,
 );
 
 /// Whether a reference voice can be recorded with the microphone here.

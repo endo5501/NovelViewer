@@ -12,7 +12,6 @@ import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 import 'package:novel_viewer/features/tts/data/tts_language.dart';
 import 'package:novel_viewer/features/tts/data/tts_session.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 
 class _LoadModelCall {
   _LoadModelCall({

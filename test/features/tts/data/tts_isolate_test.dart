@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 import 'package:novel_viewer/features/tts/data/tts_language.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 
 /// Fake abort handle that records lifecycle calls, so the F111 handle behaviour
 /// can be verified without the native library.
