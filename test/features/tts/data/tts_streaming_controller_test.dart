@@ -90,6 +90,7 @@ class _FakeTtsIsolate implements TtsIsolate {
     String? embeddingCacheDir,
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
+    String? referenceTempDir,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
