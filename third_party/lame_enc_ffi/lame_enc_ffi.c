@@ -75,6 +75,10 @@ static pthread_mutex_t decode_lock = PTHREAD_MUTEX_INITIALIZER;
 /* Bytes handed to mpglib per call, and samples it may return per channel for
  * one frame (1,152 for MPEG-1 Layer III; more room costs nothing). */
 #define DECODE_CHUNK 4096
+/* Calls in a row that may return 0 while mpglib still makes progress: one
+ * for a skipped Xing frame, one for the first header parsed, and one more to
+ * be sure it is empty. */
+#define DRAIN_IDLE_MAX 3
 #define DECODE_FRAME_MAX 4608
 
 static void set_error(char* error, size_t error_size, const char* message) {
@@ -173,10 +177,21 @@ static int decode_locked(const uint8_t* mp3, size_t mp3_size, pcm_buffer* out,
     /* A 0 above does not mean mpglib holds no complete frame: it may keep
      * several until it sees the end of the input. Once every byte has been
      * given, drain it until it has nothing left, as LAME's own frontend does
-     * at the end of a file. */
-    while (status == 0) {
+     * at the end of a file.
+     *
+     * A 0 here does not mean that either. mpglib returns 0 without decoding
+     * when it skips a Xing frame, and when it parses the first header, so a
+     * file short enough to be given in one chunk reaches its first frame only
+     * on the third call. A run of DRAIN_IDLE_MAX zeros means it is empty. */
+    int idle = 0;
+    while (status == 0 && idle < DRAIN_IDLE_MAX) {
         int n = hip_decode1_headers(hip, chunk, 0, left, right, &info);
-        if (n <= 0) break;
+        if (n < 0) break;
+        if (n == 0) {
+            idle++;
+            continue;
+        }
+        idle = 0;
         if (out->channels == 0) {
             out->channels = info.stereo == 2 ? 2 : 1;
             *sample_rate = info.samplerate;
