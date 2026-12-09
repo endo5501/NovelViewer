@@ -14,7 +14,7 @@
 
 ## 2. デスクトップ向けに speech.cpp をビルドする
 
-- [ ] 2.1 `scripts/test/verify_speech_macos.sh` を、spec `speech-cpp-desktop-build` の検査項目で先に書く
+- [x] 2.1 `scripts/test/verify_speech_macos.sh` を、spec `speech-cpp-desktop-build` の検査項目で先に書く
   - 確認: dylib が無い状態で実行すると、ビルドスクリプトを案内して非ゼロで終了する
 - [ ] 2.2 `scripts/build_speech_macos.sh` を書く（design D3）
   - 確認:
