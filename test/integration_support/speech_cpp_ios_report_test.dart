@@ -92,6 +92,28 @@ void main() {
       expect(SpeechCppVariant.parse('q4_k'), SpeechCppVariant.q4_k);
       expect(SpeechCppVariant.parse('q8_0'), SpeechCppVariant.q8_0);
       expect(SpeechCppVariant.parse('f16'), SpeechCppVariant.f16);
+      expect(SpeechCppVariant.parse('v5_q8_0'), SpeechCppVariant.v5_q8_0);
+    });
+
+    test('pins v5 Small Q8_0 to the file the app downloads', () {
+      const variant = SpeechCppVariant.v5_q8_0;
+      expect(variant.fileName, 'Irodori-TTS-1.3B-v5-Q8_0.gguf');
+      expect(variant.bytes, 1658369632);
+      expect(
+        variant.sha256,
+        'b7e32a22df96c0de6c720b8f1fefcb44e4f4f2660e8e55d1ca310e703ac6cda7',
+      );
+      expect(
+        variant.downloadUrl.toString(),
+        'https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-GGUF/'
+        'resolve/2ee8d8a2446038ea34ef09d55f5c0ad51251af33/'
+        'Irodori-TTS-1.3B-v5-Q8_0.gguf',
+      );
+    });
+
+    test('keeps each model in a directory of its own', () {
+      expect(SpeechCppVariant.f16.modelDirName, 'Irodori-TTS-v4.1-Small-MF');
+      expect(SpeechCppVariant.v5_q8_0.modelDirName, 'Irodori-TTS-v5-Small');
     });
 
     test('an unknown value names the choices', () {
@@ -105,6 +127,40 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('speechCppRequestOptions', () {
+    test('MF is sent the seed only', () {
+      final options = speechCppRequestOptions(
+        SpeechCppVariant.f16,
+        voice: 'ref',
+        seed: 1,
+      );
+      expect(options.ints, {'seed': 1});
+      expect(options.floats, isEmpty);
+    });
+
+    test('v5 with a reference is sent what the app sends by default', () {
+      // The app's defaults: 40 steps and a speaker scale of 5.0, the scale
+      // only when a reference voice is set.
+      final options = speechCppRequestOptions(
+        SpeechCppVariant.v5_q8_0,
+        voice: 'ref',
+        seed: 1,
+      );
+      expect(options.ints, {'seed': 1, 'steps': 40});
+      expect(options.floats, {'cfg_scale_speaker': 5.0});
+    });
+
+    test('v5 without a reference is sent no speaker scale', () {
+      final options = speechCppRequestOptions(
+        SpeechCppVariant.v5_q8_0,
+        voice: 'none',
+        seed: 1,
+      );
+      expect(options.ints, {'seed': 1, 'steps': 40});
+      expect(options.floats, isEmpty);
     });
   });
 
