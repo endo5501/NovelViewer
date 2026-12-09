@@ -1,6 +1,7 @@
 #ifndef LAME_ENC_FFI_H
 #define LAME_ENC_FFI_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -33,6 +34,23 @@ LAME_ENC_API int lame_enc_flush(uint8_t* mp3_buf, int mp3_buf_size);
 
 // Close the encoder and free resources.
 LAME_ENC_API void lame_enc_close(void);
+
+// Decode a whole MP3 file held in memory to 16-bit PCM.
+// mp3 / mp3_size: the file's bytes. A leading ID3v2 tag and a trailing ID3v1
+// tag are skipped.
+// On success returns 0 and sets *pcm to a buffer of *num_frames frames, each
+// holding *num_channels interleaved samples, which the caller frees with
+// lame_enc_free_pcm(). On failure returns a negative value, sets *pcm to NULL
+// and writes the reason, NUL-terminated, to error (error_size bytes).
+// Independent of the encoder above. Calls are serialized internally, since
+// mpglib decodes through a static buffer.
+LAME_ENC_API int lame_enc_decode_mp3(const uint8_t* mp3, size_t mp3_size,
+                                     int16_t** pcm, size_t* num_frames,
+                                     int* sample_rate, int* num_channels,
+                                     char* error, size_t error_size);
+
+// Free a buffer returned by lame_enc_decode_mp3(). NULL is ignored.
+LAME_ENC_API void lame_enc_free_pcm(int16_t* pcm);
 
 #ifdef __cplusplus
 }

@@ -16,11 +16,11 @@
 
 ## 2. `lame_enc_ffi` に MP3 のデコードを足す（デスクトップ）
 
-- [ ] 2.1 `lame_enc_decode_mp3` / `lame_enc_free_pcm` の Dart バインディングと、MP3 のバイト列を PCM にデコードする Dart の関数について、失敗するテストを先に書く（design D2）
+- [x] 2.1 `lame_enc_decode_mp3` / `lame_enc_free_pcm` の Dart バインディングと、MP3 のバイト列を PCM にデコードする Dart の関数について、失敗するテストを先に書く（design D2）
   - テストの内容: 1 のファイルそれぞれについて、サンプルレート、チャンネル数、サンプル数（ID3 付きはタグ無しと同じ数）を確かめる。読めないファイルと空のファイルでは、ファイル名と理由を含むエラーになることを確かめる
   - ライブラリが無い環境ではテストをスキップし、理由を表示する
   - 確認: `fvm flutter test` でそのテストが失敗し、ほかのテストは通る。ここでコミットする
-- [ ] 2.2 `third_party/lame_enc_ffi/lame_enc_ffi.{h,c}` に 2 つの関数を実装する。ID3v2 の読み飛ばし、末尾の ID3v1 の除去、左右の交互への並べ替えを含む。`scripts/build_lame_macos.sh` で dylib を作り直す
+- [x] 2.2 `third_party/lame_enc_ffi/lame_enc_ffi.{h,c}` に 2 つの関数を実装する。ID3v2 の読み飛ばし、末尾の ID3v1 の除去、左右の交互への並べ替えを含む。`scripts/build_lame_macos.sh` で dylib を作り直す
   - 確認: 2.1 のテストが macOS で通る。`nm -gU macos/Frameworks/liblame_enc_ffi.dylib` に 2 つの関数がある
 - [ ] 2.3 Windows で `scripts/build_lame_windows.bat` を実行し、2.1 のテストを走らせる
   - 確認: テストが通る（日本語を含むパスの MP3 を 1 つ含めて確かめる）

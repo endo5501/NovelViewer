@@ -31,7 +31,9 @@ void main() {
   setUpAll(() {
     if (skip != null) return;
     decoder = Mp3Decoder(
-      LameDecoderBindings(DynamicLibrary.open(File(libraryPath!).absolute.path)),
+      LameDecoderBindings(
+        DynamicLibrary.open(File(libraryPath!).absolute.path),
+      ),
     );
   });
 
@@ -99,11 +101,7 @@ void main() {
         throwsA(
           isA<Mp3DecodeException>()
               .having((e) => e.toString(), 'message', contains('not_mp3.mp3'))
-              .having(
-                (e) => e.toString(),
-                'message',
-                contains('no MP3 frame'),
-              ),
+              .having((e) => e.toString(), 'message', contains('no MP3 frame')),
         ),
       );
     }, skip: skip);
