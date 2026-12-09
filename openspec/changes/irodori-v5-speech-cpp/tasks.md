@@ -36,7 +36,7 @@
   - プラットフォームごとのビルドスクリプトの案内
   - 小数のオプションの設定
   - 確認: 新しいテストが失敗する。ここでコミットする
-- [ ] 3.2 ライブラリ名、案内、`speech_request_set_float` の束縛と `newRequest` の `floats` を実装する（design D4）
+- [x] 3.2 ライブラリ名、案内、`speech_request_set_float` の束縛と `newRequest` の `floats` を実装する（design D4）
   - 確認:
     - 3.1 のテストが通る
     - macOS で、`libspeech_cpp.dylib` を開いて `speech_version()` が `0.15.0` を返す（ライブラリが無いときはスキップするテスト）
