@@ -62,7 +62,7 @@
 
 ## 5. v5 の合成
 
-- [ ] 5.1 `speech_cpp_irodori_engine_test.dart` に、次のテストを先に書く（spec `irodori-speech-cpp-engine`、design D5 / D6）
+- [x] 5.1 `speech_cpp_irodori_engine_test.dart` に、次のテストを先に書く（spec `irodori-speech-cpp-engine`、design D5 / D6）
   - ガイダンスを受け付ける variant での `steps`、`cfg_scale_speaker`、`cfg_scale_instructions` の条件付きの設定
   - MF でのガイダンスの不使用（既存）
   - `readsTextTags` での括弧の置き換え（半角と全角）

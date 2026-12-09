@@ -90,6 +90,8 @@ class _FakeTtsIsolate implements TtsIsolate {
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
+    bool irodoriAcceptsGuidance = false,
+    bool irodoriReadsTextTags = false,
   }) {
     loadModelCalls.add(
       _LoadModelCall(

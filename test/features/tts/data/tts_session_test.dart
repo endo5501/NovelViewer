@@ -26,6 +26,8 @@ class _LoadModelCall {
     this.durationCorrection = false,
     this.irodoriRuntime = IrodoriRuntime.audioCpp,
     this.referenceTempDir,
+    this.irodoriAcceptsGuidance = false,
+    this.irodoriReadsTextTags = false,
   });
   final String modelDir;
   final TtsEngineType engineType;
@@ -38,6 +40,8 @@ class _LoadModelCall {
   final bool durationCorrection;
   final IrodoriRuntime irodoriRuntime;
   final String? referenceTempDir;
+  final bool irodoriAcceptsGuidance;
+  final bool irodoriReadsTextTags;
 }
 
 /// Records the model directories the session asks for a contract copy in.
@@ -100,6 +104,8 @@ class _FakeTtsIsolate implements TtsIsolate {
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
+    bool irodoriAcceptsGuidance = false,
+    bool irodoriReadsTextTags = false,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
@@ -114,6 +120,8 @@ class _FakeTtsIsolate implements TtsIsolate {
         durationCorrection: durationCorrection,
         irodoriRuntime: irodoriRuntime,
         referenceTempDir: referenceTempDir,
+        irodoriAcceptsGuidance: irodoriAcceptsGuidance,
+        irodoriReadsTextTags: irodoriReadsTextTags,
       ),
     );
     if (blockModelLoad) return;
@@ -465,6 +473,42 @@ void main() {
           expect(
             isolate.loadModelCalls.single.durationCorrection,
             variant.needsDurationCorrection,
+            reason: 'variant ${variant.storageKey}',
+          );
+          await session.dispose();
+        }
+      },
+    );
+
+    // Whether the engine sets the guidance options and replaces the text's
+    // brackets are properties of the model, so they travel with the load.
+    test(
+      'ensureModelLoaded sends the variant guidance and tag traits',
+      () async {
+        for (final variant in IrodoriModelVariant.values) {
+          final isolate = _FakeTtsIsolate();
+          final session = TtsSession(isolate: isolate);
+
+          await session.ensureModelLoaded(
+            IrodoriEngineConfig(
+              modelDir: '/i/${variant.storageKey}',
+              sampleRate: 48000,
+              variant: variant,
+              speakerGuidanceScale: 5.0,
+              captionGuidanceScale: 3.0,
+              numInferenceSteps: 40,
+            ),
+          );
+
+          final call = isolate.loadModelCalls.single;
+          expect(
+            call.irodoriAcceptsGuidance,
+            variant.acceptsGuidance,
+            reason: 'variant ${variant.storageKey}',
+          );
+          expect(
+            call.irodoriReadsTextTags,
+            variant.readsTextTags,
             reason: 'variant ${variant.storageKey}',
           );
           await session.dispose();

@@ -11,11 +11,12 @@ import 'package:novel_viewer/features/tts/data/tts_engine.dart';
 
 /// One synthesis request the fake model received.
 class _Request {
-  _Request(this.text, this.strings, this.ints);
+  _Request(this.text, this.strings, this.ints, this.floats);
 
   final String text;
   final Map<String, String> strings;
   final Map<String, int> ints;
+  final Map<String, double> floats;
 }
 
 /// Stands in for a speech.cpp model: records what it is asked and answers
@@ -45,9 +46,10 @@ class _FakeModel implements SpeechCppIrodoriModel {
     String text, {
     required Map<String, String> strings,
     required Map<String, int> ints,
+    required Map<String, double> floats,
     required bool Function() shouldStop,
   }) {
-    final request = _Request(text, strings, ints);
+    final request = _Request(text, strings, ints, floats);
     requests.add(request);
     final answer = respond;
     if (answer != null) return answer(request, shouldStop);
@@ -85,6 +87,8 @@ void main() {
     _FakeModel Function() model, {
     int maxPieceLength = 80,
     String Function(String mp3Path)? convertMp3,
+    bool acceptsGuidance = false,
+    bool readsTextTags = false,
   }) {
     final engine = SpeechCppIrodoriEngine(
       convertMp3: convertMp3,
@@ -97,7 +101,12 @@ void main() {
       maxPieceLength: maxPieceLength,
       minPauseSeconds: 0.3,
     );
-    engine.loadModel('/models/mf.gguf', abortHandleAddress: stopFlag.address);
+    engine.loadModel(
+      '/models/mf.gguf',
+      abortHandleAddress: stopFlag.address,
+      acceptsGuidance: acceptsGuidance,
+      readsTextTags: readsTextTags,
+    );
     return engine;
   }
 
@@ -106,13 +115,16 @@ void main() {
     String text, {
     String? refWavPath,
     String? caption,
+    double speakerGuidanceScale = 5.0,
+    double captionGuidanceScale = 3.0,
+    int numInferenceSteps = 40,
   }) => engine.synthesize(
     text,
     refWavPath: refWavPath,
     caption: caption,
-    speakerGuidanceScale: 5.0,
-    captionGuidanceScale: 3.0,
-    numInferenceSteps: 40,
+    speakerGuidanceScale: speakerGuidanceScale,
+    captionGuidanceScale: captionGuidanceScale,
+    numInferenceSteps: numInferenceSteps,
   );
 
   group('loading', () {
@@ -127,7 +139,12 @@ void main() {
       final engine = SpeechCppIrodoriEngine(loadModelAt: (_) => _FakeModel());
       expect(engine.isLoaded, isFalse);
 
-      engine.loadModel('/m.gguf', abortHandleAddress: stopFlag.address);
+      engine.loadModel(
+        '/m.gguf',
+        abortHandleAddress: stopFlag.address,
+        acceptsGuidance: false,
+        readsTextTags: false,
+      );
       engine.dispose();
 
       expect(engine.isLoaded, isFalse);
@@ -141,7 +158,12 @@ void main() {
 
     test('a reload frees the previous model', () {
       final engine = engineWith(_FakeModel.new);
-      engine.loadModel('/models/mf.gguf', abortHandleAddress: stopFlag.address);
+      engine.loadModel(
+        '/models/mf.gguf',
+        abortHandleAddress: stopFlag.address,
+        acceptsGuidance: false,
+        readsTextTags: false,
+      );
 
       expect(models.first.disposed, isTrue);
       expect(models.last.disposed, isFalse);
@@ -176,7 +198,12 @@ void main() {
       final engine = engineWith(_FakeModel.new);
       speak(engine, '一つ目。', refWavPath: '/voices/a.wav');
 
-      engine.loadModel('/models/mf.gguf', abortHandleAddress: stopFlag.address);
+      engine.loadModel(
+        '/models/mf.gguf',
+        abortHandleAddress: stopFlag.address,
+        acceptsGuidance: false,
+        readsTextTags: false,
+      );
       speak(engine, '二つ目。', refWavPath: '/voices/a.wav');
 
       expect(models.last.voices, hasLength(1));
@@ -412,14 +439,126 @@ void main() {
   });
 
   group('guidance', () {
-    test('the guidance values never reach speech.cpp', () {
+    test('the guidance values never reach speech.cpp on MF', () {
       final engine = engineWith(_FakeModel.new);
 
-      speak(engine, '文。');
+      speak(engine, '文。', refWavPath: '/voices/a.wav', caption: '静かに');
 
       final request = models.single.requests.single;
-      expect(request.strings.keys, unorderedEquals(['voice']));
+      expect(request.strings.keys, unorderedEquals(['voice', 'instructions']));
       expect(request.ints.keys, unorderedEquals(['seed']));
+      expect(request.floats, isEmpty);
+    });
+
+    test('v5 with a reference and a caption gets every guidance option', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(
+        engine,
+        '文。',
+        refWavPath: '/voices/a.wav',
+        caption: '静かに',
+        speakerGuidanceScale: 6.0,
+        captionGuidanceScale: 4.0,
+        numInferenceSteps: 32,
+      );
+
+      final request = models.single.requests.single;
+      expect(request.ints['steps'], 32);
+      expect(request.floats, {
+        'cfg_scale_speaker': 6.0,
+        'cfg_scale_instructions': 4.0,
+      });
+    });
+
+    test('v5 without a reference or caption gets the steps only', () {
+      // speech.cpp refuses a scale that has nothing to guide.
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', speakerGuidanceScale: 6.0, numInferenceSteps: 32);
+
+      final request = models.single.requests.single;
+      expect(request.ints['steps'], 32);
+      expect(request.floats, isEmpty);
+    });
+
+    test('v5 with a reference only gets the speaker scale', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', refWavPath: '/voices/a.wav');
+
+      expect(models.single.requests.single.floats, {'cfg_scale_speaker': 5.0});
+    });
+
+    test('v5 with a caption only gets the caption scale', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', caption: '静かに');
+
+      expect(models.single.requests.single.floats, {
+        'cfg_scale_instructions': 3.0,
+      });
+    });
+
+    test('every piece of a long sentence gets the same guidance', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        maxPieceLength: 5,
+        acceptsGuidance: true,
+      );
+
+      speak(engine, 'あいうえお、かきくけこ。', refWavPath: '/voices/a.wav');
+
+      final requests = models.single.requests;
+      expect(requests, hasLength(2));
+      for (final request in requests) {
+        expect(request.ints['steps'], 40);
+        expect(request.floats, {'cfg_scale_speaker': 5.0});
+      }
+    });
+  });
+
+  group('text tags', () {
+    String sentText(String text, {required bool readsTextTags}) {
+      final engine = engineWith(_FakeModel.new, readsTextTags: readsTextTags);
+      speak(engine, text);
+      return models.single.requests.map((r) => r.text).join();
+    }
+
+    test('square brackets become CJK parentheses on v5', () {
+      expect(sentText('[注]この話は実話です。', readsTextTags: true), '（注）この話は実話です。');
+    });
+
+    test('angle brackets become CJK angle brackets on v5', () {
+      expect(
+        sentText('<whisper>聞こえますか</whisper>', readsTextTags: true),
+        '〈whisper〉聞こえますか〈/whisper〉',
+      );
+    });
+
+    test('full-width brackets are replaced as well on v5', () {
+      expect(sentText('［注］＜重要＞', readsTextTags: true), '（注）〈重要〉');
+    });
+
+    test('the text is left as it is on a model that reads no tags', () {
+      expect(
+        sentText('[注]この話は実話です。<a>', readsTextTags: false),
+        '[注]この話は実話です。<a>',
+      );
+    });
+
+    test('brackets are replaced before the sentence is cut', () {
+      // The replacement is one character for one, so the pieces fall where
+      // they would without it.
+      final engine = engineWith(
+        _FakeModel.new,
+        maxPieceLength: 5,
+        readsTextTags: true,
+      );
+
+      speak(engine, '[あい]う、<かき>く。');
+
+      expect(models.single.requests.map((r) => r.text), ['（あい）う、', '〈かき〉く。']);
     });
   });
 
