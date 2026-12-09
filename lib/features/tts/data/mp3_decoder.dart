@@ -17,6 +17,20 @@ class Mp3DecodeException implements Exception {
       'Mp3DecodeException: ${p.basename(path)} could not be decoded: $reason';
 }
 
+/// Thrown when the library holding the MP3 decoder cannot be opened. Names
+/// the library and the script that builds it.
+class Mp3DecoderUnavailableException implements Exception {
+  const Mp3DecoderUnavailableException(this.libraryName, this.buildScript);
+
+  final String libraryName;
+  final String buildScript;
+
+  @override
+  String toString() =>
+      'Mp3DecoderUnavailableException: $libraryName could not be opened. '
+      'Build it with $buildScript, then rebuild the app.';
+}
+
 /// PCM decoded from an MP3: 16-bit samples, channels interleaved.
 class DecodedMp3 {
   const DecodedMp3({
