@@ -72,6 +72,30 @@ void main() {
     }
   });
 
+  group('LameDecoderBindings.bind', () {
+    test('a library without the decoder names the script that builds it', () {
+      // A LAME library built before the decoder was added opens but lacks
+      // its functions.
+      expect(
+        () => LameDecoderBindings.bind(
+          DynamicLibrary.open('/usr/lib/libz.1.dylib'),
+          name: 'liblame_enc_ffi.dylib',
+          operatingSystem: 'macos',
+        ),
+        throwsA(
+          isA<Mp3DecoderUnavailableException>().having(
+            (e) => e.toString(),
+            'message',
+            allOf(
+              contains('liblame_enc_ffi.dylib'),
+              contains('scripts/build_lame_macos.sh'),
+            ),
+          ),
+        ),
+      );
+    }, skip: Platform.isMacOS ? null : 'uses a macOS system library');
+  });
+
   late Mp3Decoder decoder;
   setUpAll(() {
     if (skip != null) return;

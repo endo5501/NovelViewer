@@ -332,6 +332,26 @@ void main() {
       expect(models.single.voices, isEmpty);
     });
 
+    test('a WAVE that cannot be written fails with the reference named', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        convertMp3: (_) =>
+            throw const FileSystemException('Cannot open file', '/tmp/x.wav'),
+      );
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/narrator.mp3'),
+        throwsA(
+          isA<TtsEngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('narrator.mp3'),
+          ),
+        ),
+      );
+      expect(models.single.requests, isEmpty);
+    });
+
     test('a missing decoder names the script that builds it', () {
       final engine = engineWith(
         _FakeModel.new,

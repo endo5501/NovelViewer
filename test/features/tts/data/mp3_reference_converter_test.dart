@@ -67,6 +67,22 @@ void main() {
     expect(p.basename(first), startsWith('irodori-ref-'));
   }, skip: skip);
 
+  test('converters sharing a directory name their files apart', () {
+    // Each worker has its own converter, and they share the app's temporary
+    // directory.
+    final other = Mp3ReferenceConverter(
+      tempDir: tempDir.path,
+      openDecoder: () => Mp3Decoder(
+        LameDecoderBindings(
+          DynamicLibrary.open(File(libraryPath!).absolute.path),
+        ),
+      ),
+    );
+    final first = converter.toWav(fixture('mono_24k.mp3'));
+    final second = other.toWav(fixture('mono_24k.mp3'));
+    expect(first, isNot(second));
+  }, skip: skip);
+
   test('a file that is not MP3 fails and leaves no WAVE behind', () {
     expect(
       () => converter.toWav(fixture('not_mp3.mp3')),
