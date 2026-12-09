@@ -222,6 +222,8 @@ class LoadModelMessage extends TtsIsolateMessage {
     this.durationCorrection = false,
     this.irodoriRuntime = IrodoriRuntime.audioCpp,
     this.referenceTempDir,
+    this.irodoriAcceptsGuidance = false,
+    this.irodoriReadsTextTags = false,
   });
   final String modelDir;
   final TtsEngineType engineType;
@@ -249,6 +251,11 @@ class LoadModelMessage extends TtsIsolateMessage {
   // Irodori on speech.cpp: where an MP3 reference is written as a WAVE before
   // speech.cpp takes it. Null leaves MP3 references unsupported.
   final String? referenceTempDir;
+  // Irodori on speech.cpp: whether the model takes the guidance scales and
+  // the step count, and whether it reads brackets in the text as tags. Both
+  // are properties of the variant.
+  final bool irodoriAcceptsGuidance;
+  final bool irodoriReadsTextTags;
 }
 
 class SynthesizeMessage extends TtsIsolateMessage {
@@ -478,6 +485,8 @@ class TtsIsolate {
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
+    bool irodoriAcceptsGuidance = false,
+    bool irodoriReadsTextTags = false,
   }) {
     final abortFamily = abortFamilyFor(engineType, irodoriRuntime);
     _sendPort?.send(
@@ -494,6 +503,8 @@ class TtsIsolate {
         durationCorrection: durationCorrection,
         irodoriRuntime: irodoriRuntime,
         referenceTempDir: referenceTempDir,
+        irodoriAcceptsGuidance: irodoriAcceptsGuidance,
+        irodoriReadsTextTags: irodoriReadsTextTags,
         // Send the handle of the library this engine runs on, so the address
         // is only ever dereferenced by the code it was made for (no cross-DLL
         // wiring).
@@ -726,6 +737,8 @@ class TtsIsolate {
                   next.loadModel(
                     message.modelDir,
                     abortHandleAddress: message.abortHandleAddress,
+                    acceptsGuidance: message.irodoriAcceptsGuidance,
+                    readsTextTags: message.irodoriReadsTextTags,
                   );
                   irodoriEngine = next;
               }

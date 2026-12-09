@@ -25,20 +25,21 @@ abstract interface class SpeechCppIrodoriModel {
 
   void addVoice(String name, String path);
 
-  /// Speaks one request of [text] with the [strings] and [ints] options, set
-  /// by name, stopping once [shouldStop] answers true.
+  /// Speaks one request of [text] with the [strings], [ints] and [floats]
+  /// options, set by name, stopping once [shouldStop] answers true.
   SpeechCppSynthesis synthesize(
     String text, {
     required Map<String, String> strings,
     required Map<String, int> ints,
+    required Map<String, double> floats,
     required bool Function() shouldStop,
   });
 
   void dispose();
 }
 
-/// Irodori-TTS v4.1 Small MF on speech.cpp, the runtime Irodori-TTS has on
-/// iOS (`irodori-speech-cpp-engine`).
+/// Irodori-TTS on speech.cpp: v4.1 Small MF on iOS and v5 Small on the
+/// desktop and iOS (`irodori-speech-cpp-engine`).
 ///
 /// It answers the synthesis calls audio.cpp's [IrodoriTtsEngine] answers, so
 /// the worker can run either:
@@ -49,8 +50,14 @@ abstract interface class SpeechCppIrodoriModel {
 /// - a sentence longer than [maxPieceLength] is spoken in pieces cut at its
 ///   commas, with one seed, and joined with a pause of at least
 ///   [minPauseSeconds];
-/// - the guidance scales and the step count are taken and not used: MF folded
-///   the guidance into its training, and speech.cpp refuses those options.
+/// - the guidance scales and the step count are used only by a model that
+///   accepts them (v5): MF folded the guidance into its training, and
+///   speech.cpp refuses those options for it. Even then a scale is sent only
+///   when it has something to guide, since speech.cpp refuses one that does
+///   not;
+/// - a model that reads `[...]` and `<...>` in the text as tags (v5) is given
+///   the text with those brackets replaced, so a novel's brackets are read as
+///   text rather than as instructions.
 ///
 /// Aborting reads the flag at the address the worker is given
 /// (`SpeechCppAbortHandle`), at each sampler step and decoded window. The
@@ -97,11 +104,28 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
   @override
   bool get isLoaded => _model != null;
 
+  /// Whether the loaded model takes the guidance scales and the step count.
+  bool _acceptsGuidance = false;
+
+  /// Whether the loaded model reads brackets in its text as tags.
+  bool _readsTextTags = false;
+
   /// Loads the GGUF at [ggufPath], replacing any model loaded before, and
   /// reads aborts from the 32-bit flag at [abortHandleAddress] (0 for none).
-  void loadModel(String ggufPath, {required int abortHandleAddress}) {
+  ///
+  /// [acceptsGuidance] and [readsTextTags] are the variant's
+  /// (`irodori-model-variant`): properties of the model, so they come with
+  /// the load rather than with each request.
+  void loadModel(
+    String ggufPath, {
+    required int abortHandleAddress,
+    required bool acceptsGuidance,
+    required bool readsTextTags,
+  }) {
     dispose();
     _abortFlag = Pointer<Int32>.fromAddress(abortHandleAddress);
+    _acceptsGuidance = acceptsGuidance;
+    _readsTextTags = readsTextTags;
     try {
       _model = _loadModelAt(ggufPath);
     } on SpeechCppException catch (e) {
@@ -123,18 +147,28 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
       throw const TtsEngineException('Irodori-TTS model not loaded');
     }
 
+    final hasVoice = refWavPath != null && refWavPath.isNotEmpty;
+    final hasCaption = caption != null && caption.isNotEmpty;
     final strings = {
-      'voice': refWavPath == null || refWavPath.isEmpty
-          ? 'none'
-          : _voiceFor(model, refWavPath),
-      if (caption != null && caption.isNotEmpty) 'instructions': caption,
+      'voice': hasVoice ? _voiceFor(model, refWavPath) : 'none',
+      if (hasCaption) 'instructions': caption,
     };
     // One seed for every piece, so the pieces of a sentence come from the
     // same draw. speech.cpp takes 0 to 2^53 - 1.
-    final ints = {'seed': _random.nextInt(1 << 32)};
+    final ints = {
+      'seed': _random.nextInt(1 << 32),
+      if (_acceptsGuidance) 'steps': numInferenceSteps,
+    };
+    final floats = {
+      if (_acceptsGuidance && hasVoice)
+        'cfg_scale_speaker': speakerGuidanceScale,
+      if (_acceptsGuidance && hasCaption)
+        'cfg_scale_instructions': captionGuidanceScale,
+    };
+    final spoken = _readsTextTags ? replaceTextTagBrackets(text) : text;
 
     final pieces = <Float32List>[];
-    for (final piece in splitAtCommas(text, maxLength: maxPieceLength)) {
+    for (final piece in splitAtCommas(spoken, maxLength: maxPieceLength)) {
       if (_abortRequested()) throw const TtsSynthesisCancelledException();
       final SpeechCppSynthesis outcome;
       try {
@@ -142,6 +176,7 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
           piece,
           strings: strings,
           ints: ints,
+          floats: floats,
           shouldStop: _abortRequested,
         );
       } on SpeechCppException catch (e) {
@@ -236,6 +271,26 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
   }
 }
 
+/// [text] with the brackets v5 reads as tags replaced by CJK brackets it
+/// does not (irodori-v5-speech-cpp design D6).
+///
+/// Full-width brackets are replaced too, since v5 may fold them to ASCII
+/// before reading tags; `〈〉` do not fold to `<>`. Each bracket becomes one
+/// character, so the cuts at commas fall where they would without it.
+String replaceTextTagBrackets(String text) {
+  final buffer = StringBuffer();
+  for (final rune in text.runes) {
+    buffer.write(switch (rune) {
+      0x5B || 0xFF3B => '（', // [ ［
+      0x5D || 0xFF3D => '）', // ] ］
+      0x3C || 0xFF1C => '〈', // < ＜
+      0x3E || 0xFF1E => '〉', // > ＞
+      _ => String.fromCharCode(rune),
+    });
+  }
+  return buffer.toString();
+}
+
 class _NativeModel implements SpeechCppIrodoriModel {
   _NativeModel(this._model);
 
@@ -252,9 +307,15 @@ class _NativeModel implements SpeechCppIrodoriModel {
     String text, {
     required Map<String, String> strings,
     required Map<String, int> ints,
+    required Map<String, double> floats,
     required bool Function() shouldStop,
   }) {
-    final request = _model.newRequest(text, strings: strings, ints: ints);
+    final request = _model.newRequest(
+      text,
+      strings: strings,
+      ints: ints,
+      floats: floats,
+    );
     try {
       return request.synthesize(shouldStop: shouldStop);
     } finally {

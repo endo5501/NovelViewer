@@ -206,6 +206,8 @@ class TtsSession {
             durationCorrection: config.variant.needsDurationCorrection,
             irodoriRuntime: config.variant.runtime,
             referenceTempDir: referenceTempDir,
+            irodoriAcceptsGuidance: config.variant.acceptsGuidance,
+            irodoriReadsTextTags: config.variant.readsTextTags,
           );
       }
       final success = await completer.future.timeout(
