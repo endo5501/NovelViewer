@@ -50,9 +50,9 @@
     - 選択肢の順序と既定値
     - デスクトップでの `v4.1-mf` の保存値の扱い
   - 確認: 書き換えたテストが失敗する。ここでコミットする
-- [ ] 4.2 `IrodoriLineup` と `irodoriLineup` を実装し、`IrodoriRuntime` を variant のファイルへ移し、`v5` を enum の最後に足す（design D1）
+- [x] 4.2 `IrodoriLineup` と `irodoriLineup` を実装し、`IrodoriRuntime` を variant のファイルへ移し、`v5` を enum の最後に足す（design D1）
   - 確認: 4.1 のテストと、既存の TTS と設定のテストが通る
-- [ ] 4.3 `irodori_model_download_service_test.dart` に、v5 の URL、サイズ、SHA-256、ハッシュ不一致のテストを先に書いてから、variant の表に v5 の取得元を足す（spec `irodori-tts-model-download`）
+- [x] 4.3 `irodori_model_download_service_test.dart` に、v5 の URL、サイズ、SHA-256、ハッシュ不一致のテストを先に書いてから、variant の表に v5 の取得元を足す（spec `irodori-tts-model-download`）
   - 確認: テストが通る
 - [ ] 4.4 `irodori_settings_section_test.dart` に、次のテストを先に書いてから実装する
   - iOS でもドロップダウンが出て `v4.1-mf` と `v5` を選べる
