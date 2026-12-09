@@ -31,7 +31,7 @@
 
 ## 3. バインディングをデスクトップと小数のオプションに対応させる
 
-- [ ] 3.1 `speech_cpp_native_bindings_test.dart` に、次のテストを先に書く（spec `speech-cpp-native-bindings`）
+- [x] 3.1 `speech_cpp_native_bindings_test.dart` に、次のテストを先に書く（spec `speech-cpp-native-bindings`）
   - macOS と Windows のライブラリ名
   - プラットフォームごとのビルドスクリプトの案内
   - 小数のオプションの設定

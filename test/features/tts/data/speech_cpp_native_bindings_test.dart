@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
+import 'package:path/path.dart' as p;
 import 'package:novel_viewer/features/tts/data/tts_engine.dart';
 
 // speech_status values from speech.h.
@@ -38,8 +39,22 @@ void main() {
       );
     });
 
+    test('macOS opens the dylib the build script places in Frameworks', () {
+      expect(
+        SpeechCppNativeBindings.libraryNameFor('macos'),
+        'libspeech_cpp.dylib',
+      );
+    });
+
+    test('Windows opens the DLL beside the runner', () {
+      expect(
+        SpeechCppNativeBindings.libraryNameFor('windows'),
+        'speech_cpp.dll',
+      );
+    });
+
     test('a platform without a speech.cpp build is unsupported', () {
-      for (final os in ['macos', 'windows', 'linux', 'android']) {
+      for (final os in ['linux', 'android']) {
         expect(
           () => SpeechCppNativeBindings.libraryNameFor(os),
           throwsA(isA<UnsupportedError>()),
@@ -56,6 +71,38 @@ void main() {
         contains('scripts/build_speech_ios.sh'),
       );
     });
+
+    test('macOS and Windows name their build scripts', () {
+      expect(
+        SpeechCppNativeBindings.buildInstructionsFor('macos'),
+        contains('scripts/build_speech_macos.sh'),
+      );
+      expect(
+        SpeechCppNativeBindings.buildInstructionsFor('windows'),
+        contains(r'scripts\build_speech_windows.bat'),
+      );
+    });
+
+    for (final (os, script) in [
+      ('macos', 'scripts/build_speech_macos.sh'),
+      ('windows', r'scripts\build_speech_windows.bat'),
+    ]) {
+      test('opening an absent library on $os names it and $script', () {
+        expect(
+          () => SpeechCppNativeBindings.openLibrary(
+            'speech_cpp_absent_library',
+            operatingSystem: os,
+          ),
+          throwsA(
+            isA<TtsEngineException>().having(
+              (e) => e.message,
+              'message',
+              allOf(contains('speech_cpp_absent_library'), contains(script)),
+            ),
+          ),
+        );
+      });
+    }
 
     test('opening an absent framework explains what is missing', () {
       expect(
@@ -90,6 +137,36 @@ void main() {
         returnsNormally,
       );
     });
+  });
+
+  group('the macOS build', () {
+    final dylib = File(p.join('macos', 'Frameworks', 'libspeech_cpp.dylib'));
+
+    test(
+      'is speech.cpp v0.15.0',
+      () {
+        final bindings = SpeechCppNativeBindings(
+          DynamicLibrary.open(dylib.absolute.path),
+        );
+        expect(bindings.version().toDartString(), '0.15.0');
+      },
+      skip: Platform.isMacOS && dylib.existsSync()
+          ? null
+          : 'needs macos/Frameworks/libspeech_cpp.dylib',
+    );
+
+    test(
+      'binds speech_request_set_float',
+      () {
+        final bindings = SpeechCppNativeBindings(
+          DynamicLibrary.open(dylib.absolute.path),
+        );
+        expect(() => bindings.requestSetFloat, returnsNormally);
+      },
+      skip: Platform.isMacOS && dylib.existsSync()
+          ? null
+          : 'needs macos/Frameworks/libspeech_cpp.dylib',
+    );
   });
 
   group('SpeechCppErrors.check', () {
@@ -144,7 +221,7 @@ void main() {
   group('SpeechCppOptions', () {
     // Option ids the fake library hands out; deliberately not speech.h's
     // numbering, so a hardcoded id would be caught.
-    const ids = {'voice': 40, 'seed': 41};
+    const ids = {'voice': 40, 'seed': 41, 'cfg_scale_speaker': 42};
 
     late List<(int option, Object value)> applied;
     late SpeechCppOptions options;
@@ -166,6 +243,10 @@ void main() {
           applied.add((option, value));
           return _ok;
         },
+        setFloat: (request, option, value) {
+          applied.add((option, value));
+          return _ok;
+        },
         errors: _errors(lastError: 'unknown option'),
       );
     });
@@ -178,6 +259,34 @@ void main() {
     test('a known int option is set under the id the library gave', () {
       options.setInt(nullptr, 'seed', 7);
       expect(applied, [(41, 7)]);
+    });
+
+    test('a known float option is set under the id the library gave', () {
+      options.setFloat(nullptr, 'cfg_scale_speaker', 6.0);
+      expect(applied, [(42, 6.0)]);
+    });
+
+    test('a float the library refuses names the option and the detail', () {
+      final refusing = SpeechCppOptions(
+        optionFromName: (name, out) {
+          out.value = 42;
+          return _ok;
+        },
+        setString: (request, option, value) => _invalidArgument,
+        setInt: (request, option, value) => _invalidArgument,
+        setFloat: (request, option, value) => _invalidArgument,
+        errors: _errors(lastError: 'cfg_scale_speaker must be at most 20'),
+      );
+      expect(
+        () => refusing.setFloat(nullptr, 'cfg_scale_speaker', 99.0),
+        throwsA(
+          isA<SpeechCppException>().having(
+            (e) => e.toString(),
+            'message',
+            allOf(contains('cfg_scale_speaker'), contains('at most 20')),
+          ),
+        ),
+      );
     });
 
     test('an unknown option names itself and sets nothing', () {
@@ -202,6 +311,7 @@ void main() {
         },
         setString: (request, option, value) => _invalidArgument,
         setInt: (request, option, value) => _invalidArgument,
+        setFloat: (request, option, value) => _invalidArgument,
         errors: _errors(lastError: 'voice "nobody" is not one of none'),
       );
       expect(
