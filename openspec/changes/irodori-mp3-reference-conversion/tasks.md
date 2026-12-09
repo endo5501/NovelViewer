@@ -57,7 +57,7 @@
 
 ## 6. iOS 向けに LAME をビルドする
 
-- [ ] 6.1 `scripts/test/verify_lame_ios.sh` を、spec `lame-ios-build` の検査項目で先に書く
+- [x] 6.1 `scripts/test/verify_lame_ios.sh` を、spec `lame-ios-build` の検査項目で先に書く
   - 確認: 成果物が無い状態で実行すると、ビルドスクリプトを案内して非ゼロで終了する
 - [ ] 6.2 `scripts/build_lame_ios.sh` を書く（design D6）
   - 確認:
