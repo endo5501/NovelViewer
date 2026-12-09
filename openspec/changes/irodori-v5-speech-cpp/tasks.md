@@ -54,7 +54,7 @@
   - 確認: 4.1 のテストと、既存の TTS と設定のテストが通る
 - [x] 4.3 `irodori_model_download_service_test.dart` に、v5 の URL、サイズ、SHA-256、ハッシュ不一致のテストを先に書いてから、variant の表に v5 の取得元を足す（spec `irodori-tts-model-download`）
   - 確認: テストが通る
-- [ ] 4.4 `irodori_settings_section_test.dart` に、次のテストを先に書いてから実装する
+- [x] 4.4 `irodori_settings_section_test.dart` に、次のテストを先に書いてから実装する
   - iOS でもドロップダウンが出て `v4.1-mf` と `v5` を選べる
   - `v5` ではガイダンスの UI が出る
   - 選択肢が 1 つのときは名前が出る
