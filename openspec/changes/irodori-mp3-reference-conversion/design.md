@@ -86,7 +86,7 @@ worker isolate からは `path_provider` を呼べない（プラグインのチ
 
 ### D7. Dart のバインディングを iOS に対応させる
 
-`LameEncBindings.libraryName` に iOS（`lame_enc_ffi.framework/lame_enc_ffi`）を足す。ライブラリを開けないときのエラーには、ライブラリ名と、iOS では `scripts/build_lame_ios.sh` を含める（`speech-cpp-native-bindings` と同じ案内の形）。
+デコーダのバインディング `LameDecoderBindings`（エクスポート用の `LameEncBindings` とは別のクラス）に、iOS（`lame_enc_ffi.framework/lame_enc_ffi`）を含むライブラリ名を持たせる。エクスポートは iOS で提供しないので、`LameEncBindings` は変えない。ライブラリを開けないときのエラーには、ライブラリ名と、iOS では `scripts/build_lame_ios.sh` を含める（`speech-cpp-native-bindings` と同じ案内の形）。
 
 ## Risks / Trade-offs
 

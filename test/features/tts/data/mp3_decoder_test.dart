@@ -27,6 +27,51 @@ void main() {
             'or scripts\\build_lame_windows.bat'
       : null;
 
+  group('LameDecoderBindings.libraryNameFor', () {
+    test('names the library on each platform', () {
+      expect(
+        LameDecoderBindings.libraryNameFor('ios'),
+        'lame_enc_ffi.framework/lame_enc_ffi',
+      );
+      expect(
+        LameDecoderBindings.libraryNameFor('macos'),
+        'liblame_enc_ffi.dylib',
+      );
+      expect(LameDecoderBindings.libraryNameFor('windows'), 'lame_enc_ffi.dll');
+    });
+
+    test('a platform without a build is unsupported', () {
+      expect(
+        () => LameDecoderBindings.libraryNameFor('linux'),
+        throwsA(isA<UnsupportedError>()),
+      );
+    });
+  });
+
+  group('LameDecoderBindings.openLibrary', () {
+    for (final (os, script) in [
+      ('ios', 'scripts/build_lame_ios.sh'),
+      ('macos', 'scripts/build_lame_macos.sh'),
+      ('windows', r'scripts\build_lame_windows.bat'),
+    ]) {
+      test('a missing library on $os names it and $script', () {
+        expect(
+          () => LameDecoderBindings.openLibrary(
+            'missing_lame_enc_ffi',
+            operatingSystem: os,
+          ),
+          throwsA(
+            isA<Mp3DecoderUnavailableException>().having(
+              (e) => e.toString(),
+              'message',
+              allOf(contains('missing_lame_enc_ffi'), contains(script)),
+            ),
+          ),
+        );
+      });
+    }
+  });
+
   late Mp3Decoder decoder;
   setUpAll(() {
     if (skip != null) return;

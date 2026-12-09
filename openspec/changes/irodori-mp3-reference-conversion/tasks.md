@@ -64,7 +64,7 @@
     - 実行後に `scripts/test/verify_lame_ios.sh` の全項目が合格する
     - `git -C third_party/lame status --porcelain` が空である
     - `git status --porcelain` に xcframework が現れない
-- [ ] 6.3 `LameEncBindings` に iOS のライブラリ名を足す。開けないときのエラーに、ライブラリ名と `scripts/build_lame_ios.sh` を含める（design D7）。先にテストを書く
+- [ ] 6.3 デコーダのバインディング（`LameDecoderBindings`）に、iOS を含むプラットフォームごとのライブラリ名を足す。エクスポート用の `LameEncBindings` は iOS では使わないので変えない。開けないときのエラーに、ライブラリ名と `scripts/build_lame_ios.sh` を含める（design D7）。先にテストを書く
   - 確認: ライブラリ名とエラーメッセージのテストが通る
 - [ ] 6.4 `.claude/CLAUDE.md` の開発コマンドと `docs/ios.md` に、`scripts/build_lame_ios.sh` と `scripts/test/verify_lame_ios.sh` を足す
   - 確認: 書いたとおりのコマンドで、ビルドと検証が通る
