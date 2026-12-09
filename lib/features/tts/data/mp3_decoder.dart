@@ -87,6 +87,50 @@ class LameDecoderBindings {
         'lame_enc_free_pcm',
       );
 
+  /// Opens the LAME library this build ships.
+  factory LameDecoderBindings.open() => LameDecoderBindings(
+    openLibrary(
+      libraryNameFor(Platform.operatingSystem),
+      operatingSystem: Platform.operatingSystem,
+    ),
+  );
+
+  /// Opens [name], or throws [Mp3DecoderUnavailableException] naming it and
+  /// the script that builds it on [operatingSystem]. On iOS the framework is
+  /// built separately and kept out of Git, so a build without it is a real
+  /// case; WAVE references keep working there.
+  static DynamicLibrary openLibrary(
+    String name, {
+    required String operatingSystem,
+  }) {
+    try {
+      return DynamicLibrary.open(name);
+    } on ArgumentError {
+      throw Mp3DecoderUnavailableException(
+        name,
+        _buildScriptFor(operatingSystem),
+      );
+    }
+  }
+
+  /// The name [DynamicLibrary.open] takes on [operatingSystem] (a
+  /// `Platform.operatingSystem` value).
+  static String libraryNameFor(String operatingSystem) =>
+      switch (operatingSystem) {
+        'ios' => 'lame_enc_ffi.framework/lame_enc_ffi',
+        'macos' => 'liblame_enc_ffi.dylib',
+        'windows' => 'lame_enc_ffi.dll',
+        _ => throw UnsupportedError(
+          'No MP3 decoder library is built for $operatingSystem',
+        ),
+      };
+
+  static String _buildScriptFor(String operatingSystem) =>
+      switch (operatingSystem) {
+        'windows' => r'scripts\build_lame_windows.bat',
+        _ => 'scripts/build_lame_$operatingSystem.sh',
+      };
+
   final _DecodeDart decode;
   final _FreePcmDart freePcm;
 }
