@@ -1,8 +1,10 @@
 import 'dart:ffi';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_viewer/features/tts/data/mp3_decoder.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_irodori_engine.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine.dart';
@@ -82,8 +84,10 @@ void main() {
   SpeechCppIrodoriEngine engineWith(
     _FakeModel Function() model, {
     int maxPieceLength = 80,
+    String Function(String mp3Path)? convertMp3,
   }) {
     final engine = SpeechCppIrodoriEngine(
+      convertMp3: convertMp3,
       loadModelAt: (path) {
         loadedPaths.add(path);
         final next = model();
@@ -200,7 +204,7 @@ void main() {
       );
 
       expect(
-        () => speak(engine, '文。', refWavPath: '/voices/a.mp3'),
+        () => speak(engine, '文。', refWavPath: '/voices/broken.wav'),
         throwsA(
           isA<TtsEngineException>().having(
             (e) => e.message,
@@ -210,6 +214,134 @@ void main() {
         ),
       );
       expect(models.single.requests, isEmpty, reason: 'no fallback to none');
+    });
+  });
+
+  group('MP3 reference voices', () {
+    late Directory tempDir;
+    late List<String> converted;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('speech_cpp_mp3');
+      converted = [];
+    });
+
+    tearDown(() => tempDir.deleteSync(recursive: true));
+
+    /// Stands in for the MP3 converter: writes a placeholder WAVE under
+    /// [tempDir] for each call, as the real one does.
+    String fakeConvert(String mp3Path) {
+      converted.add(mp3Path);
+      final path = '${tempDir.path}/irodori-ref-${converted.length}.wav';
+      File(path).writeAsStringSync('RIFF');
+      return path;
+    }
+
+    test('an MP3 is converted and the WAVE is added as the voice', () {
+      final engine = engineWith(_FakeModel.new, convertMp3: fakeConvert);
+
+      speak(engine, '文。', refWavPath: '/voices/narrator.mp3');
+
+      final model = models.single;
+      expect(converted, ['/voices/narrator.mp3']);
+      expect(model.voices.single.$2, startsWith(tempDir.path));
+      expect(model.requests.single.strings['voice'], model.voices.single.$1);
+    });
+
+    test('the converted WAVE is deleted once the voice is added', () {
+      final engine = engineWith(_FakeModel.new, convertMp3: fakeConvert);
+
+      speak(engine, '文。', refWavPath: '/voices/narrator.mp3');
+
+      expect(tempDir.listSync(), isEmpty);
+    });
+
+    test('the same MP3 is converted and added once', () {
+      final engine = engineWith(_FakeModel.new, convertMp3: fakeConvert);
+
+      speak(engine, '一つ目。', refWavPath: '/voices/narrator.mp3');
+      speak(engine, '二つ目。', refWavPath: '/voices/narrator.mp3');
+
+      expect(converted, hasLength(1));
+      expect(models.single.voices, hasLength(1));
+    });
+
+    test('a WAVE reference is not converted', () {
+      final engine = engineWith(_FakeModel.new, convertMp3: fakeConvert);
+
+      speak(engine, '文。', refWavPath: '/voices/a.wav');
+
+      expect(converted, isEmpty);
+      expect(models.single.voices.single.$2, '/voices/a.wav');
+    });
+
+    test('a refused voice leaves no WAVE behind', () {
+      final engine = engineWith(
+        () => _FakeModel(
+          onAddVoice: (name, path) => throw const SpeechCppException(
+            call: 'speech_voice_add',
+            status: -3,
+            statusName: 'out_of_range',
+            detail: 'the reference is longer than 120 s',
+          ),
+        ),
+        convertMp3: fakeConvert,
+      );
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/long.mp3'),
+        throwsA(
+          isA<TtsEngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('longer than 120 s'),
+          ),
+        ),
+      );
+      expect(tempDir.listSync(), isEmpty);
+    });
+
+    test('an MP3 that cannot be decoded fails without falling back', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        convertMp3: (path) =>
+            throw Mp3DecodeException(path, 'no MP3 frame was found'),
+      );
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/broken.mp3'),
+        throwsA(
+          isA<TtsEngineException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('broken.mp3'), contains('no MP3 frame')),
+          ),
+        ),
+      );
+      expect(models.single.voices, isEmpty);
+      expect(models.single.requests, isEmpty, reason: 'no fallback to none');
+    });
+
+    test('a missing decoder names the script that builds it', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        convertMp3: (_) => throw const Mp3DecoderUnavailableException(
+          'lame_enc_ffi.framework/lame_enc_ffi',
+          'scripts/build_lame_ios.sh',
+        ),
+      );
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/narrator.mp3'),
+        throwsA(
+          isA<TtsEngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('scripts/build_lame_ios.sh'),
+          ),
+        ),
+      );
+      expect(models.single.requests, isEmpty);
     });
   });
 

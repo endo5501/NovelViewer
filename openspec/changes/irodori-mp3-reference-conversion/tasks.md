@@ -34,7 +34,7 @@
 
 ## 4. speech.cpp のエンジンで MP3 を使う
 
-- [ ] 4.1 `SpeechCppIrodoriEngine` の、MP3 の参照音声の扱いについて、失敗するテストを先に書く（spec `irodori-speech-cpp-engine`、design D3）
+- [x] 4.1 `SpeechCppIrodoriEngine` の、MP3 の参照音声の扱いについて、失敗するテストを先に書く（spec `irodori-speech-cpp-engine`、design D3）
   - テストの内容:
     - MP3 は変換した WAV で登録され、一時 WAV は残らない
     - 同じ MP3 を 2 回使っても、変換と登録は 1 回だけ
