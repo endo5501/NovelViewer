@@ -71,7 +71,7 @@ synthesize(refWavPath = ".../voices/narrator.mp3")
 
 ### D4. 一時ディレクトリはメイン isolate で決めて worker に渡す
 
-worker isolate からは `path_provider` を呼べない（プラグインのチャネルがメイン isolate にある）。そこで、`TtsSession` がモデルを読み込むときに、共通のヘルパ `ensureTemporaryDirectory()`（`temp-directory-provisioning`）で一時ディレクトリを確保し、そのパスを読み込みのメッセージで worker に渡す。ファイル名は、`irodori-ref-` に isolate 内の連番を付け、拡張子 `.wav` とする。
+worker isolate からは `path_provider` を呼べない（プラグインのチャネルがメイン isolate にある）。そこで、`TtsSession` がモデルを読み込むときに、共通のヘルパ `ensureTemporaryDirectory()`（`temp-directory-provisioning`）で一時ディレクトリを確保し、そのパスを読み込みのメッセージで worker に渡す。ファイル名は `irodori-ref-<id>-<連番>.wav` とする。`<id>` は変換器（worker ごとに 1 つ）を作るときに乱数で決める。連番だけだと、読み上げと編集のように複数の worker が同じ一時ディレクトリを使うとき、互いの WAV を上書きしたり消したりするからである。書き込みが途中で失敗したときは、そのファイルを消してからエラーにする。
 
 ### D5. 受け付ける拡張子の分岐をなくす
 
@@ -81,8 +81,8 @@ worker isolate からは `path_provider` を呼べない（プラグインのチ
 
 `scripts/build_lame_ios.sh` は、`third_party/lame_enc_ffi/CMakeLists.txt` を `CMAKE_SYSTEM_NAME=iOS` で `iphoneos` と `iphonesimulator` 向けにビルドする。それぞれを framework にまとめ、`xcodebuild -create-xcframework` で `ios/Frameworks/lame_enc_ffi.xcframework` にする。ビルド用のディレクトリは `build/lame-ios/` とし、submodule の作業ツリーは汚さない。
 
-- シンボルは `-fvisibility=hidden` でビルドし、`LAME_ENC_API` だけを公開する。デスクトップの CMake にすでにある可視性の設定が iOS でも効くかは、ビルドのときに確かめる。
-- `configMac.h` を使う既存の設定が iOS の SDK でそのまま通るかも、ビルドのときに確かめる。
+- シンボルは、ビルドスクリプトから `-DCMAKE_C_VISIBILITY_PRESET=hidden` を渡して隠し、`LAME_ENC_API` の付いた関数だけを公開する。`CMakeLists.txt` には可視性の設定が無いので、デスクトップのビルドは変えない（デスクトップの dylib は、これまでどおり LAME の内部の関数も公開する）。
+- `configMac.h` を使う既存の設定は、arm64 の iOS の SDK でもそのまま通る。
 
 ### D7. Dart のバインディングを iOS に対応させる
 
