@@ -199,6 +199,8 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
       throw TtsEngineException('Irodori reference voice "$path" failed: $e');
     } on Mp3DecoderUnavailableException catch (e) {
       throw TtsEngineException('Irodori reference voice "$path" failed: $e');
+    } on FileSystemException catch (e) {
+      throw TtsEngineException('Irodori reference voice "$path" failed: $e');
     }
   }
 

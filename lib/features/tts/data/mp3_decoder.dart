@@ -17,8 +17,8 @@ class Mp3DecodeException implements Exception {
       'Mp3DecodeException: ${p.basename(path)} could not be decoded: $reason';
 }
 
-/// Thrown when the library holding the MP3 decoder cannot be opened. Names
-/// the library and the script that builds it.
+/// Thrown when the library holding the MP3 decoder cannot be opened, or is
+/// older than the decoder. Names the library and the script that builds it.
 class Mp3DecoderUnavailableException implements Exception {
   const Mp3DecoderUnavailableException(this.libraryName, this.buildScript);
 
@@ -27,7 +27,8 @@ class Mp3DecoderUnavailableException implements Exception {
 
   @override
   String toString() =>
-      'Mp3DecoderUnavailableException: $libraryName could not be opened. '
+      'Mp3DecoderUnavailableException: $libraryName is missing or out of '
+      'date. '
       'Build it with $buildScript, then rebuild the app.';
 }
 
@@ -88,12 +89,33 @@ class LameDecoderBindings {
       );
 
   /// Opens the LAME library this build ships.
-  factory LameDecoderBindings.open() => LameDecoderBindings(
-    openLibrary(
-      libraryNameFor(Platform.operatingSystem),
-      operatingSystem: Platform.operatingSystem,
-    ),
-  );
+  factory LameDecoderBindings.open() {
+    final os = Platform.operatingSystem;
+    final name = libraryNameFor(os);
+    return bind(
+      openLibrary(name, operatingSystem: os),
+      name: name,
+      operatingSystem: os,
+    );
+  }
+
+  /// Looks the decoder up in [library], opened as [name]. Throws
+  /// [Mp3DecoderUnavailableException] when it is not there: a library built
+  /// before the decoder was added opens, but lacks it.
+  static LameDecoderBindings bind(
+    DynamicLibrary library, {
+    required String name,
+    required String operatingSystem,
+  }) {
+    try {
+      return LameDecoderBindings(library);
+    } on ArgumentError {
+      throw Mp3DecoderUnavailableException(
+        name,
+        _buildScriptFor(operatingSystem),
+      );
+    }
+  }
 
   /// Opens [name], or throws [Mp3DecoderUnavailableException] naming it and
   /// the script that builds it on [operatingSystem]. On iOS the framework is
