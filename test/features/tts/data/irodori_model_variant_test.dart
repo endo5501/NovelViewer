@@ -127,9 +127,11 @@ void main() {
       expect(IrodoriModelVariant.v4.modelDirName, 'Irodori-TTS-v4-Small-GGUF');
     });
 
-    test('each variant names its f16 GGUF file', () {
-      // q8_0 must not be distributed: ggml's Vulkan backend saturates its
-      // output to a constant full scale with q8_0 weights (design D7).
+    test('each audio.cpp variant names its f16 GGUF file', () {
+      // q8_0 must not be distributed for audio.cpp: its ggml's Vulkan backend
+      // saturates the output to a constant full scale with q8_0 weights
+      // (design D7). v5's Q8_0 runs on speech.cpp's ggml instead, and is
+      // checked by ear on Windows (irodori-v5-speech-cpp design D9).
       expect(
         IrodoriModelVariant.v3.ggufFileName,
         'irodori-tts-600m-v3-voicedesign-f16.gguf',
@@ -138,7 +140,9 @@ void main() {
         IrodoriModelVariant.v4.ggufFileName,
         'irodori-tts-v4-small-f16.gguf',
       );
-      for (final variant in IrodoriModelVariant.values) {
+      for (final variant in IrodoriModelVariant.values.where(
+        (v) => v.runtime == IrodoriRuntime.audioCpp,
+      )) {
         expect(
           variant.ggufFileName.toLowerCase(),
           contains('f16'),
