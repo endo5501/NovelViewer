@@ -22,7 +22,7 @@
   - 確認: `fvm flutter test` でそのテストが失敗し、ほかのテストは通る。ここでコミットする
 - [x] 2.2 `third_party/lame_enc_ffi/lame_enc_ffi.{h,c}` に 2 つの関数を実装する。ID3v2 の読み飛ばし、末尾の ID3v1 の除去、左右の交互への並べ替えを含む。`scripts/build_lame_macos.sh` で dylib を作り直す
   - 確認: 2.1 のテストが macOS で通る。`nm -gU macos/Frameworks/liblame_enc_ffi.dylib` に 2 つの関数がある
-- [ ] 2.3 Windows で `scripts/build_lame_windows.bat` を実行し、2.1 のテストを走らせる
+- [x] 2.3 Windows で `scripts/build_lame_windows.bat` を実行し、2.1 のテストを走らせる
   - 確認: テストが通る（日本語を含むパスの MP3 を 1 つ含めて確かめる）
 
 ## 3. MP3 を WAV に変換する
