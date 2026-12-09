@@ -59,7 +59,7 @@
 
 - [x] 6.1 `scripts/test/verify_lame_ios.sh` を、spec `lame-ios-build` の検査項目で先に書く
   - 確認: 成果物が無い状態で実行すると、ビルドスクリプトを案内して非ゼロで終了する
-- [ ] 6.2 `scripts/build_lame_ios.sh` を書く（design D6）
+- [x] 6.2 `scripts/build_lame_ios.sh` を書く（design D6）
   - 確認:
     - 実行後に `scripts/test/verify_lame_ios.sh` の全項目が合格する
     - `git -C third_party/lame status --porcelain` が空である
