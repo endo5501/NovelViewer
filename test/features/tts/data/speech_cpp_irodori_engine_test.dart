@@ -322,6 +322,16 @@ void main() {
       expect(models.single.requests, isEmpty, reason: 'no fallback to none');
     });
 
+    test('without a converter an MP3 fails instead of being added', () {
+      final engine = engineWith(_FakeModel.new);
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/narrator.mp3'),
+        throwsA(isA<TtsEngineException>()),
+      );
+      expect(models.single.voices, isEmpty);
+    });
+
     test('a missing decoder names the script that builds it', () {
       final engine = engineWith(
         _FakeModel.new,

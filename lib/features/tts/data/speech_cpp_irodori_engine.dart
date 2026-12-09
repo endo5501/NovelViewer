@@ -1,9 +1,11 @@
 import 'dart:ffi';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'irodori_audio_join.dart';
 import 'irodori_sentence_splitter.dart';
+import 'mp3_decoder.dart';
 import 'irodori_synthesis_engine.dart';
 import 'speech_cpp_native_bindings.dart';
 import 'tts_engine.dart';
@@ -40,7 +42,9 @@ abstract interface class SpeechCppIrodoriModel {
 ///
 /// It answers the synthesis calls audio.cpp's [IrodoriTtsEngine] answers, so
 /// the worker can run either:
-/// - a reference voice is added to the model once per load and reused;
+/// - a reference voice is added to the model once per load and reused; an MP3
+///   is first converted to a temporary WAVE by [convertMp3], which is deleted
+///   once the voice is added (`mp3-reference-decoding`);
 /// - a caption is sent as speech.cpp's `instructions`;
 /// - a sentence longer than [maxPieceLength] is spoken in pieces cut at its
 ///   commas, with one seed, and joined with a pause of at least
@@ -55,10 +59,12 @@ abstract interface class SpeechCppIrodoriModel {
 class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
   SpeechCppIrodoriEngine({
     required SpeechCppIrodoriModel Function(String ggufPath) loadModelAt,
+    String Function(String mp3Path)? convertMp3,
     this.maxPieceLength = irodoriMaxPieceLength,
     this.minPauseSeconds = irodoriMinCommaPauseSeconds,
     Random? random,
   }) : _loadModelAt = loadModelAt,
+       _convertMp3 = convertMp3,
        _random = random ?? Random();
 
   /// Loads models through the speech.cpp framework the app embeds.
@@ -70,6 +76,10 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
   }
 
   final SpeechCppIrodoriModel Function(String ggufPath) _loadModelAt;
+
+  /// Writes an MP3 as a WAVE file and returns its path. Null where MP3
+  /// references are not offered.
+  final String Function(String mp3Path)? _convertMp3;
   final Random _random;
   final int maxPieceLength;
   final double minPauseSeconds;
@@ -158,13 +168,43 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
     final known = _voices[path];
     if (known != null) return known;
     final name = 'ref${_voices.length}';
+    final isMp3 = path.toLowerCase().endsWith('.mp3');
+    final source = isMp3 ? _wavFromMp3(path) : path;
     try {
-      model.addVoice(name, path);
+      model.addVoice(name, source);
     } on SpeechCppException catch (e) {
       throw TtsEngineException('Irodori reference voice "$path" failed: $e');
+    } finally {
+      // speech.cpp holds the voice once it is added, so the WAVE written for
+      // an MP3 is not needed whether or not it was taken.
+      if (isMp3) _deleteQuietly(source);
     }
     _voices[path] = name;
     return name;
+  }
+
+  String _wavFromMp3(String path) {
+    final convert = _convertMp3;
+    if (convert == null) {
+      throw TtsEngineException(
+        'Irodori reference voice "$path" failed: MP3 is not supported here',
+      );
+    }
+    try {
+      return convert(path);
+    } on Mp3DecodeException catch (e) {
+      throw TtsEngineException('Irodori reference voice "$path" failed: $e');
+    } on Mp3DecoderUnavailableException catch (e) {
+      throw TtsEngineException('Irodori reference voice "$path" failed: $e');
+    }
+  }
+
+  static void _deleteQuietly(String path) {
+    try {
+      File(path).deleteSync();
+    } on FileSystemException {
+      // Already gone; nothing is left behind either way.
+    }
   }
 
   bool _abortRequested() => _abortFlag != nullptr && _abortFlag.value != 0;
