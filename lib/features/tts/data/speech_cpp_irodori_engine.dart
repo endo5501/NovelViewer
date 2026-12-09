@@ -148,7 +148,9 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
     }
 
     final hasVoice = refWavPath != null && refWavPath.isNotEmpty;
-    final hasCaption = caption != null && caption.isNotEmpty;
+    // speech.cpp strips the instructions, then refuses a caption scale with
+    // nothing left to guide, so a blank memo is no caption.
+    final hasCaption = caption != null && caption.trim().isNotEmpty;
     final strings = {
       'voice': hasVoice ? _voiceFor(model, refWavPath) : 'none',
       if (hasCaption) 'instructions': caption,
