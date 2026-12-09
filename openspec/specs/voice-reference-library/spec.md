@@ -19,18 +19,24 @@ The system SHALL manage a `voices` directory at `{LibraryParentDir}/voices/` for
 - **WHEN** the voices directory path is resolved and the directory already exists
 - **THEN** the system returns the existing path without modification
 
-### Requirement: Voice file enumeration
-The system SHALL enumerate audio files in the `voices` directory filtered by the extensions the engine in use accepts as a reference voice. Qwen3-TTS and the audio.cpp variants of Irodori-TTS accept `.wav` and `.mp3`. The speech.cpp variant of Irodori-TTS accepts `.wav` only, because speech.cpp reads WAVE files and nothing else. The enumeration SHALL return file names sorted alphabetically (case-insensitive). Only files in the top-level `voices` directory SHALL be listed (no subdirectory recursion).
-
-Files the engine in use does not accept SHALL be left in the directory untouched; they are only left out of the list.
+### Requirement: Voice files are enumerated by the extensions the engine accepts
+The system SHALL enumerate audio files in the `voices` directory filtered by the extensions the engine in use accepts as a reference voice. Qwen3-TTS and every variant of Irodori-TTS accept `.wav` and `.mp3`, whichever runtime the variant runs on. The enumeration SHALL return file names sorted alphabetically (case-insensitive), from the top-level `voices` directory only. Files the engine does not accept SHALL be left in the directory untouched.
 
 #### Scenario: List audio files in voices directory
 - **WHEN** the voices directory contains files `sample_a.wav`, `narrator.mp3`, `readme.txt`, and `voice_b.wav`, and the engine in use accepts `.wav` and `.mp3`
 - **THEN** the enumeration returns `["narrator.mp3", "sample_a.wav", "voice_b.wav"]` (sorted, filtered)
 
-#### Scenario: Only WAVE files are listed for the speech.cpp engine
-- **WHEN** the voices directory contains `sample_a.wav`, `narrator.mp3` and `voice_b.wav`, and the engine in use is the speech.cpp variant of Irodori-TTS
-- **THEN** the enumeration returns `["sample_a.wav", "voice_b.wav"]`, and `narrator.mp3` remains in the directory
+#### Scenario: MP3 files are listed for the speech.cpp engine
+- **WHEN** the voices directory contains `sample_a.wav`, `narrator.mp3` and `voice_b.wav`, and the engine in use is a speech.cpp variant of Irodori-TTS
+- **THEN** the enumeration returns `["narrator.mp3", "sample_a.wav", "voice_b.wav"]`
+
+#### Scenario: Unaccepted files stay in the directory
+- **WHEN** the voices directory contains `sample_a.wav` and `notes.txt`
+- **THEN** the enumeration returns `["sample_a.wav"]`, and `notes.txt` remains in the directory
+
+#### Scenario: Subdirectories are not listed
+- **WHEN** the voices directory contains `sample_a.wav` and a subdirectory `old/` holding `voice_c.wav`
+- **THEN** the enumeration returns `["sample_a.wav"]`
 
 #### Scenario: Empty voices directory
 - **WHEN** the voices directory contains no supported audio files
@@ -138,12 +144,16 @@ The voice reference section SHALL offer a control that opens the system file pic
 When the reference voice the reader selected, or one stored for a segment, has an extension the engine in use does not accept, synthesis SHALL proceed without a reference voice. This matches what the voice selector shows, since it lists only accepted files and shows such a selection as none. The stored selection SHALL NOT be rewritten, so the reader keeps it on a platform whose engine accepts it.
 
 #### Scenario: A stored MP3 selection on iOS
-- **WHEN** the reader's stored reference voice is `narrator.mp3` and the engine in use is the speech.cpp variant of Irodori-TTS
-- **THEN** synthesis runs without a reference voice, the selector shows none, and the stored value remains `narrator.mp3`
+- **WHEN** the reader's stored reference voice is `narrator.mp3` and the engine in use is a speech.cpp variant of Irodori-TTS
+- **THEN** synthesis uses `narrator.mp3`, converted to WAVE, and the selector shows `narrator.mp3`
 
 #### Scenario: A segment's stored MP3 reference on iOS
-- **WHEN** a segment stores `narrator.mp3` as its reference voice and the engine in use is the speech.cpp variant of Irodori-TTS
-- **THEN** that segment is synthesized without a reference voice
+- **WHEN** a segment stores `narrator.mp3` as its reference voice and the engine in use is a speech.cpp variant of Irodori-TTS
+- **THEN** that segment is synthesized with `narrator.mp3` as its reference voice
+
+#### Scenario: A stored selection with an unaccepted extension
+- **WHEN** the reader's stored reference voice is `narrator.ogg` and the engine in use does not accept `.ogg`
+- **THEN** synthesis runs without a reference voice, the selector shows none, and the stored value remains `narrator.ogg`
 
 #### Scenario: The same selection on the desktop
 - **WHEN** the reader's stored reference voice is `narrator.mp3` and the engine in use accepts `.mp3`
