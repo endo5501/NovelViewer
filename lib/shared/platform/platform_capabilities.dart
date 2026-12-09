@@ -67,8 +67,9 @@ class PlatformCapabilities {
   /// library, so it is withheld there. Irodori-TTS is offered everywhere, on a
   /// runtime that differs by platform: audio.cpp's model exceeds the memory an
   /// iPad grants an app, and speech.cpp's v4.1 Small MF fits
-  /// (speech-cpp-ios-build). MP3 export is withheld on iOS: its LAME encoder
-  /// has no iOS build.
+  /// (speech-cpp-ios-build). MP3 export is withheld on iOS: the iOS LAME build
+  /// is there to decode MP3 reference voices, and export is not verified on
+  /// iOS.
   ///
   /// The voice-reference UI is shown on iOS for Irodori-TTS, but three of its
   /// parts are not: recording, whose microphone path is verified on the

@@ -23,7 +23,7 @@ iPhone では縦向きだけで動きます。端末を横に倒しても画面�
 | 読み上げエンジン Qwen3-TTS | iOS 向けのライブラリが無い。エンジンの選択欄には Piper と Irodori-TTS だけが出る |
 | Irodori-TTS の v3 / v4 とガイダンスの調整 | デスクトップの audio.cpp 版のモデルは、iOS でアプリが使えるメモリに収まらない。iOS では speech.cpp で動く v4.1 Small MF（F16）だけを使う。このモデルはガイダンスと推論ステップ数を自身で扱うので、調整用のスライダーは出ない |
 | 参照音声の録音・ドラッグ＆ドロップ・フォルダを開くボタン | マイクの経路は未確認で、ドロップのプラグインは iOS に無い。参照音声は、ファイルを選ぶボタンか Files アプリで追加する（[下記](#読み上げ)） |
-| MP3 書き出し | 書き出しに使う LAME の iOS 向けビルドが無い |
+| MP3 書き出し | iOS では未確認。iOS 向けの LAME（[下記](#7-mp3-の参照音声lame)）は、参照音声の MP3 を読むためだけに組み込んでいる |
 | 画面ロック中の読み上げ | 未対応。アプリが前面にあるあいだだけ再生する |
 | アプリ内の更新確認 | 配布経路が無く、更新は下記の手順でビルドし直して入れ替える |
 
@@ -68,7 +68,7 @@ fvm flutter drive --driver=test_driver/integration_test.dart \
    - Irodori-TTS: v4.1 Small MF（F16、約 1.9GB）。ダウンロードの後、サイズと SHA-256 で照合します
 2. 本文を開き、右下の読み上げボタンを押す
 
-**Irodori-TTS の参照音声（声のクローン）:** 参照音声の欄の「＋」ボタンでファイルを選ぶか、Files アプリで、ライブラリのフォルダ（`Documents/NovelViewer/`）と同じ階層にある `voices` フォルダに WAV を置き、更新ボタンを押します。iOS の Irodori-TTS が読めるのは WAV だけで、MP3 は一覧に出ません（フォルダからは消えません）。参照音声を選ばないと、声はモデルが選びます。区間ごとのメモは、声の説明（キャプション）として使われます。
+**Irodori-TTS の参照音声（声のクローン）:** 参照音声の欄の「＋」ボタンでファイルを選ぶか、Files アプリで、ライブラリのフォルダ（`Documents/NovelViewer/`）と同じ階層にある `voices` フォルダに WAV か MP3 を置き、更新ボタンを押します。MP3 は読み上げを始めるたびに一時的な WAV に変換してから使います。それには LAME のライブラリが要ります（[下記](#7-mp3-の参照音声lame)）。入れずにビルドしたアプリでは、MP3 を選ぶと読み上げがエラーになり、WAV はそのまま使えます。参照音声を選ばないと、声はモデルが選びます。区間ごとのメモは、声の説明（キャプション）として使われます。
 
 **Irodori-TTS の待ち時間:** 再生を始めるたびにモデルを読み込むので、最初の音が出るまで 10 秒ほどかかります。長い文は読点で区切って合成し、つなぎ目に短い間を入れます。
 
@@ -219,6 +219,19 @@ fvm flutter drive --profile --driver=test_driver/integration_test.dart \
 - モデル（Q4_K 約 0.9GB、Q8_0 約 1.2GB、F16 約 1.9GB）は、実行のたびに `Documents/models/speech-cpp/` へ取得されます。
 - 実行が終わったらアプリが消えているので、`scripts/build_app.sh ios` で作った release ビルドを `xcrun devicectl device install app` でインストールし直します。そのうえで、アプリを起動する前に、バックアップを `xcrun devicectl device copy to`（`--domain-type appDataContainer`）で `Documents/NovelViewer`・`Library/Application Support`・`Library/Preferences` に書き戻します。
 - Simulator では framework を開いてバージョンを読むだけで、モデルの取得と合成は行いません。Simulator の Metal では、モデルの読み込み中にプロセスが止められるためです。
+
+### 7. MP3 の参照音声（LAME）
+
+speech.cpp は WAV しか読めないので、Irodori-TTS の参照音声の MP3 は、LAME（`third_party/lame` と `third_party/lame_enc_ffi`）でデコードして一時的な WAV にしてから渡します。MP3 の参照音声を使うビルドでは、アプリをビルドする前にこのライブラリをビルドし、`ios/Frameworks/` に置いたままにしてください。
+
+```bash
+scripts/build_lame_ios.sh          # ios/Frameworks/lame_enc_ffi.xcframework を生成
+scripts/test/verify_lame_ios.sh    # 成果物の検証
+```
+
+- 成果物は **Git で管理していません**。ビルド用のディレクトリは `build/lame-ios/` で、submodule の作業ツリーは変わりません。
+- 公開するのはラッパーの `lame_enc_` で始まる関数だけで、LAME と mpglib の内部の関数は外に出しません。
+- 同梱は「Embed Native Frameworks」フェーズが行います。Xcode の設定を変える必要はありません。
 
 ## ライブラリの場所
 
