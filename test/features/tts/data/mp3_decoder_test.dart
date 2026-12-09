@@ -132,6 +132,15 @@ void main() {
       expect(decoded.frameCount, closeTo(72000, frameTolerance));
     }, skip: skip);
 
+    test('decodes a short VBR MP3 given to the decoder at once', () {
+      // mpglib returns 0 without decoding when it skips the Xing frame and
+      // when it parses the first header, so the frames are only reached by
+      // asking again after all input is given.
+      final decoded = decoder.decodeFile(fixture('short_vbr_24k.mp3'));
+      expect(decoded.sampleRate, 24000);
+      expect(decoded.frameCount, closeTo(7200, frameTolerance));
+    }, skip: skip);
+
     test('decodes a file whose path has Japanese in it', () {
       final dir = Directory.systemTemp.createTempSync('mp3_decoder_test');
       addTearDown(() => dir.deleteSync(recursive: true));

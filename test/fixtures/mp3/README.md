@@ -1,7 +1,7 @@
 # MP3 fixtures
 
 Short MP3 files for the MP3 reference-voice decoding tests (`mp3-reference-decoding`).
-Each audio file is a sine tone of about 3 seconds.
+Each audio file is a sine tone of about 3 seconds, except `short_vbr_24k.mp3` (0.3 seconds).
 
 | File | What it checks |
 |---|---|
@@ -10,6 +10,7 @@ Each audio file is a sine tone of about 3 seconds.
 | `mono_24k_id3v2_cover.mp3` | `mono_24k.mp3` behind an ID3v2.3 tag holding a cover image |
 | `mono_24k_id3v1.mp3` | `mono_24k.mp3` followed by a 128-byte ID3v1 tag |
 | `vbr_24k.mp3` | 24 kHz mono, VBR with a Xing header |
+| `short_vbr_24k.mp3` | as `vbr_24k.mp3`, short enough that the whole file is given to the decoder at once |
 | `not_mp3.mp3` | text with an `.mp3` extension |
 | `empty.mp3` | 0 bytes |
 
@@ -24,6 +25,7 @@ rm cover.png
 cp mono_24k.mp3 mono_24k_id3v1.mp3
 python3 -I -c "f=open('mono_24k_id3v1.mp3','ab');f.write(b'TAG'+b'title'.ljust(30,b'\0')+b'artist'.ljust(30,b'\0')+b'album'.ljust(30,b'\0')+b'2026'+b''.ljust(30,b'\0')+b'\xff')"
 ffmpeg -v error -y -f lavfi -i "sine=frequency=440:sample_rate=24000:duration=3" -ac 1 -c:a libmp3lame -q:a 4 -id3v2_version 0 vbr_24k.mp3
+ffmpeg -v error -y -f lavfi -i "sine=frequency=440:sample_rate=24000:duration=0.3" -ac 1 -c:a libmp3lame -q:a 4 -id3v2_version 0 short_vbr_24k.mp3
 printf 'this is not an mp3 file\n' > not_mp3.mp3
 : > empty.mp3
 ```
