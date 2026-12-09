@@ -7,6 +7,8 @@ NovelViewerはWeb小説サイト（なろう、カクヨム）から小説をダ
  - `scripts/build_tts_macos.sh` - TTSエンジンビルド(mac)
  - `scripts/build_irodori_macos.sh` - Irodori-TTSエンジンビルド(mac、要 `brew install libomp`)
  - `scripts/test/verify_irodori_macos.sh` - Irodori-TTSビルド成果物の検証(mac)
+ - `scripts/build_speech_macos.sh` - speech.cpp（デスクトップの Irodori-TTS v5 の実行系）のビルド(mac)。成果物 `macos/Frameworks/libspeech_cpp.dylib`
+ - `scripts/test/verify_speech_macos.sh` - speech.cpp macOSビルド成果物の検証(mac)
  - `scripts/build_lame_macos.sh` - LAMEビルド(mac)
  - `scripts/build_piper_ios.sh` - Piper(piper-plus + ONNX Runtime)のiOS向けxcframeworkビルド(mac)。`patches/piper-plus/` のパッチを当ててビルドする。成果物 `ios/Frameworks/piper_plus.xcframework` はGit管理外
  - `scripts/test/verify_piper_ios.sh` - Piper iOSビルド成果物の検証(mac)
@@ -18,6 +20,7 @@ NovelViewerはWeb小説サイト（なろう、カクヨム）から小説をダ
  - `scripts/build_tts_windows.bat` - TTSエンジンビルド(windows)
  - `scripts/build_piper_windows.bat` - Piperビルド(windows)。ONNX Runtime は GitHub Releases（microsoft/onnxruntime は非公開化）ではなく、先に `scripts/fetch_onnxruntime_windows.ps1` が NuGet の `Microsoft.ML.OnnxRuntime` から取得する。版は piper-plus の `cmake/find_onnxruntime_windows.cmake` に従い、nupkg の SHA256 をスクリプト内の表と照合する。結果は `third_party/piper-plus/build/onnxruntime/onnxruntime.zip` として旧 GitHub 版と同じレイアウトで置かれ、CMake はダウンロードせずにそれを展開する。サブモジュールの更新で ORT の版が変わったら、表に新しい版のハッシュを足す
  - `scripts/build_lame_windows.bat` - LAMEビルド(windows)
+ - `scripts/build_speech_windows.bat` - speech.cpp（Irodori-TTS v5 の実行系）のビルド(windows、要 Vulkan SDK)。`build/windows/x64/runner/Release/speech_cpp.dll` に置く。MSVC ランタイムや OpenMP の DLL に依存していないことを dumpbin で確かめる
  - `scripts\build_app.bat windows` - 本番ビルド(windows)。commit ハッシュと OAuth 設定の注入は mac と同じ
  - `scripts/build_app.sh ios` - ビルド(iPad / iPhone。iPhone は縦向きのみ。commit ハッシュの注入は mac と同じ。TTSはPiperとIrodori-TTS。読み上げを使う場合は先に `scripts/build_piper_ios.sh` と `scripts/build_speech_ios.sh`（MP3 の参照音声を使うなら `scripts/build_lame_ios.sh` も）でライブラリをビルドする。Xcodeのplatform componentと`ios/Flutter/Local.xcconfig`のDEVELOPMENT_TEAMが必要。詳細は`docs/ios.md`参照)
  - `scripts/install_ios.sh` - つながっている iPad・iPhone すべてに release ビルドを1回のビルドでインストール(mac)。未登録の端末はプロファイルに登録してからビルドし直す。`--backup` でインストール前に端末ごとのデータ(小説・参照音声・設定・DB)を `~/Backups/` に取り出す(TTS モデルは除く)。`--device <名前|UDID>` で対象を絞る。詳細は`docs/ios.md`参照

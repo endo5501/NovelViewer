@@ -26,7 +26,7 @@
     - `dumpbin /dependents` の結果が spec の範囲に収まる
 - [ ] 2.4 `.github/workflows/release.yml` に、speech.cpp の DLL のビルドと存在確認のステップを、`flutter build windows` の前に足す（spec `ci-tts-dll-build`）
   - 確認: タグを打たずに workflow_dispatch か、ブランチでの試行で、ステップが成功する
-- [ ] 2.5 `.claude/CLAUDE.md` の開発コマンドと `README.md` のビルド前提に、2 つのビルドスクリプトと検証スクリプトを足す
+- [x] 2.5 `.claude/CLAUDE.md` の開発コマンドと `README.md` のビルド前提に、2 つのビルドスクリプトと検証スクリプトを足す
   - 確認: 書いたとおりのコマンドでビルドと検証が通る
 
 ## 3. バインディングをデスクトップと小数のオプションに対応させる
