@@ -19,7 +19,7 @@ void main() {
       expect(capabilities.voiceRecording, isTrue);
       expect(capabilities.voiceFileDragDrop, isTrue);
       expect(capabilities.voicesFolderReveal, isTrue);
-      expect(capabilities.irodoriRuntime, IrodoriRuntime.audioCpp);
+      expect(capabilities.irodoriLineup, IrodoriLineup.desktop);
     });
 
     test('iOS supports speech with Piper and Irodori-TTS', () {
@@ -35,7 +35,7 @@ void main() {
       expect(capabilities.piperTts, isTrue);
       expect(capabilities.qwen3Tts, isFalse);
       expect(capabilities.irodoriTts, isTrue);
-      expect(capabilities.irodoriRuntime, IrodoriRuntime.speechCpp);
+      expect(capabilities.irodoriLineup, IrodoriLineup.ios);
       expect(capabilities.ttsAudioExport, isFalse);
       expect(capabilities.appUpdate, isFalse);
       expect(capabilities.llmSummary, isTrue);
@@ -141,7 +141,7 @@ void main() {
       expect(asMacOS.ttsAudioExport, asWindows.ttsAudioExport);
       expect(asMacOS.appUpdate, asWindows.appUpdate);
       expect(asMacOS.llmSummary, asWindows.llmSummary);
-      expect(asMacOS.irodoriRuntime, asWindows.irodoriRuntime);
+      expect(asMacOS.irodoriLineup, asWindows.irodoriLineup);
       expect(asMacOS.voiceRecording, asWindows.voiceRecording);
       expect(asMacOS.voiceFileDragDrop, asWindows.voiceFileDragDrop);
       expect(asMacOS.voicesFolderReveal, asWindows.voicesFolderReveal);

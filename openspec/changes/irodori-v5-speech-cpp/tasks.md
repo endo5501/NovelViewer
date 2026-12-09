@@ -43,7 +43,7 @@
 
 ## 4. v5 の variant と顔ぶれ
 
-- [ ] 4.1 `platform_capabilities_test.dart`、`irodori_model_variant_test.dart`、variant のプロバイダのテストを、先に書き換える（spec `platform-capabilities`、`irodori-model-variant`）
+- [x] 4.1 `platform_capabilities_test.dart`、`irodori_model_variant_test.dart`、variant のプロバイダのテストを、先に書き換える（spec `platform-capabilities`、`irodori-model-variant`）
   - 書き換える内容:
     - 顔ぶれ（desktop / ios）
     - `v5` の性質（実行系、caption、ガイダンス、尺補正、`readsTextTags`）

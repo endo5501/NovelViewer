@@ -456,7 +456,7 @@ void main() {
     });
   });
 
-  group('Irodori variants follow the platform runtime', () {
+  group('Irodori variants follow the platform lineup', () {
     ProviderContainer containerOn({required bool isIOS}) {
       final container = ProviderContainer(
         overrides: [
@@ -470,21 +470,47 @@ void main() {
       return container;
     }
 
-    test('the desktop offers v3 and v4', () {
+    test('the desktop offers v3, v4 and v5', () {
       final container = containerOn(isIOS: false);
 
       expect(container.read(supportedIrodoriVariantsProvider), [
         IrodoriModelVariant.v3,
         IrodoriModelVariant.v4,
+        IrodoriModelVariant.v5,
       ]);
     });
 
-    test('iOS offers v4.1 MF only', () {
+    test('iOS offers v4.1 MF and v5', () {
       final container = containerOn(isIOS: true);
 
       expect(container.read(supportedIrodoriVariantsProvider), [
         IrodoriModelVariant.v41Mf,
+        IrodoriModelVariant.v5,
       ]);
+    });
+
+    test('the desktop does not offer v4.1 MF, and keeps it stored', () async {
+      await prefs.setString('irodori_model_variant', 'v4.1-mf');
+      final container = containerOn(isIOS: false);
+
+      expect(
+        container.read(irodoriModelVariantProvider),
+        IrodoriModelVariant.v3,
+      );
+      expect(prefs.getString('irodori_model_variant'), 'v4.1-mf');
+    });
+
+    test('a v5 choice is restored on either platform', () async {
+      await prefs.setString('irodori_model_variant', 'v5');
+
+      expect(
+        containerOn(isIOS: true).read(irodoriModelVariantProvider),
+        IrodoriModelVariant.v5,
+      );
+      expect(
+        containerOn(isIOS: false).read(irodoriModelVariantProvider),
+        IrodoriModelVariant.v5,
+      );
     });
 
     test('the default is v3 on the desktop', () {

@@ -76,21 +76,21 @@ void main() {
     });
   });
 
-  group('irodoriRuntimeProvider', () {
-    test('is audio.cpp on a desktop platform', () {
+  group('irodoriLineupProvider', () {
+    test('is the desktop lineup on a desktop platform', () {
       final container = _containerWith(
         const PlatformCapabilities.forPlatform(isIOS: false, isMacOS: true),
       );
 
-      expect(container.read(irodoriRuntimeProvider), IrodoriRuntime.audioCpp);
+      expect(container.read(irodoriLineupProvider), IrodoriLineup.desktop);
     });
 
-    test('is speech.cpp on iOS', () {
+    test('is the iOS lineup on iOS', () {
       final container = _containerWith(
         const PlatformCapabilities.forPlatform(isIOS: true, isMacOS: false),
       );
 
-      expect(container.read(irodoriRuntimeProvider), IrodoriRuntime.speechCpp);
+      expect(container.read(irodoriLineupProvider), IrodoriLineup.ios);
     });
   });
 
