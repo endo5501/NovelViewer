@@ -76,6 +76,16 @@ jobs:
           if (!(Test-Path "$runner/audiocpp_ffi.dll")) { throw "audiocpp_ffi.dll not found in $runner" }
           if (!(Test-Path "$runner/model_specs/irodori_tts.json")) { throw "model_specs/irodori_tts.json not found in $runner" }
 
+      - name: Build speech.cpp DLL (Irodori-TTS v5)
+        shell: cmd
+        run: scripts\build_speech_windows.bat
+
+      - name: Verify speech.cpp DLL exists
+        shell: pwsh
+        run: |
+          $runner = "build/windows/x64/runner/Release"
+          if (!(Test-Path "$runner/speech_cpp.dll")) { throw "speech_cpp.dll not found in $runner" }
+
       - name: Run analyzer
         run: flutter analyze
 
