@@ -448,7 +448,7 @@ void main() {
       final onIOS = containerOn(isIOS: true);
       final onDesktop = containerOn(isIOS: false);
 
-      expect(await onIOS.read(voiceFilesProvider.future), ['a.wav']);
+      expect(await onIOS.read(voiceFilesProvider.future), ['a.wav', 'b.mp3']);
       expect(await onDesktop.read(voiceFilesProvider.future), [
         'a.wav',
         'b.mp3',

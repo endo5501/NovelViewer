@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
+import 'package:novel_viewer/features/tts/data/voice_reference_service.dart';
 import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 
 void main() {
@@ -120,6 +121,18 @@ void main() {
       // "downloaded" (memory: project-piper-model-runner-mismatch).
       expect(IrodoriModelVariant.v3.expectedFileSize, 1463787680);
       expect(IrodoriModelVariant.v4.expectedFileSize, 1762161536);
+    });
+
+    test('every variant accepts WAVE and MP3 references', () {
+      // speech.cpp reads WAVE only; an MP3 is converted before it is added.
+      for (final variant in IrodoriModelVariant.values) {
+        expect(
+          variant.referenceExtensions,
+          VoiceReferenceService.supportedExtensions,
+          reason: variant.storageKey,
+        );
+      }
+      expect(VoiceReferenceService.supportedExtensions, {'.wav', '.mp3'});
     });
 
     test('round-trips through its storage key', () {

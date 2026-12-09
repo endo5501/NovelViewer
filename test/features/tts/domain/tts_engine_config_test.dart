@@ -404,12 +404,14 @@ void main() {
               )
               as IrodoriEngineConfig;
 
-      test('an MP3 selection on iOS is treated as none', () async {
+      test('an MP3 selection on iOS is used', () async {
         await prefs.setString('tts_ref_wav_path', 'narrator.mp3');
         final config = resolve(containerOn(isIOS: true));
 
-        expect(config.refWavPath, isNull);
-        expect(prefs.getString('tts_ref_wav_path'), 'narrator.mp3');
+        expect(
+          config.refWavPath,
+          p.join('/home/user', 'voices', 'narrator.mp3'),
+        );
       });
 
       test('a WAVE selection on iOS is used', () async {
@@ -435,6 +437,7 @@ void main() {
       test('each engine names the reference extensions it accepts', () async {
         expect(resolve(containerOn(isIOS: true)).acceptedReferenceExtensions, {
           '.wav',
+          '.mp3',
         });
         expect(resolve(containerOn(isIOS: false)).acceptedReferenceExtensions, {
           '.wav',

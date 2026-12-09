@@ -725,7 +725,7 @@ void main() {
         );
         final singleIsolate = FakeTtsIsolate();
         final single = await loadedController(singleIsolate);
-        await single.updateSegmentRefWavPath(0, 'Anna.mp3');
+        await single.updateSegmentRefWavPath(0, 'Anna.flac');
         await single.generateSegment(
           segmentIndex: 0,
           config: config,
@@ -744,7 +744,7 @@ void main() {
           fileName: 'bulk-mf.txt',
           sampleRate: 48000,
         );
-        await bulk.updateSegmentRefWavPath(0, 'Anna.mp3');
+        await bulk.updateSegmentRefWavPath(0, 'Anna.flac');
         await bulk.generateAllUngenerated(
           config: config,
           resolveRefWavPath: resolve,
@@ -752,6 +752,43 @@ void main() {
 
         expect(singleIsolate.synthesizeRequests.single.$2, isNull);
         expect(bulkIsolate.synthesizeRequests.single.$2, isNull);
+      });
+
+      test('an MP3 reference is used on the speech.cpp variant, in '
+          'single and bulk generation', () async {
+        final config = _irodoriConfig(
+          variant: IrodoriModelVariant.v41Mf,
+          refWavPath: '/voices/Global.wav',
+        );
+        final singleIsolate = FakeTtsIsolate();
+        final single = await loadedController(singleIsolate);
+        await single.updateSegmentRefWavPath(0, 'Anna.mp3');
+        await single.generateSegment(
+          segmentIndex: 0,
+          config: config,
+          resolveRefWavPath: resolve,
+        );
+
+        final bulkIsolate = FakeTtsIsolate();
+        final bulk = TtsEditController(
+          ttsIsolate: bulkIsolate,
+          audioPlayer: FakeAudioPlayer(),
+          repository: repository,
+          tempDirPath: tempDir.path,
+        );
+        await bulk.loadSegments(
+          text: '一つ目の文です。',
+          fileName: 'bulk-mf-mp3.txt',
+          sampleRate: 48000,
+        );
+        await bulk.updateSegmentRefWavPath(0, 'Anna.mp3');
+        await bulk.generateAllUngenerated(
+          config: config,
+          resolveRefWavPath: resolve,
+        );
+
+        expect(singleIsolate.synthesizeRequests.single.$2, '/voices/Anna.mp3');
+        expect(bulkIsolate.synthesizeRequests.single.$2, '/voices/Anna.mp3');
       });
 
       test('single and bulk generation pass the same reference path', () async {

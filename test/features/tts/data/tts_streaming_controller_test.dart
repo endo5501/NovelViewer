@@ -1409,7 +1409,7 @@ void main() {
         text: '文1。',
         textOffset: 0,
         textLength: 3,
-        refWavPath: 'narrator.mp3',
+        refWavPath: 'narrator.flac',
       );
 
       final isolate = _FakeTtsIsolate();
@@ -1435,6 +1435,53 @@ void main() {
 
       expect(isolate.synthesizeRefWavPaths, [null, '/voices/global.wav']);
     });
+
+    test(
+      'a segment\'s MP3 reference is used on the speech.cpp variant',
+      () async {
+        const text = '文1。文2。';
+        final episodeId = await repository.createEpisode(
+          fileName: '0001_テスト.txt',
+          sampleRate: 48000,
+          status: TtsEpisodeStatus.partial,
+          textHash: _computeTextHash(text),
+        );
+        await repository.insertSegment(
+          episodeId: episodeId,
+          segmentIndex: 0,
+          text: '文1。',
+          textOffset: 0,
+          textLength: 3,
+          refWavPath: 'narrator.mp3',
+        );
+
+        final isolate = _FakeTtsIsolate();
+        final controller = TtsStreamingController(
+          read: container.read,
+          ttsIsolate: isolate,
+          audioPlayer: _AutoCompleteAudioPlayer(),
+          repository: repository,
+          tempDirPath: tempDir.path,
+          bufferDrainDelay: Duration.zero,
+        );
+
+        await controller.start(
+          modelsReady: true,
+          text: text,
+          fileName: '0001_テスト.txt',
+          config: _irodoriConfig(
+            variant: IrodoriModelVariant.v41Mf,
+            refWavPath: '/voices/global.wav',
+          ),
+          resolveRefWavPath: (fileName) => '/voices/$fileName',
+        );
+
+        expect(isolate.synthesizeRefWavPaths, [
+          '/voices/narrator.mp3',
+          '/voices/global.wav',
+        ]);
+      },
+    );
 
     test(
       'on-demand generation stores NULL ref_wav_path for new segments',
