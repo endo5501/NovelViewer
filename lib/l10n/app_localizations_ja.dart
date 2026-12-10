@@ -165,6 +165,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'このモデルはガイダンスと推論ステップ数を自身で扱うため、調整する項目はありません。';
 
   @override
+  String get settings_irodoriVariantSlowOnDevice =>
+      'この端末では、v5 の読み上げが再生に追いつかず、途中で途切れます。下の推論ステップ数を減らすと速くなります。';
+
+  @override
   String get settings_irodoriVariantNoCaption =>
       '選択中のモデルはキャプション非対応です。セグメントのメモは合成に反映されません。';
 

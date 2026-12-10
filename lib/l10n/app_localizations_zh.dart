@@ -163,6 +163,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_irodoriVariantNoGuidance => '此模型自行处理引导和推理步数，因此没有需要调整的项目。';
 
   @override
+  String get settings_irodoriVariantSlowOnDevice =>
+      '在此设备上，v5 的朗读跟不上播放，会中途停顿。降低下方的推理步数可以加快速度。';
+
+  @override
   String get settings_irodoriVariantNoCaption => '所选模型不支持字幕，因此片段备注不会应用于合成。';
 
   @override

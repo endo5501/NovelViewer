@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/providers/irodori_model_download_providers.dart';
+import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
+import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 
@@ -68,6 +70,9 @@ class _IrodoriVariantSelector extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final variant = ref.watch(irodoriModelVariantProvider);
     final variants = ref.watch(supportedIrodoriVariantsProvider);
+    final slow =
+        variant.slowOnIos &&
+        ref.watch(irodoriLineupProvider) == IrodoriLineup.ios;
     // Switching mid-transfer is guarded in the notifier too, but stopping it
     // here keeps the user from starting something the app then has to undo.
     final downloading =
@@ -103,6 +108,13 @@ class _IrodoriVariantSelector extends ConsumerWidget {
             )
           else
             Text(variant.label),
+          if (slow) ...[
+            const SizedBox(height: 8),
+            Text(
+              l10n.settings_irodoriVariantSlowOnDevice,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           if (!variant.supportsCaption) ...[
             const SizedBox(height: 8),
             Text(

@@ -166,6 +166,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This model handles guidance and the inference steps itself, so there is nothing to adjust.';
 
   @override
+  String get settings_irodoriVariantSlowOnDevice =>
+      'On this device, v5 cannot keep up with playback, so reading pauses partway. Lowering the inference steps below makes it faster.';
+
+  @override
   String get settings_irodoriVariantNoCaption =>
       'The selected model does not support captions, so segment memos are not applied during synthesis.';
 

@@ -93,6 +93,7 @@ enum IrodoriModelVariant {
     lineups: {IrodoriLineup.desktop, IrodoriLineup.ios},
     acceptsGuidance: true,
     readsTextTags: true,
+    slowOnIos: true,
     sourceUrl:
         'https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-GGUF/'
         'resolve/2ee8d8a2446038ea34ef09d55f5c0ad51251af33',
@@ -111,6 +112,7 @@ enum IrodoriModelVariant {
     required this.lineups,
     required this.acceptsGuidance,
     this.readsTextTags = false,
+    this.slowOnIos = false,
     this.sourceUrl,
     this.sha256,
   });
@@ -174,9 +176,16 @@ enum IrodoriModelVariant {
   final Set<IrodoriLineup> lineups;
 
   /// Whether the model reads `[...]` and `<...>` in the text as tags. Only v5
-  /// does; its engine replaces those brackets before synthesis so a novel's
-  /// own brackets are not taken as instructions.
+  /// does; the text made from the novel loses those brackets before the
+  /// dictionary, so the novel's own brackets are not taken as directions
+  /// (`TtsEngineConfig.stripsTextTags`).
   final bool readsTextTags;
+
+  /// Whether reading on iOS falls behind playback. v5 does: its 125-character
+  /// sentence measured an RTF of 2.48 on an iPad mini (A17 Pro, 2026-12-11),
+  /// so the settings tell the reader so, and that fewer steps help
+  /// (irodori-v5-speech-cpp design D8).
+  final bool slowOnIos;
 
   /// Whether synthesis on this variant takes the speaker and caption guidance
   /// scales and the step count.
