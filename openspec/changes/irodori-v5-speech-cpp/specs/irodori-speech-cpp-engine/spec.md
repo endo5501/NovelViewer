@@ -32,22 +32,15 @@ Irodori のモデルを読み込むとき、worker isolate は、選択中の va
 - **WHEN** `v5` で、参照音声もキャプションも指定せずに、speaker の scale 6.0 で合成する
 - **THEN** speech.cpp のリクエストに `cfg_scale_speaker` と `cfg_scale_instructions` は設定されず、`steps` だけが設定され、合成は成功する
 
-### Requirement: v5 に渡す本文の括弧はタグとして読ませない
+### Requirement: エンジンは本文をそのまま speech.cpp に渡す
 
-v5 は本文の `[...]` を自由記述のタグ、`<...>` を範囲のタグとして読む。v5 に渡す本文では、角括弧と山括弧（半角の `[` `]` `<` `>` と全角の `［` `］` `＜` `＞`）を、speech.cpp がタグとして読まない文字に置き換えなければならない (MUST)。小説の本文にある括弧を指示として読ませないためである。置き換えはエンジンの中で行い、読み上げのセグメント、その保存、ハイライトの範囲は変えてはならない (MUST NOT)。v5 以外の variant に渡す本文は変えてはならない (MUST NOT)。
+speech.cpp のエンジンは、受け取った本文の文字を置き換えずに speech.cpp に渡さなければならない (MUST)。v5 では、本文の `[...]` と `<...>` はタグとして効く。原文のタグの括弧を外すのは、読み上げのテキストを作るところ（spec `tts-dictionary`）であり、エンジンではない。編集画面で書いたタグを v5 に効かせるためである。
 
-#### Scenario: 角括弧を含む本文
-- **WHEN** `v5` で「[注]この話は実話です。」を合成する
-- **THEN** speech.cpp に渡す本文には `[` も `]` も含まれず、合成は成功する
+#### Scenario: v5 にタグを含む本文を渡す
+- **WHEN** `v5` で「[pause]今日は<whisper>いい天気</whisper>です。」を合成する
+- **THEN** speech.cpp に渡す本文は「[pause]今日は<whisper>いい天気</whisper>です。」である
 
-#### Scenario: 山括弧を含む本文
-- **WHEN** `v5` で「<whisper>聞こえますか</whisper>」を合成する
-- **THEN** speech.cpp に渡す本文には `<` も `>` も含まれない
-
-#### Scenario: 全角の括弧も置き換える
+#### Scenario: 全角の括弧もそのまま渡す
 - **WHEN** `v5` で「［注］＜重要＞」を合成する
-- **THEN** speech.cpp に渡す本文には `［` `］` `＜` `＞` が含まれない
+- **THEN** speech.cpp に渡す本文は「［注］＜重要＞」である
 
-#### Scenario: MF の本文は変えない
-- **WHEN** `v4.1-mf` で「[注]この話は実話です。」を合成する
-- **THEN** speech.cpp に渡す本文は元の本文と同じである

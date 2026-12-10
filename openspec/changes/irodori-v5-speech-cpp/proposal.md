@@ -29,7 +29,7 @@ Irodori-TTS v5 Small が公開され、speech.cpp も v0.15.0 で対応した。
 - **v5 の合成:**
   - キャプションは `instructions`（話し方）として渡す
   - speaker と caption の guidance scale、step 数を speech.cpp に渡す。ただし speech.cpp は、効果の無いオプションを含むリクエストを拒否する。そのため、speaker の scale は参照音声があるときだけ、caption の scale はキャプションがあるときだけ渡す。
-- **本文の括弧:** v5 は本文の `[...]` と `<...>` をタグとして読む。v5 に渡す本文では、これらの括弧をタグとして読まれない文字に置き換える。タグを本文に書いて使う機能は、後の change で扱う。
+- **本文の括弧:** v5 は本文の `[...]` と `<...>` をタグとして読む。v5 のときは、小説の原文から読み上げのテキストを作るところ（辞書の置き換えと同じところ）で、これらの括弧を外す。原文の `[pause]` は `pause` と読まれる。編集画面で書いたテキストは外さないので、そこに書いたタグは v5 に効く。タグを入れる UI などは、後の change で扱う。
 - **ダウンロード:** v5 の GGUF を、版を固定したリポジトリから取得し、サイズと SHA-256 で確かめる。
 - **iOS での計測:** iPad の実機で、v5 のメモリと速度を計測できるようにする。既存の計測テストを v5 にも使えるようにする。
 
@@ -61,6 +61,7 @@ Irodori-TTS v5 Small が公開され、speech.cpp も v0.15.0 で対応した。
   - v5 の取得元、サイズ、SHA-256 を表に加える
   - 精度の規則を v5 の Q8_0 に合わせる
 - `ci-tts-dll-build`: Windows のリリースの CI で speech.cpp の DLL をビルドし、存在を確かめる。
+- `tts-dictionary`: v5 のとき、辞書の置き換えの前に、原文のタグの括弧を外す。
 - `macos-native-library-embedding`: 同梱される dylib に `libspeech_cpp.dylib` を加える。
 - `speech-cpp-ios-build`: 計測テストで v5 Small の Q8_0 も使えるようにする。
 
