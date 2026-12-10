@@ -4,10 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-    # Temporary: a trial run of the build on this branch (irodori-v5-speech-cpp
-    # task 2.4). Remove before merging.
-    branches:
-      - feat/irodori-v5-speech-cpp
   # A dry run of the build from any branch. The steps that name the release
   # after the tag, package it and publish it run for a tag only.
   workflow_dispatch:

@@ -24,9 +24,10 @@
   - 確認:
     - Windows で実行すると `build/windows/x64/runner/Release/speech_cpp.dll` ができる
     - `dumpbin /dependents` の結果が spec の範囲に収まる
-- [ ] 2.4 `.github/workflows/release.yml` に、speech.cpp の DLL のビルドと存在確認のステップを、`flutter build windows` の前に足す（spec `ci-tts-dll-build`）
+- [x] 2.4 `.github/workflows/release.yml` に、speech.cpp の DLL のビルドと存在確認のステップを、`flutter build windows` の前に足す（spec `ci-tts-dll-build`）
   - 確認: タグを打たずに workflow_dispatch か、ブランチでの試行で、ステップが成功する
   - 試行の方法: タグ専用のステップ（版の照合、梱包、公開）はタグのときだけ動かし、`workflow_dispatch` を足す。このブランチへの push でも動く一時的なきっかけを足し、試行の後、マージの前に外す。サブモジュールの更新（1.2）をコミットしてから試す
+  - 結果（2026-12-11）: run 48588345770 で、speech.cpp の DLL のビルドと存在確認、analyze、テスト、`flutter build windows` が成功した。タグ専用のステップは飛ばされた。試行の後、一時的なきっかけを外した
 - [x] 2.5 `.claude/CLAUDE.md` の開発コマンドと `README.md` のビルド前提に、2 つのビルドスクリプトと検証スクリプトを足す
   - 確認: 書いたとおりのコマンドでビルドと検証が通る
 
