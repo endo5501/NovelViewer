@@ -267,20 +267,17 @@ void main() {
   });
 
   group('LoadModelMessage - Irodori variant traits', () {
-    test('carries no guidance and no text tags by default', () {
+    test('carries no guidance by default', () {
       final msg = LoadModelMessage(modelDir: '/m');
       expect(msg.irodoriAcceptsGuidance, isFalse);
-      expect(msg.irodoriReadsTextTags, isFalse);
     });
 
     test('carries the traits it is given', () {
       final msg = LoadModelMessage(
         modelDir: '/m',
         irodoriAcceptsGuidance: true,
-        irodoriReadsTextTags: true,
       );
       expect(msg.irodoriAcceptsGuidance, isTrue);
-      expect(msg.irodoriReadsTextTags, isTrue);
     });
   });
 

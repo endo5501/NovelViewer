@@ -107,25 +107,20 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
   /// Whether the loaded model takes the guidance scales and the step count.
   bool _acceptsGuidance = false;
 
-  /// Whether the loaded model reads brackets in its text as tags.
-  bool _readsTextTags = false;
-
   /// Loads the GGUF at [ggufPath], replacing any model loaded before, and
   /// reads aborts from the 32-bit flag at [abortHandleAddress] (0 for none).
   ///
-  /// [acceptsGuidance] and [readsTextTags] are the variant's
-  /// (`irodori-model-variant`): properties of the model, so they come with
-  /// the load rather than with each request.
+  /// [acceptsGuidance] is the variant's (`irodori-model-variant`): a
+  /// property of the model, so it comes with the load rather than with each
+  /// request.
   void loadModel(
     String ggufPath, {
     required int abortHandleAddress,
     required bool acceptsGuidance,
-    required bool readsTextTags,
   }) {
     dispose();
     _abortFlag = Pointer<Int32>.fromAddress(abortHandleAddress);
     _acceptsGuidance = acceptsGuidance;
-    _readsTextTags = readsTextTags;
     try {
       _model = _loadModelAt(ggufPath);
     } on SpeechCppException catch (e) {

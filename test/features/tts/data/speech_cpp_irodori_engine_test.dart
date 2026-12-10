@@ -88,7 +88,6 @@ void main() {
     int maxPieceLength = 80,
     String Function(String mp3Path)? convertMp3,
     bool acceptsGuidance = false,
-    bool readsTextTags = false,
   }) {
     final engine = SpeechCppIrodoriEngine(
       convertMp3: convertMp3,
@@ -105,7 +104,6 @@ void main() {
       '/models/mf.gguf',
       abortHandleAddress: stopFlag.address,
       acceptsGuidance: acceptsGuidance,
-      readsTextTags: readsTextTags,
     );
     return engine;
   }
@@ -143,7 +141,6 @@ void main() {
         '/m.gguf',
         abortHandleAddress: stopFlag.address,
         acceptsGuidance: false,
-        readsTextTags: false,
       );
       engine.dispose();
 
@@ -162,7 +159,6 @@ void main() {
         '/models/mf.gguf',
         abortHandleAddress: stopFlag.address,
         acceptsGuidance: false,
-        readsTextTags: false,
       );
 
       expect(models.first.disposed, isTrue);
@@ -202,7 +198,6 @@ void main() {
         '/models/mf.gguf',
         abortHandleAddress: stopFlag.address,
         acceptsGuidance: false,
-        readsTextTags: false,
       );
       speak(engine, '二つ目。', refWavPath: '/voices/a.wav');
 
@@ -534,11 +529,7 @@ void main() {
     // v5 reads [...] and <...> in the text as tags. They reach speech.cpp as
     // written, so a tag typed into the text directs the speech.
     test('tags in the text reach speech.cpp as written on v5', () {
-      final engine = engineWith(
-        _FakeModel.new,
-        acceptsGuidance: true,
-        readsTextTags: true,
-      );
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
 
       speak(engine, '[pause]今日は<whisper>いい天気</whisper>です。');
 
@@ -549,11 +540,7 @@ void main() {
     });
 
     test('full-width brackets reach speech.cpp as written on v5', () {
-      final engine = engineWith(
-        _FakeModel.new,
-        acceptsGuidance: true,
-        readsTextTags: true,
-      );
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
 
       speak(engine, '［注］＜重要＞');
 

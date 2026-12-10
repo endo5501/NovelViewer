@@ -103,7 +103,6 @@ class FakeTtsIsolate implements TtsIsolate {
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
     bool irodoriAcceptsGuidance = false,
-    bool irodoriReadsTextTags = false,
   }) {
     if (blockModelLoad) return;
     Future.microtask(() {

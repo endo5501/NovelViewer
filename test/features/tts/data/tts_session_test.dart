@@ -27,7 +27,6 @@ class _LoadModelCall {
     this.irodoriRuntime = IrodoriRuntime.audioCpp,
     this.referenceTempDir,
     this.irodoriAcceptsGuidance = false,
-    this.irodoriReadsTextTags = false,
   });
   final String modelDir;
   final TtsEngineType engineType;
@@ -41,7 +40,6 @@ class _LoadModelCall {
   final IrodoriRuntime irodoriRuntime;
   final String? referenceTempDir;
   final bool irodoriAcceptsGuidance;
-  final bool irodoriReadsTextTags;
 }
 
 /// Records the model directories the session asks for a contract copy in.
@@ -105,7 +103,6 @@ class _FakeTtsIsolate implements TtsIsolate {
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
     bool irodoriAcceptsGuidance = false,
-    bool irodoriReadsTextTags = false,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
@@ -121,7 +118,6 @@ class _FakeTtsIsolate implements TtsIsolate {
         irodoriRuntime: irodoriRuntime,
         referenceTempDir: referenceTempDir,
         irodoriAcceptsGuidance: irodoriAcceptsGuidance,
-        irodoriReadsTextTags: irodoriReadsTextTags,
       ),
     );
     if (blockModelLoad) return;
@@ -504,11 +500,6 @@ void main() {
           expect(
             call.irodoriAcceptsGuidance,
             variant.acceptsGuidance,
-            reason: 'variant ${variant.storageKey}',
-          );
-          expect(
-            call.irodoriReadsTextTags,
-            variant.readsTextTags,
             reason: 'variant ${variant.storageKey}',
           );
           await session.dispose();
