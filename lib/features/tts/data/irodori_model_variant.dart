@@ -181,10 +181,11 @@ enum IrodoriModelVariant {
   /// (`TtsEngineConfig.stripsTextTags`).
   final bool readsTextTags;
 
-  /// Whether reading on iOS falls behind playback. v5 does: its 125-character
+  /// Whether generating on iOS takes too long. v5 does: its 125-character
   /// sentence measured an RTF of 2.48 on an iPad mini (A17 Pro, 2026-12-11),
-  /// so the settings tell the reader so, and that fewer steps help
-  /// (irodori-v5-speech-cpp design D8).
+  /// and playback generates each sentence before playing it, so every
+  /// sentence waits that long. The settings tell the reader so, and that
+  /// fewer steps help (irodori-v5-speech-cpp design D8).
   final bool slowOnIos;
 
   /// Whether synthesis on this variant takes the speaker and caption guidance

@@ -164,7 +164,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_irodoriVariantSlowOnDevice =>
-      '在此设备上，v5 的朗读跟不上播放，会中途停顿。降低下方的推理步数可以加快速度。';
+      '在此设备上，v5 生成较慢，每句在播放前需要等待其音频长度的 2 到 3 倍时间。降低下方的推理步数可以加快速度。';
 
   @override
   String get settings_irodoriVariantNoCaption => '所选模型不支持字幕，因此片段备注不会应用于合成。';

@@ -195,7 +195,7 @@ void main() {
   });
 
   group('slowOnIos', () {
-    test('only v5 is too slow to keep up with playback on iOS', () {
+    test('only v5 takes too long to generate on iOS', () {
       for (final variant in IrodoriModelVariant.values) {
         expect(
           variant.slowOnIos,

@@ -166,7 +166,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settings_irodoriVariantSlowOnDevice =>
-      'この端末では、v5 の読み上げが再生に追いつかず、途中で途切れます。下の推論ステップ数を減らすと速くなります。';
+      'この端末では v5 の生成に時間がかかり、文ごとの待ち時間が音声の長さの2〜3倍になります。下の推論ステップ数を減らすと速くなります。';
 
   @override
   String get settings_irodoriVariantNoCaption =>

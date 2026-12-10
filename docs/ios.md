@@ -228,7 +228,7 @@ fvm flutter drive --profile --driver=test_driver/integration_test.dart \
 | v5 Small（Q8_0、40 step） | 14.5 s | 1,596 MiB | 1,798 MiB | 27.4 s / 10.4 s（RTF 2.63） | 63.3 s / 25.5 s（RTF 2.48） | 2.56〜2.76 | 速度で不合格 |
 
 - v4.1 MF は、speech.cpp 0.8.11 での計測（余裕の最小値 1,349 MiB、125字の文の RTF 0.44）から、メモリはほぼ同じで、速度は2割ほど遅くなりました。基準には十分に収まります。
-- v5 は、メモリは足りますが、読み上げが再生に追いつきません。そのため iOS の設定画面で v5 を選ぶと、遅いことと、推論ステップ数を減らすと速くなることを告げる注意書きが出ます。
+- v5 は、メモリは足りますが、生成に音声の長さの2〜3倍の時間がかかります。連続再生は1文を生成してから再生するので、文ごとの待ち時間が長くなります。そのため iOS の設定画面で v5 を選ぶと、そのことと、推論ステップ数を減らすと速くなることを告げる注意書きが出ます。
 - 実行が終わったらアプリが消えているので、`scripts/build_app.sh ios` で作った release ビルドを `xcrun devicectl device install app` でインストールし直します。そのうえで、アプリを起動する前に、バックアップを `xcrun devicectl device copy to`（`--domain-type appDataContainer`）で `Documents/NovelViewer`・`Library/Application Support`・`Library/Preferences` に書き戻します。
 - Simulator では framework を開いてバージョンを読むだけで、モデルの取得と合成は行いません。Simulator の Metal では、モデルの読み込み中にプロセスが止められるためです。
 
