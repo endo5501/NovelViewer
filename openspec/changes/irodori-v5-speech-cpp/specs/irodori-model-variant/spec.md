@@ -80,6 +80,8 @@ caption に関わる UI は、選択中の variant が caption に対応して�
 
 各 variant は、ガイダンスの設定を受け付けるかどうかを持つ。ガイダンスの設定とは、speaker と caption の guidance scale、および推論の step 数である。`v4.1-mf` だけが受け付けない。MF は guidance を学習に織り込んでおり、speech.cpp はこれらのオプションを拒否するためである。受け付けない variant が選択されているときは、ガイダンスの設定の UI を表示してはならない (MUST NOT)。保存されている値は変えない。
 
+各 variant は、iOS では読み上げが再生に追いつかないかどうかを持つ。`v5` だけが該当する（iPad mini A17 Pro の実機計測で、125 字の文の RTF が 2.48 だった）。iOS でこの variant が選択されているときは、読み上げが遅く、再生が途切れることと、step 数を下げると速くなることを告げる注意書きを表示しなければならない (SHALL)。デスクトップと、該当しない variant では表示してはならない (MUST NOT)。
+
 セグメントメモの入力・保存仕様そのものは variant によって変更してはならない (MUST NOT)。メモはメモとして引き続き記入・保存できる。
 
 文言は ja / en / zh の全ロケールに提供しなければならない (SHALL)。
@@ -99,6 +101,18 @@ caption に関わる UI は、選択中の variant が caption に対応して�
 #### Scenario: v5 ではガイダンスの設定を表示する
 - **WHEN** variant が `v5` の状態で Irodori 設定セクションを開く
 - **THEN** speaker / caption の guidance scale と step 数の UI が表示され、保存されている値が表示される
+
+#### Scenario: iOS で v5 を選ぶと遅いことを告げる
+- **WHEN** iOS で variant が `v5` の状態で Irodori 設定セクションを開く
+- **THEN** 読み上げが遅く再生が途切れることと、step 数を下げると速くなることを告げる注意書きが表示される
+
+#### Scenario: iOS の v4.1 MF では注意書きを出さない
+- **WHEN** iOS で variant が `v4.1-mf` の状態で Irodori 設定セクションを開く
+- **THEN** 遅いことを告げる注意書きは表示されない
+
+#### Scenario: デスクトップの v5 では注意書きを出さない
+- **WHEN** デスクトップで variant が `v5` の状態で Irodori 設定セクションを開く
+- **THEN** 遅いことを告げる注意書きは表示されない
 
 #### Scenario: iOS でも variant を選べる
 - **WHEN** iOS で Irodori 設定セクションを開く

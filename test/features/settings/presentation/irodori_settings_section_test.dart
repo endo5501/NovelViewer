@@ -476,6 +476,24 @@ void main() {
       expect(find.text(l10n.settings_irodoriVariantNoGuidance), findsNothing);
     });
 
+    // v5 measured an RTF of 2.48 on an iPad mini (A17 Pro), so the reader is
+    // told it is slow and that fewer steps speed it up (design D8).
+    testWidgets('v5 says it is slow on this device', (tester) async {
+      await prefs.setString('irodori_model_variant', 'v5');
+      final l10n = await selectIrodoriEngine(tester, capabilities: iOS);
+
+      expect(
+        find.text(l10n.settings_irodoriVariantSlowOnDevice),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('v4.1 MF says nothing about speed', (tester) async {
+      final l10n = await selectIrodoriEngine(tester, capabilities: iOS);
+
+      expect(find.text(l10n.settings_irodoriVariantSlowOnDevice), findsNothing);
+    });
+
     testWidgets('a lineup of one names the variant instead of a choice', (
       tester,
     ) async {
@@ -526,6 +544,19 @@ void main() {
   });
 
   group('IrodoriSettingsSection - model variant', () {
+    testWidgets('v5 on the desktop says nothing about speed', (tester) async {
+      await prefs.setString('irodori_model_variant', 'v5');
+      final l10n = await selectIrodoriEngine(
+        tester,
+        capabilities: const PlatformCapabilities.forPlatform(
+          isIOS: false,
+          isMacOS: true,
+        ),
+      );
+
+      expect(find.text(l10n.settings_irodoriVariantSlowOnDevice), findsNothing);
+    });
+
     testWidgets('defaults to v3 and offers the desktop variants', (
       tester,
     ) async {

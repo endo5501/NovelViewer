@@ -193,4 +193,16 @@ void main() {
       expect(IrodoriModelVariant.v4.label, contains('v4'));
     });
   });
+
+  group('slowOnIos', () {
+    test('only v5 is too slow to keep up with playback on iOS', () {
+      for (final variant in IrodoriModelVariant.values) {
+        expect(
+          variant.slowOnIos,
+          variant == IrodoriModelVariant.v5,
+          reason: variant.storageKey,
+        );
+      }
+    });
+  });
 }
