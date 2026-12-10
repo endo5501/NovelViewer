@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - 'v*'
+    # Temporary: a trial run of the build on this branch (irodori-v5-speech-cpp
+    # task 2.4). Remove before merging.
+    branches:
+      - feat/irodori-v5-speech-cpp
+  # A dry run of the build from any branch. The steps that name the release
+  # after the tag, package it and publish it run for a tag only.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,6 +29,7 @@ jobs:
           submodules: recursive
 
       - name: Verify tag matches pubspec.yaml version
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: scripts/verify_release_version.sh "${{ github.ref_name }}"
 
@@ -159,12 +167,14 @@ jobs:
           }
 
       - name: Create ZIP archive
+        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "novel_viewer-windows-x64-${tag}.zip"
 
       - name: Build installer with Inno Setup
+        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
           # Belt-and-braces: the ISS file uses `skipifsourcedoesntexist` on
@@ -187,6 +197,7 @@ jobs:
           if (!(Test-Path -LiteralPath $exePath)) { throw "Installer EXE not found at $exePath" }
 
       - name: Generate SHA256 checksums
+        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -204,6 +215,7 @@ jobs:
           }
 
       - name: Upload to GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |

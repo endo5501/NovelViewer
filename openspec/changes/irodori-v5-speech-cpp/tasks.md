@@ -20,12 +20,13 @@
   - 確認:
     - 実行後に `scripts/test/verify_speech_macos.sh` の全項目が合格する
     - submodule が汚れていない
-- [ ] 2.3 `scripts/build_speech_windows.bat` を書く（design D3）。途中の失敗で止まるようにする
+- [x] 2.3 `scripts/build_speech_windows.bat` を書く（design D3）。途中の失敗で止まるようにする
   - 確認:
     - Windows で実行すると `build/windows/x64/runner/Release/speech_cpp.dll` ができる
     - `dumpbin /dependents` の結果が spec の範囲に収まる
 - [ ] 2.4 `.github/workflows/release.yml` に、speech.cpp の DLL のビルドと存在確認のステップを、`flutter build windows` の前に足す（spec `ci-tts-dll-build`）
   - 確認: タグを打たずに workflow_dispatch か、ブランチでの試行で、ステップが成功する
+  - 試行の方法: タグ専用のステップ（版の照合、梱包、公開）はタグのときだけ動かし、`workflow_dispatch` を足す。このブランチへの push でも動く一時的なきっかけを足し、試行の後、マージの前に外す。サブモジュールの更新（1.2）をコミットしてから試す
 - [x] 2.5 `.claude/CLAUDE.md` の開発コマンドと `README.md` のビルド前提に、2 つのビルドスクリプトと検証スクリプトを足す
   - 確認: 書いたとおりのコマンドでビルドと検証が通る
 
