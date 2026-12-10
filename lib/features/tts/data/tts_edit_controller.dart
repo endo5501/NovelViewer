@@ -57,6 +57,7 @@ class TtsEditController {
   String? _fileName;
   String? _textHash;
   int _sampleRate = 24000;
+  bool _stripTextTags = false;
   final _writtenFiles = <String>[];
 
   void Function(int segmentIndex)? onSegmentGenerated;
@@ -66,12 +67,18 @@ class TtsEditController {
   /// engine's explanation, or `null` when the failure carried none.
   void Function(String? reason)? onSynthesisFailed;
 
+  /// [stripTextTags] takes the tag brackets out of the text made from the
+  /// novel, for an engine that reads tags in the text
+  /// ([TtsEngineConfig.stripsTextTags]); a reset restores the text the same
+  /// way.
   Future<void> loadSegments({
     required String text,
     required String fileName,
     required int sampleRate,
+    bool stripTextTags = false,
   }) async {
     _sampleRate = sampleRate;
+    _stripTextTags = stripTextTags;
     _fileName = fileName;
     _textHash = computeContentHash(text);
 
@@ -95,23 +102,24 @@ class TtsEditController {
       dbSegments: dbSegments,
     );
 
-    // Apply dictionary to ungenerated segments so the edit screen shows
-    // the dictionary-converted text from the start.
-    final dict = _dictionaryRepository;
-    if (dict != null) {
-      final entries = await dict.getEntriesSortedByLength();
-      if (entries.isNotEmpty) {
-        for (final segment in _segments) {
-          if (!segment.dbRecordExists) {
-            segment.text = TtsDictionaryRepository.applyDictionaryWithEntries(
-              entries,
-              segment.text,
-            );
-          }
-        }
+    // Prepare ungenerated segments so the edit screen shows the text that
+    // will be spoken from the start.
+    final entries = await _dictionaryEntries();
+    for (final segment in _segments) {
+      if (!segment.dbRecordExists) {
+        segment.text = TtsDictionaryRepository.prepareSpeechText(
+          entries,
+          segment.text,
+          stripTextTags: stripTextTags,
+        );
       }
     }
   }
+
+  /// The dictionary's entries, longest surface first; none without a
+  /// dictionary.
+  Future<List<TtsDictionaryEntry>> _dictionaryEntries() async =>
+      await _dictionaryRepository?.getEntriesSortedByLength() ?? const [];
 
   Future<void> updateSegmentText(int segmentIndex, String newText) async {
     if (segmentIndex < 0 || segmentIndex >= _segments.length) return;
@@ -266,12 +274,14 @@ class TtsEditController {
     if (segmentIndex < 0 || segmentIndex >= _segments.length) return false;
 
     final segment = _segments[segmentIndex];
-    // For new segments, apply dictionary before synthesizing and storing.
-    // For segments already in DB, use their stored text as-is (already converted).
-    final synthText = !segment.dbRecordExists && dictEntries != null
-        ? TtsDictionaryRepository.applyDictionaryWithEntries(
-            dictEntries,
+    // For new segments, prepare the text before synthesizing and storing.
+    // For segments already in DB, use their stored text as-is (already
+    // converted, or edited on this screen, where a written tag is kept).
+    final synthText = !segment.dbRecordExists
+        ? TtsDictionaryRepository.prepareSpeechText(
+            dictEntries ?? const [],
             segment.text,
+            stripTextTags: config.stripsTextTags,
           )
         : segment.text;
 
@@ -500,18 +510,13 @@ class TtsEditController {
       await _repository.deleteSegment(_episodeId!, segmentIndex);
     }
 
-    // Restore to dictionary-converted original, so users always see the
-    // TTS-ready text rather than the raw novel text after resetting.
-    final dict = _dictionaryRepository;
-    if (dict != null) {
-      final entries = await dict.getEntriesSortedByLength();
-      segment.text = TtsDictionaryRepository.applyDictionaryWithEntries(
-        entries,
-        segment.originalText,
-      );
-    } else {
-      segment.text = segment.originalText;
-    }
+    // Restore to the prepared original, so users always see the TTS-ready
+    // text rather than the raw novel text after resetting.
+    segment.text = TtsDictionaryRepository.prepareSpeechText(
+      await _dictionaryEntries(),
+      segment.originalText,
+      stripTextTags: _stripTextTags,
+    );
     segment.hasAudio = false;
     segment.refWavPath = null;
     segment.memo = null;
@@ -532,18 +537,14 @@ class TtsEditController {
     }
 
     // Pre-load dictionary entries once for all resets.
-    final dict = _dictionaryRepository;
-    final dictEntries = dict != null
-        ? await dict.getEntriesSortedByLength()
-        : null;
+    final dictEntries = await _dictionaryEntries();
 
     for (final segment in _segments) {
-      segment.text = dictEntries != null
-          ? TtsDictionaryRepository.applyDictionaryWithEntries(
-              dictEntries,
-              segment.originalText,
-            )
-          : segment.originalText;
+      segment.text = TtsDictionaryRepository.prepareSpeechText(
+        dictEntries,
+        segment.originalText,
+        stripTextTags: _stripTextTags,
+      );
       segment.hasAudio = false;
       segment.refWavPath = null;
       segment.memo = null;

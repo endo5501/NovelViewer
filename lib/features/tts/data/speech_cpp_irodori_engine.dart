@@ -167,10 +167,8 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
       if (_acceptsGuidance && hasCaption)
         'cfg_scale_instructions': captionGuidanceScale,
     };
-    final spoken = _readsTextTags ? replaceTextTagBrackets(text) : text;
-
     final pieces = <Float32List>[];
-    for (final piece in splitAtCommas(spoken, maxLength: maxPieceLength)) {
+    for (final piece in splitAtCommas(text, maxLength: maxPieceLength)) {
       if (_abortRequested()) throw const TtsSynthesisCancelledException();
       final SpeechCppSynthesis outcome;
       try {
@@ -271,26 +269,6 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
     _model = null;
     _voices.clear();
   }
-}
-
-/// [text] with the brackets v5 reads as tags replaced by CJK brackets it
-/// does not (irodori-v5-speech-cpp design D6).
-///
-/// Full-width brackets are replaced too, since v5 may fold them to ASCII
-/// before reading tags; `〈〉` do not fold to `<>`. Each bracket becomes one
-/// character, so the cuts at commas fall where they would without it.
-String replaceTextTagBrackets(String text) {
-  final buffer = StringBuffer();
-  for (final rune in text.runes) {
-    buffer.write(switch (rune) {
-      0x5B || 0xFF3B => '（', // [ ［
-      0x5D || 0xFF3D => '）', // ] ］
-      0x3C || 0xFF1C => '〈', // < ＜
-      0x3E || 0xFF1E => '〉', // > ＞
-      _ => String.fromCharCode(rune),
-    });
-  }
-  return buffer.toString();
 }
 
 class _NativeModel implements SpeechCppIrodoriModel {

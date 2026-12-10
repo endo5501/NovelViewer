@@ -134,6 +134,15 @@ sealed class TtsEngineConfig {
     TtsEngineType.piper => const <String>{},
   };
 
+  /// Whether the text made from the novel loses its tag brackets before it
+  /// is spoken: true for the Irodori variant that reads tags in the text
+  /// (v5), so the novel's brackets are not followed as directions. Text
+  /// edited on the edit screen keeps them (irodori-v5-speech-cpp design D6).
+  bool get stripsTextTags => switch (this) {
+    IrodoriEngineConfig(:final variant) => variant.readsTextTags,
+    Qwen3EngineConfig() || PiperEngineConfig() => false,
+  };
+
   /// Irodori-only synthesis-time parameters (speaker/caption guidance scales
   /// and diffusion step count), bundled as a single record so call sites can
   /// extract all three with one type check instead of three separate
