@@ -493,6 +493,44 @@ void main() {
       );
     });
 
+    // v5 reads [...] and <...> as tags, so the novel's own brackets are taken
+    // out before the dictionary (design D6).
+    group('text tag brackets', () {
+      Future<_FakeTtsIsolate> play(TtsEngineConfig config) async {
+        final isolate = _FakeTtsIsolate();
+        final controller = TtsStreamingController(
+          read: container.read,
+          ttsIsolate: isolate,
+          audioPlayer: _AutoCompleteAudioPlayer(),
+          repository: repository,
+          tempDirPath: tempDir.path,
+          bufferDrainDelay: Duration.zero,
+        );
+        await controller.start(
+          resolveRefWavPath: null,
+          modelsReady: true,
+          text: '[注]今日は<b>晴れ</b>。',
+          fileName: 'ep01.txt',
+          config: config,
+        );
+        return isolate;
+      }
+
+      test('an unsaved segment is spoken without them on v5', () async {
+        final isolate = await play(
+          _irodoriConfig(variant: IrodoriModelVariant.v5),
+        );
+
+        expect(isolate.synthesizeRequests.first, '注今日はb晴れ/b。');
+      });
+
+      test('an unsaved segment keeps them on another variant', () async {
+        final isolate = await play(_irodoriConfig());
+
+        expect(isolate.synthesizeRequests.first, '[注]今日は<b>晴れ</b>。');
+      });
+    });
+
     group('dictionary integration', () {
       test(
         'converts segment text using dictionary before storing and synthesizing',

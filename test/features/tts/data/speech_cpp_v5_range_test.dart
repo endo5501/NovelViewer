@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:novel_viewer/features/tts/data/speech_cpp_irodori_engine.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
 import 'package:novel_viewer/features/tts/data/wav_writer.dart';
 
@@ -90,9 +89,9 @@ void main() {
       speak(steps: 10, speakerScale: 0.0, captionScale: 0.0);
     }, skip: skip);
 
-    test('text with its tag brackets replaced is spoken', () {
+    test('text with tags in it is spoken', () {
       final request = model.newRequest(
-        replaceTextTagBrackets('[注]この話は<b>実話</b>です。'),
+        '[pause]この話は<whisper>実話</whisper>です。',
         strings: {'voice': 'none'},
         ints: {'seed': 1, 'steps': 10},
       );

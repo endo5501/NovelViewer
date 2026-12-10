@@ -239,4 +239,68 @@ void main() {
       expect(result, 'xABCx');
     });
   });
+
+  // v5 reads [...] and <...> as tags, so the novel's own brackets are taken
+  // out before the dictionary (irodori-v5-speech-cpp design D6).
+  group('stripTextTagBrackets', () {
+    test('removes half-width square and angle brackets', () {
+      expect(
+        TtsDictionaryRepository.stripTextTagBrackets('[pause]今日は<b>晴れ</b>。'),
+        'pause今日はb晴れ/b。',
+      );
+    });
+
+    test('removes full-width square and angle brackets', () {
+      expect(TtsDictionaryRepository.stripTextTagBrackets('［注］＜重要＞'), '注重要');
+    });
+
+    test('leaves other brackets alone', () {
+      expect(
+        TtsDictionaryRepository.stripTextTagBrackets('「（笑）」【注】〈a〉'),
+        '「（笑）」【注】〈a〉',
+      );
+    });
+  });
+
+  group('prepareSpeechText', () {
+    const entries = [
+      TtsDictionaryEntry(id: 1, surface: '（笑）', reading: '[laughs]'),
+      TtsDictionaryEntry(id: 2, surface: '[注]', reading: 'ちゅう'),
+    ];
+
+    test('strips the brackets before the dictionary when asked', () {
+      // The tag a reading adds survives; a surface with brackets no longer
+      // matches.
+      expect(
+        TtsDictionaryRepository.prepareSpeechText(
+          entries,
+          '（笑）[注]',
+          stripTextTags: true,
+        ),
+        '[laughs]注',
+      );
+    });
+
+    test('only applies the dictionary when not asked to strip', () {
+      expect(
+        TtsDictionaryRepository.prepareSpeechText(
+          entries,
+          '（笑）[注]',
+          stripTextTags: false,
+        ),
+        '[laughs]ちゅう',
+      );
+    });
+
+    test('strips the brackets with an empty dictionary', () {
+      expect(
+        TtsDictionaryRepository.prepareSpeechText(
+          const [],
+          '[注]晴れ。',
+          stripTextTags: true,
+        ),
+        '注晴れ。',
+      );
+    });
+  });
 }

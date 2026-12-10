@@ -367,6 +367,7 @@ void main() {
   late TtsAudioRepository repository;
   late TtsDictionaryDatabase dictDatabase;
   late TtsDictionaryRepository dictRepository;
+  late FakeTtsIsolate tagIsolate;
 
   setUpAll(() {
     sqfliteFfiInit();
@@ -617,6 +618,152 @@ void main() {
           expect(controller.segments[1].text, 'アメノトリフネは速い。');
         },
       );
+    });
+
+    // v5 reads [...] and <...> as tags. The novel's own brackets are taken out
+    // where the dictionary is applied, before it; text edited on this screen
+    // keeps them, so a tag written there directs v5 (design D6).
+    group('text tag brackets', () {
+      final v5 = _irodoriConfig(variant: IrodoriModelVariant.v5);
+
+      TtsEditController controllerWith({TtsDictionaryRepository? dict}) =>
+          TtsEditController(
+            ttsIsolate: tagIsolate,
+            audioPlayer: FakeAudioPlayer(),
+            repository: repository,
+            tempDirPath: tempDir.path,
+            dictionaryRepository: dict,
+          );
+
+      setUp(() => tagIsolate = FakeTtsIsolate());
+
+      test('loadSegments strips them for display on v5', () async {
+        final controller = controllerWith();
+
+        await controller.loadSegments(
+          text: '[注]今日は<b>晴れ</b>。',
+          fileName: 'test.txt',
+          sampleRate: 48000,
+          stripTextTags: true,
+        );
+
+        expect(controller.segments[0].text, '注今日はb晴れ/b。');
+      });
+
+      test('loadSegments strips them before the dictionary', () async {
+        await dictRepository.addEntry('（笑）', '[laughs]');
+        final controller = controllerWith(dict: dictRepository);
+
+        await controller.loadSegments(
+          text: '（笑）[注]晴れ。',
+          fileName: 'test.txt',
+          sampleRate: 48000,
+          stripTextTags: true,
+        );
+
+        expect(controller.segments[0].text, '[laughs]注晴れ。');
+      });
+
+      test('loadSegments keeps them when not asked to strip', () async {
+        final controller = controllerWith(dict: dictRepository);
+
+        await controller.loadSegments(
+          text: '[注]晴れ。',
+          fileName: 'test.txt',
+          sampleRate: 48000,
+        );
+
+        expect(controller.segments[0].text, '[注]晴れ。');
+      });
+
+      test('an unsaved segment is spoken without them on v5', () async {
+        final controller = controllerWith();
+        await controller.loadSegments(
+          text: '[注]晴れ。',
+          fileName: 'test.txt',
+          sampleRate: 48000,
+        );
+
+        await controller.generateSegment(
+          resolveRefWavPath: null,
+          segmentIndex: 0,
+          config: v5,
+        );
+
+        expect(tagIsolate.synthesizeRequests.first.$1, '注晴れ。');
+      });
+
+      test('an unsaved segment keeps them on another variant', () async {
+        final controller = controllerWith(dict: dictRepository);
+        await controller.loadSegments(
+          text: '[注]晴れ。',
+          fileName: 'test.txt',
+          sampleRate: 48000,
+        );
+
+        await controller.generateSegment(
+          resolveRefWavPath: null,
+          segmentIndex: 0,
+          config: _irodoriConfig(),
+        );
+
+        expect(tagIsolate.synthesizeRequests.first.$1, '[注]晴れ。');
+      });
+
+      test('a tag written on this screen reaches v5', () async {
+        final controller = controllerWith(dict: dictRepository);
+        await controller.loadSegments(
+          text: '今日は晴れ。',
+          fileName: 'test.txt',
+          sampleRate: 48000,
+          stripTextTags: true,
+        );
+        await controller.updateSegmentText(
+          0,
+          '[pause]今日は<whisper>晴れ</whisper>。',
+        );
+
+        await controller.generateSegment(
+          resolveRefWavPath: null,
+          segmentIndex: 0,
+          config: v5,
+        );
+
+        expect(
+          tagIsolate.synthesizeRequests.first.$1,
+          '[pause]今日は<whisper>晴れ</whisper>。',
+        );
+      });
+
+      test('resetSegment restores the text without them', () async {
+        final controller = controllerWith();
+        await controller.loadSegments(
+          text: '[注]晴れ。',
+          fileName: 'test.txt',
+          sampleRate: 48000,
+          stripTextTags: true,
+        );
+        await controller.updateSegmentText(0, '[pause]晴れ。');
+
+        await controller.resetSegment(0);
+
+        expect(controller.segments[0].text, '注晴れ。');
+      });
+
+      test('resetAll restores the text without them', () async {
+        final controller = controllerWith();
+        await controller.loadSegments(
+          text: '[注]晴れ。<b>雨</b>。',
+          fileName: 'test.txt',
+          sampleRate: 48000,
+          stripTextTags: true,
+        );
+        await controller.updateSegmentText(0, '[pause]晴れ。');
+
+        await controller.resetAll();
+
+        expect(controller.segments.map((s) => s.text), ['注晴れ。', 'b雨/b。']);
+      });
     });
 
     group('loadSegments', () {

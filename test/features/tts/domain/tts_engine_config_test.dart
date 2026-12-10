@@ -513,4 +513,45 @@ void main() {
       },
     );
   });
+
+  group('stripsTextTags', () {
+    IrodoriEngineConfig irodori(IrodoriModelVariant variant) =>
+        IrodoriEngineConfig(
+          modelDir: '/models/irodori',
+          sampleRate: 48000,
+          variant: variant,
+          speakerGuidanceScale: 5.0,
+          captionGuidanceScale: 3.0,
+          numInferenceSteps: 40,
+        );
+
+    test('is true for the Irodori variant that reads text tags', () {
+      expect(irodori(IrodoriModelVariant.v5).stripsTextTags, isTrue);
+    });
+
+    test('is false for the other Irodori variants', () {
+      for (final variant in IrodoriModelVariant.values) {
+        if (variant == IrodoriModelVariant.v5) continue;
+        expect(irodori(variant).stripsTextTags, isFalse, reason: '$variant');
+      }
+    });
+
+    test('is false for Qwen3 and Piper', () {
+      const qwen3 = Qwen3EngineConfig(
+        modelDir: '/models/qwen3',
+        sampleRate: 24000,
+        languageId: 0,
+      );
+      const piper = PiperEngineConfig(
+        modelDir: '/models/piper.onnx',
+        sampleRate: 22050,
+        dicDir: '/dic',
+        lengthScale: 1.0,
+        noiseScale: 0.667,
+        noiseW: 0.8,
+      );
+      expect(qwen3.stripsTextTags, isFalse);
+      expect(piper.stripsTextTags, isFalse);
+    });
+  });
 }

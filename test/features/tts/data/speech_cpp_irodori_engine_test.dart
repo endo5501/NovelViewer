@@ -531,46 +531,33 @@ void main() {
   });
 
   group('text tags', () {
-    String sentText(String text, {required bool readsTextTags}) {
-      final engine = engineWith(_FakeModel.new, readsTextTags: readsTextTags);
-      speak(engine, text);
-      return models.single.requests.map((r) => r.text).join();
-    }
-
-    test('square brackets become CJK parentheses on v5', () {
-      expect(sentText('[注]この話は実話です。', readsTextTags: true), '（注）この話は実話です。');
-    });
-
-    test('angle brackets become CJK angle brackets on v5', () {
-      expect(
-        sentText('<whisper>聞こえますか</whisper>', readsTextTags: true),
-        '〈whisper〉聞こえますか〈/whisper〉',
-      );
-    });
-
-    test('full-width brackets are replaced as well on v5', () {
-      expect(sentText('［注］＜重要＞', readsTextTags: true), '（注）〈重要〉');
-    });
-
-    test('the text is left as it is on a model that reads no tags', () {
-      expect(
-        sentText('[注]この話は実話です。<a>', readsTextTags: false),
-        '[注]この話は実話です。<a>',
-      );
-    });
-
-    test('brackets are replaced before the sentence is cut', () {
-      // The replacement is one character for one, so the pieces fall where
-      // they would without it.
+    // v5 reads [...] and <...> in the text as tags. They reach speech.cpp as
+    // written, so a tag typed into the text directs the speech.
+    test('tags in the text reach speech.cpp as written on v5', () {
       final engine = engineWith(
         _FakeModel.new,
-        maxPieceLength: 5,
+        acceptsGuidance: true,
         readsTextTags: true,
       );
 
-      speak(engine, '[あい]う、<かき>く。');
+      speak(engine, '[pause]今日は<whisper>いい天気</whisper>です。');
 
-      expect(models.single.requests.map((r) => r.text), ['（あい）う、', '〈かき〉く。']);
+      expect(
+        models.single.requests.single.text,
+        '[pause]今日は<whisper>いい天気</whisper>です。',
+      );
+    });
+
+    test('full-width brackets reach speech.cpp as written on v5', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        acceptsGuidance: true,
+        readsTextTags: true,
+      );
+
+      speak(engine, '［注］＜重要＞');
+
+      expect(models.single.requests.single.text, '［注］＜重要＞');
     });
   });
 
