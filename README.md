@@ -171,6 +171,8 @@ scripts/build_tts_macos.sh
 scripts/build_lame_macos.sh
 scripts/build_piper_macos.sh
 scripts/build_irodori_macos.sh
+# Irodori-TTS v5 の実行系（speech.cpp）。検証は scripts/test/verify_speech_macos.sh
+scripts/build_speech_macos.sh
 # commit ハッシュを埋め込み、障害レポートの app version に載せる
 # （素の fvm flutter build macos でも動くが、レポートは commit unknown になる）
 scripts/build_app.sh macos
@@ -183,6 +185,8 @@ scripts/build_tts_windows.bat
 scripts/build_lame_windows.bat
 scripts/build_piper_windows.bat
 scripts/build_irodori_windows.bat
+rem Irodori-TTS v5 の実行系（speech.cpp）。Vulkan SDK が要る
+scripts/build_speech_windows.bat
 rem commit ハッシュの埋め込みは macOS と同じ
 scripts\build_app.bat windows
 ```

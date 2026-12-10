@@ -6,13 +6,59 @@ class WavWriter {
     required Float32List audio,
     required int sampleRate,
   }) {
-    const channels = 1;
+    final buffer = _withHeader(
+      sampleRate: sampleRate,
+      channels: 1,
+      sampleCount: audio.length,
+    );
+    // Convert float samples to 16-bit PCM
+    var offset = _headerSize;
+    for (var i = 0; i < audio.length; i++) {
+      final clamped = audio[i].clamp(-1.0, 1.0);
+      final sample = clamped >= 0
+          ? (clamped * 32767).round()
+          : (clamped * 32768).round();
+      buffer.setInt16(offset, sample, Endian.little);
+      offset += 2;
+    }
+    return buffer.buffer.asUint8List();
+  }
+
+  /// A 16-bit PCM WAVE of [samples] as they are: [channels] interleaved, at
+  /// [sampleRate], with no resampling or downmixing.
+  static Uint8List pcm16ToBytes({
+    required Int16List samples,
+    required int sampleRate,
+    required int channels,
+  }) {
+    final buffer = _withHeader(
+      sampleRate: sampleRate,
+      channels: channels,
+      sampleCount: samples.length,
+    );
+    var offset = _headerSize;
+    for (final sample in samples) {
+      buffer.setInt16(offset, sample, Endian.little);
+      offset += 2;
+    }
+    return buffer.buffer.asUint8List();
+  }
+
+  static const _headerSize = 44;
+
+  /// A buffer holding the RIFF header of a 16-bit PCM WAVE of [sampleCount]
+  /// samples in all, with room after it for those samples.
+  static ByteData _withHeader({
+    required int sampleRate,
+    required int channels,
+    required int sampleCount,
+  }) {
     const bitsPerSample = 16;
     const bytesPerSample = bitsPerSample ~/ 8;
     final byteRate = sampleRate * channels * bytesPerSample;
-    const blockAlign = channels * bytesPerSample;
-    final dataSize = audio.length * bytesPerSample;
-    final fileSize = 44 + dataSize;
+    final blockAlign = channels * bytesPerSample;
+    final dataSize = sampleCount * bytesPerSample;
+    final fileSize = _headerSize + dataSize;
 
     final buffer = ByteData(fileSize);
     var offset = 0;
@@ -47,19 +93,7 @@ class WavWriter {
     _writeString(buffer, offset, 'data');
     offset += 4;
     buffer.setUint32(offset, dataSize, Endian.little);
-    offset += 4;
-
-    // Convert float samples to 16-bit PCM
-    for (var i = 0; i < audio.length; i++) {
-      final clamped = audio[i].clamp(-1.0, 1.0);
-      final sample = clamped >= 0
-          ? (clamped * 32767).round()
-          : (clamped * 32768).round();
-      buffer.setInt16(offset, sample, Endian.little);
-      offset += 2;
-    }
-
-    return buffer.buffer.asUint8List();
+    return buffer;
   }
 
   static Future<void> write({

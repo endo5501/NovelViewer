@@ -114,4 +114,52 @@ void main() {
       expect(await file.length(), 44); // Header only
     });
   });
+
+  group('WavWriter.pcm16ToBytes', () {
+    test('writes a stereo 16-bit PCM header', () {
+      final bytes = WavWriter.pcm16ToBytes(
+        samples: Int16List.fromList([1, -1, 2, -2, 3, -3]),
+        sampleRate: 44100,
+        channels: 2,
+      );
+      final data = ByteData.sublistView(bytes);
+      expect(String.fromCharCodes(bytes.sublist(0, 4)), 'RIFF');
+      expect(data.getUint32(4, Endian.little), bytes.length - 8);
+      expect(String.fromCharCodes(bytes.sublist(8, 12)), 'WAVE');
+      expect(data.getUint16(20, Endian.little), 1); // PCM
+      expect(data.getUint16(22, Endian.little), 2); // channels
+      expect(data.getUint32(24, Endian.little), 44100);
+      expect(data.getUint32(28, Endian.little), 44100 * 2 * 2); // byte rate
+      expect(data.getUint16(32, Endian.little), 4); // block align
+      expect(data.getUint16(34, Endian.little), 16);
+      expect(String.fromCharCodes(bytes.sublist(36, 40)), 'data');
+      expect(data.getUint32(40, Endian.little), 12);
+      expect(bytes.length, 44 + 12);
+    });
+
+    test('keeps the samples as given, channels interleaved', () {
+      final bytes = WavWriter.pcm16ToBytes(
+        samples: Int16List.fromList([32767, -32768, 5, -5]),
+        sampleRate: 24000,
+        channels: 2,
+      );
+      final data = ByteData.sublistView(bytes);
+      expect(data.getInt16(44, Endian.little), 32767);
+      expect(data.getInt16(46, Endian.little), -32768);
+      expect(data.getInt16(48, Endian.little), 5);
+      expect(data.getInt16(50, Endian.little), -5);
+    });
+
+    test('writes a mono header', () {
+      final bytes = WavWriter.pcm16ToBytes(
+        samples: Int16List.fromList([1, 2, 3]),
+        sampleRate: 24000,
+        channels: 1,
+      );
+      final data = ByteData.sublistView(bytes);
+      expect(data.getUint16(22, Endian.little), 1);
+      expect(data.getUint32(28, Endian.little), 48000);
+      expect(data.getUint16(32, Endian.little), 2);
+    });
+  });
 }

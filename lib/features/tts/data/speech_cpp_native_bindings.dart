@@ -81,6 +81,11 @@ typedef _SetStringDart = int Function(Pointer<Void>, int, Pointer<Utf8>);
 typedef _SetIntC = Int32 Function(Pointer<Void>, Int32, Int64);
 typedef _SetIntDart = int Function(Pointer<Void>, int, int);
 
+// speech_status speech_request_set_float(request, speech_option option,
+//     double value)
+typedef _SetFloatC = Int32 Function(Pointer<Void>, Int32, Double);
+typedef _SetFloatDart = int Function(Pointer<Void>, int, double);
+
 // int (*speech_audio_callback)(const float * samples, size_t n_samples,
 //     void * user_data)
 typedef _AudioCallbackC = Int32 Function(Pointer<Float>, Size, Pointer<Void>);
@@ -155,6 +160,11 @@ class SpeechCppNativeBindings {
     return switch (operatingSystem) {
       'ios' =>
         'Build it with scripts/build_speech_ios.sh, then rebuild the app.',
+      'macos' =>
+        'Build it with scripts/build_speech_macos.sh, then rebuild the app.',
+      'windows' =>
+        r'Build it with scripts\build_speech_windows.bat, then rebuild the '
+            'app.',
       _ => 'speech.cpp is not built for $operatingSystem.',
     };
   }
@@ -162,13 +172,16 @@ class SpeechCppNativeBindings {
   /// The name [DynamicLibrary.open] takes on [operatingSystem] (a
   /// `Platform.operatingSystem` value).
   ///
-  /// Only iOS has a build. The framework is named speech_cpp rather than
-  /// upstream's libspeech so it cannot be confused with Apple's
-  /// Speech.framework; it resolves against the app's
-  /// `@executable_path/Frameworks` rpath.
+  /// iOS, macOS and Windows have a build. The library is named speech_cpp
+  /// rather than upstream's libspeech so it cannot be confused with Apple's
+  /// Speech.framework or another library. On iOS it resolves against the
+  /// app's `@executable_path/Frameworks` rpath; on macOS the Runner embeds it
+  /// in the same place; on Windows it sits beside the executable.
   static String libraryNameFor(String operatingSystem) {
     return switch (operatingSystem) {
       'ios' => 'speech_cpp.framework/speech_cpp',
+      'macos' => 'libspeech_cpp.dylib',
+      'windows' => 'speech_cpp.dll',
       _ => throw UnsupportedError(
         'speech.cpp is not built for $operatingSystem',
       ),
@@ -245,6 +258,9 @@ class SpeechCppNativeBindings {
   late final requestSetInt = _library.lookupFunction<_SetIntC, _SetIntDart>(
     'speech_request_set_int',
   );
+
+  late final requestSetFloat = _library
+      .lookupFunction<_SetFloatC, _SetFloatDart>('speech_request_set_float');
 
   late final requestSetProgress = _library
       .lookupFunction<_SetProgressC, _SetProgressDart>(
@@ -328,10 +344,12 @@ class SpeechCppOptions {
     required int Function(Pointer<Utf8>, Pointer<Int32>) optionFromName,
     required int Function(Pointer<Void>, int, Pointer<Utf8>) setString,
     required int Function(Pointer<Void>, int, int) setInt,
+    required int Function(Pointer<Void>, int, double) setFloat,
     required SpeechCppErrors errors,
   }) : _optionFromName = optionFromName,
        _setString = setString,
        _setInt = setInt,
+       _setFloat = setFloat,
        _errors = errors;
 
   factory SpeechCppOptions.of(SpeechCppNativeBindings bindings) =>
@@ -339,12 +357,14 @@ class SpeechCppOptions {
         optionFromName: bindings.optionFromName,
         setString: bindings.requestSetString,
         setInt: bindings.requestSetInt,
+        setFloat: bindings.requestSetFloat,
         errors: SpeechCppErrors.of(bindings),
       );
 
   final int Function(Pointer<Utf8>, Pointer<Int32>) _optionFromName;
   final int Function(Pointer<Void>, int, Pointer<Utf8>) _setString;
   final int Function(Pointer<Void>, int, int) _setInt;
+  final int Function(Pointer<Void>, int, double) _setFloat;
   final SpeechCppErrors _errors;
 
   void setString(Pointer<Void> request, String name, String value) {
@@ -363,6 +383,13 @@ class SpeechCppOptions {
   void setInt(Pointer<Void> request, String name, int value) {
     final option = _resolve(name);
     _errors.check(_setInt(request, option, value), 'setting option $name');
+  }
+
+  /// The library refuses a value that is not finite or out of the option's
+  /// range; the error then names the option and carries its detail.
+  void setFloat(Pointer<Void> request, String name, double value) {
+    final option = _resolve(name);
+    _errors.check(_setFloat(request, option, value), 'setting option $name');
   }
 
   int _resolve(String name) {
@@ -564,11 +591,13 @@ class SpeechCppModel {
     }
   }
 
-  /// A request for [text] with the string and int [options] set by name.
+  /// A request for [text] with the string, int and float options set by
+  /// name.
   SpeechCppRequest newRequest(
     String text, {
     Map<String, String> strings = const {},
     Map<String, int> ints = const {},
+    Map<String, double> floats = const {},
   }) {
     final errors = SpeechCppErrors.of(_bindings);
     final out = calloc<Pointer<Void>>();
@@ -588,6 +617,7 @@ class SpeechCppModel {
       final options = SpeechCppOptions.of(_bindings);
       strings.forEach((name, value) => options.setString(request, name, value));
       ints.forEach((name, value) => options.setInt(request, name, value));
+      floats.forEach((name, value) => options.setFloat(request, name, value));
     } catch (_) {
       _bindings.requestFree(request);
       rethrow;

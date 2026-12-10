@@ -2,6 +2,20 @@ import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 
 import 'voice_reference_service.dart';
 
+/// The native runtime a variant's GGUF is read by.
+///
+/// The worker opens the engine the variant names, never one chosen by the
+/// platform: the desktop has both.
+enum IrodoriRuntime {
+  /// audio.cpp, desktop only. Its models exceed the memory an iPad grants an
+  /// app.
+  audioCpp,
+
+  /// speech.cpp: v4.1 Small MF on iOS (speech-cpp-ios-build), v5 Small on
+  /// the desktop and iOS (speech-cpp-desktop-build).
+  speechCpp,
+}
+
 /// Selectable Irodori-TTS model generation.
 ///
 /// v4 was once offered as a caption-less alternative: measured on the v4 Small
@@ -16,6 +30,10 @@ import 'voice_reference_service.dart';
 /// memory free, where audio.cpp's v3 f16 did not fit (speech-cpp-ios-spike,
 /// 2026-10-24).
 ///
+/// v5 Small also runs on speech.cpp, on the desktop beside audio.cpp's v3 and
+/// v4 and on iOS beside v4.1 Small MF. It is last so neither lineup's default
+/// changes.
+///
 /// See spec `irodori-model-variant` and `irodori-duration-correction`.
 enum IrodoriModelVariant {
   v3(
@@ -27,6 +45,7 @@ enum IrodoriModelVariant {
     supportsCaption: true,
     needsDurationCorrection: false,
     runtime: IrodoriRuntime.audioCpp,
+    lineups: {IrodoriLineup.desktop},
     acceptsGuidance: true,
   ),
   v4(
@@ -38,6 +57,7 @@ enum IrodoriModelVariant {
     supportsCaption: true,
     needsDurationCorrection: true,
     runtime: IrodoriRuntime.audioCpp,
+    lineups: {IrodoriLineup.desktop},
     acceptsGuidance: true,
   ),
   v41Mf(
@@ -51,11 +71,33 @@ enum IrodoriModelVariant {
     supportsCaption: true,
     needsDurationCorrection: false,
     runtime: IrodoriRuntime.speechCpp,
+    lineups: {IrodoriLineup.ios},
     acceptsGuidance: false,
     sourceUrl:
         'https://huggingface.co/sakasegawa/Irodori-TTS-v4.1-Small-MF-GGUF/'
         'resolve/9db7da1bec3d1069ef8e29732e0497be60c7b047',
     sha256: 'e237dc3eefe469b8bba87872beacf12fb7fe00dbdf85767edca8ec04ab910d13',
+  ),
+  v5(
+    storageKey: 'v5',
+    label: 'v5 Small',
+    modelDirName: 'Irodori-TTS-v5-Small-GGUF',
+    // Q8_0: speech.cpp's own choice for v5, measured on Metal and on Vulkan
+    // (RTX 2080). The Vulkan q8_0 saturation seen with audio.cpp's ggml is
+    // checked by ear on the reader's Windows GPU (design D9).
+    ggufFileName: 'Irodori-TTS-1.3B-v5-Q8_0.gguf',
+    expectedFileSize: 1658369632,
+    supportsCaption: true,
+    needsDurationCorrection: false,
+    runtime: IrodoriRuntime.speechCpp,
+    lineups: {IrodoriLineup.desktop, IrodoriLineup.ios},
+    acceptsGuidance: true,
+    readsTextTags: true,
+    slowOnIos: true,
+    sourceUrl:
+        'https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-GGUF/'
+        'resolve/2ee8d8a2446038ea34ef09d55f5c0ad51251af33',
+    sha256: 'b7e32a22df96c0de6c720b8f1fefcb44e4f4f2660e8e55d1ca310e703ac6cda7',
   );
 
   const IrodoriModelVariant({
@@ -67,7 +109,10 @@ enum IrodoriModelVariant {
     required this.supportsCaption,
     required this.needsDurationCorrection,
     required this.runtime,
+    required this.lineups,
     required this.acceptsGuidance,
+    this.readsTextTags = false,
+    this.slowOnIos = false,
     this.sourceUrl,
     this.sha256,
   });
@@ -126,6 +171,23 @@ enum IrodoriModelVariant {
   /// The native runtime this variant's GGUF is read by.
   final IrodoriRuntime runtime;
 
+  /// The platform lineups that offer this variant (`platform-capabilities`).
+  /// The desktop does not offer v4.1 Small MF, by the reader's choice.
+  final Set<IrodoriLineup> lineups;
+
+  /// Whether the model reads `[...]` and `<...>` in the text as tags. Only v5
+  /// does; the text made from the novel loses those brackets before the
+  /// dictionary, so the novel's own brackets are not taken as directions
+  /// (`TtsEngineConfig.stripsTextTags`).
+  final bool readsTextTags;
+
+  /// Whether generating on iOS takes too long. v5 does: its 125-character
+  /// sentence measured an RTF of 2.48 on an iPad mini (A17 Pro, 2026-12-11),
+  /// and playback generates each sentence before playing it, so every
+  /// sentence waits that long. The settings tell the reader so, and that
+  /// fewer steps help (irodori-v5-speech-cpp design D8).
+  final bool slowOnIos;
+
   /// Whether synthesis on this variant takes the speaker and caption guidance
   /// scales and the step count.
   ///
@@ -141,12 +203,11 @@ enum IrodoriModelVariant {
   /// only the size is pinned.
   final String? sha256;
 
-  /// The reference-voice extensions this variant's runtime reads, in lower
-  /// case. speech.cpp reads WAVE files and nothing else.
-  Set<String> get referenceExtensions => switch (runtime) {
-    IrodoriRuntime.audioCpp => VoiceReferenceService.supportedExtensions,
-    IrodoriRuntime.speechCpp => const {'.wav'},
-  };
+  /// The reference-voice extensions this variant accepts, in lower case. The
+  /// same on every runtime: speech.cpp reads WAVE only, so an MP3 is written
+  /// as a WAVE before it is given (`mp3-reference-decoding`).
+  Set<String> get referenceExtensions =>
+      VoiceReferenceService.supportedExtensions;
 
   /// The URL the GGUF is downloaded from.
   String get downloadUrl => sourceUrl == null

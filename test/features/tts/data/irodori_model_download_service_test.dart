@@ -230,6 +230,7 @@ void main() {
         IrodoriModelVariant.v3: 1463787680,
         IrodoriModelVariant.v4: 1762161536,
         IrodoriModelVariant.v41Mf: 1920321792,
+        IrodoriModelVariant.v5: 1658369632,
       });
     });
   });
@@ -396,7 +397,76 @@ void main() {
       expect(IrodoriModelDownloadService.defaultExpectedSha256s, {
         IrodoriModelVariant.v41Mf:
             'e237dc3eefe469b8bba87872beacf12fb7fe00dbdf85767edca8ec04ab910d13',
+        IrodoriModelVariant.v5:
+            'b7e32a22df96c0de6c720b8f1fefcb44e4f4f2660e8e55d1ca310e703ac6cda7',
       });
+    });
+  });
+
+  group('downloadModel - v5 pinned by revision and SHA-256', () {
+    String sha256Of(List<int> bytes) => sha256.convert(bytes).toString();
+
+    test('fetches the Q8_0 file at the pinned sakasegawa revision', () async {
+      final urls = <String>[];
+      final service = IrodoriModelDownloadService(
+        client: okClient(requestedUrls: urls),
+        expectedFileSizes: fakeManifest(),
+        expectedSha256s: {
+          IrodoriModelVariant.v5: sha256Of(payloadFor(IrodoriModelVariant.v5)),
+        },
+      );
+
+      await service.downloadModel(
+        p.join(tempDir.path, 'models'),
+        IrodoriModelVariant.v5,
+      );
+
+      expect(
+        urls.single,
+        'https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-GGUF/resolve/'
+        '2ee8d8a2446038ea34ef09d55f5c0ad51251af33/'
+        'Irodori-TTS-1.3B-v5-Q8_0.gguf',
+      );
+    });
+
+    test('a matching hash completes and reads as downloaded', () async {
+      final modelsDir = p.join(tempDir.path, 'models');
+      final service = IrodoriModelDownloadService(
+        client: okClient(),
+        expectedFileSizes: fakeManifest(),
+        expectedSha256s: {
+          IrodoriModelVariant.v5: sha256Of(payloadFor(IrodoriModelVariant.v5)),
+        },
+      );
+
+      await service.downloadModel(modelsDir, IrodoriModelVariant.v5);
+
+      expect(
+        service.isModelDownloaded(modelsDir, IrodoriModelVariant.v5),
+        isTrue,
+      );
+    });
+
+    test('a hash mismatch deletes the file and throws', () async {
+      final modelsDir = p.join(tempDir.path, 'models');
+      final service = IrodoriModelDownloadService(
+        client: okClient(),
+        expectedFileSizes: fakeManifest(),
+        expectedSha256s: {IrodoriModelVariant.v5: '0' * 64},
+      );
+
+      await expectLater(
+        service.downloadModel(modelsDir, IrodoriModelVariant.v5),
+        throwsA(isA<IrodoriDownloadHashMismatchException>()),
+      );
+      expect(
+        File(ggufPath(modelsDir, IrodoriModelVariant.v5)).existsSync(),
+        isFalse,
+      );
+      expect(
+        service.isModelDownloaded(modelsDir, IrodoriModelVariant.v5),
+        isFalse,
+      );
     });
   });
 

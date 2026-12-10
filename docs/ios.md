@@ -23,7 +23,7 @@ iPhone では縦向きだけで動きます。端末を横に倒しても画面�
 | 読み上げエンジン Qwen3-TTS | iOS 向けのライブラリが無い。エンジンの選択欄には Piper と Irodori-TTS だけが出る |
 | Irodori-TTS の v3 / v4 とガイダンスの調整 | デスクトップの audio.cpp 版のモデルは、iOS でアプリが使えるメモリに収まらない。iOS では speech.cpp で動く v4.1 Small MF（F16）だけを使う。このモデルはガイダンスと推論ステップ数を自身で扱うので、調整用のスライダーは出ない |
 | 参照音声の録音・ドラッグ＆ドロップ・フォルダを開くボタン | マイクの経路は未確認で、ドロップのプラグインは iOS に無い。参照音声は、ファイルを選ぶボタンか Files アプリで追加する（[下記](#読み上げ)） |
-| MP3 書き出し | 書き出しに使う LAME の iOS 向けビルドが無い |
+| MP3 書き出し | iOS では未確認。iOS 向けの LAME（[下記](#7-mp3-の参照音声lame)）は、参照音声の MP3 を読むためだけに組み込んでいる |
 | 画面ロック中の読み上げ | 未対応。アプリが前面にあるあいだだけ再生する |
 | アプリ内の更新確認 | 配布経路が無く、更新は下記の手順でビルドし直して入れ替える |
 
@@ -68,7 +68,7 @@ fvm flutter drive --driver=test_driver/integration_test.dart \
    - Irodori-TTS: v4.1 Small MF（F16、約 1.9GB）。ダウンロードの後、サイズと SHA-256 で照合します
 2. 本文を開き、右下の読み上げボタンを押す
 
-**Irodori-TTS の参照音声（声のクローン）:** 参照音声の欄の「＋」ボタンでファイルを選ぶか、Files アプリで、ライブラリのフォルダ（`Documents/NovelViewer/`）と同じ階層にある `voices` フォルダに WAV を置き、更新ボタンを押します。iOS の Irodori-TTS が読めるのは WAV だけで、MP3 は一覧に出ません（フォルダからは消えません）。参照音声を選ばないと、声はモデルが選びます。区間ごとのメモは、声の説明（キャプション）として使われます。
+**Irodori-TTS の参照音声（声のクローン）:** 参照音声の欄の「＋」ボタンでファイルを選ぶか、Files アプリで、ライブラリのフォルダ（`Documents/NovelViewer/`）と同じ階層にある `voices` フォルダに WAV か MP3 を置き、更新ボタンを押します。MP3 は読み上げを始めるたびに一時的な WAV に変換してから使います。それには LAME のライブラリが要ります（[下記](#7-mp3-の参照音声lame)）。入れずにビルドしたアプリでは、MP3 を選ぶと読み上げがエラーになり、WAV はそのまま使えます。参照音声を選ばないと、声はモデルが選びます。区間ごとのメモは、声の説明（キャプション）として使われます。
 
 **Irodori-TTS の待ち時間:** 再生を始めるたびにモデルを読み込むので、最初の音が出るまで 10 秒ほどかかります。長い文は読点で区切って合成し、つなぎ目に短い間を入れます。
 
@@ -217,8 +217,33 @@ fvm flutter drive --profile --driver=test_driver/integration_test.dart \
 - 実機の前提（Rosetta、ローカルネットワークの許可、profile ビルド）は Piper の合成テストと同じです。
 - 結果はホストの `build/integration_response_data.json` に出力されます。実行ごとに上書きされるので、量子化ごとに別名でコピーしてください。端末の `Documents/benchmarks/` にもレポートと、参照音声と各文の WAV が保存されます。ただし、実行が終わるとアプリと一緒に消えます。端末のファイルが残るのは、強制終了されてアプリが削除されなかった場合だけです。
 - モデル（Q4_K 約 0.9GB、Q8_0 約 1.2GB、F16 約 1.9GB）は、実行のたびに `Documents/models/speech-cpp/` へ取得されます。
+- v5 Small は `SPEECH_CPP_VARIANT=v5_q8_0` で計測します（Q8_0 約 1.7GB、`Documents/models/speech-cpp/Irodori-TTS-v5-Small/` に取得）。アプリの既定値と同じく、step 数 40 と、参照音声があるときは speaker の scale 5.0 を渡します。判定の基準は v4.1 MF と同じです。
+- 実機は USB でつないでください。iOS 27 のワイヤレス接続では、`flutter drive` が端末のテストに接続できず（HTTP 403 で再試行を繰り返す）、計測が始まりませんでした。
+
+**計測結果（2026-12-11、iPad mini A17 Pro、iPadOS 27.2、speech.cpp 0.15.0）:**
+
+| モデル | 読み込み | 余裕の最小値 | ピーク常駐 | 中程度の文（51字） | 125字の文 | 10回連続の RTF | 判定 |
+|---|---|---|---|---|---|---|---|
+| v4.1 Small MF（F16） | 12.8 s | 1,339 MiB | 2,030 MiB | 5.7 s / 11.0 s（RTF 0.52） | 14.7 s / 27.3 s（RTF 0.54） | 0.52〜0.60 | 合格 |
+| v5 Small（Q8_0、40 step） | 14.5 s | 1,596 MiB | 1,798 MiB | 27.4 s / 10.4 s（RTF 2.63） | 63.3 s / 25.5 s（RTF 2.48） | 2.56〜2.76 | 速度で不合格 |
+
+- v4.1 MF は、speech.cpp 0.8.11 での計測（余裕の最小値 1,349 MiB、125字の文の RTF 0.44）から、メモリはほぼ同じで、速度は2割ほど遅くなりました。基準には十分に収まります。
+- v5 は、メモリは足りますが、生成に音声の長さの2〜3倍の時間がかかります。連続再生は1文を生成してから再生するので、文ごとの待ち時間が長くなります。そのため iOS の設定画面で v5 を選ぶと、そのことと、推論ステップ数を減らすと速くなることを告げる注意書きが出ます。
 - 実行が終わったらアプリが消えているので、`scripts/build_app.sh ios` で作った release ビルドを `xcrun devicectl device install app` でインストールし直します。そのうえで、アプリを起動する前に、バックアップを `xcrun devicectl device copy to`（`--domain-type appDataContainer`）で `Documents/NovelViewer`・`Library/Application Support`・`Library/Preferences` に書き戻します。
 - Simulator では framework を開いてバージョンを読むだけで、モデルの取得と合成は行いません。Simulator の Metal では、モデルの読み込み中にプロセスが止められるためです。
+
+### 7. MP3 の参照音声（LAME）
+
+speech.cpp は WAV しか読めないので、Irodori-TTS の参照音声の MP3 は、LAME（`third_party/lame` と `third_party/lame_enc_ffi`）でデコードして一時的な WAV にしてから渡します。MP3 の参照音声を使うビルドでは、アプリをビルドする前にこのライブラリをビルドし、`ios/Frameworks/` に置いたままにしてください。
+
+```bash
+scripts/build_lame_ios.sh          # ios/Frameworks/lame_enc_ffi.xcframework を生成
+scripts/test/verify_lame_ios.sh    # 成果物の検証
+```
+
+- 成果物は **Git で管理していません**。ビルド用のディレクトリは `build/lame-ios/` で、submodule の作業ツリーは変わりません。
+- 公開するのはラッパーの `lame_enc_` で始まる関数だけで、LAME と mpglib の内部の関数は外に出しません。
+- 同梱は「Embed Native Frameworks」フェーズが行います。Xcode の設定を変える必要はありません。
 
 ## ライブラリの場所
 

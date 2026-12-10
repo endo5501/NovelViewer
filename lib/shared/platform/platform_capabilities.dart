@@ -27,20 +27,20 @@ enum ProgressSyncSignIn {
   ios,
 }
 
-/// The native runtime Irodori-TTS runs on here.
+/// The set of Irodori-TTS variants a platform offers.
 ///
 /// Declared beside the capability model rather than with the Irodori variants
 /// so that this model, like [ProgressSyncSignIn], depends on nothing in the
-/// features. Each variant names the runtime it needs; the variants offered are
-/// those whose runtime matches the platform's.
-enum IrodoriRuntime {
-  /// audio.cpp, the desktop build. Its v3 f16 model exceeds the memory an iPad
-  /// grants an app.
-  audioCpp,
+/// features. Each variant names the lineups it belongs to
+/// (`irodori-model-variant`): the desktop runs both audio.cpp and speech.cpp,
+/// so the runtime alone no longer says which variants a platform offers.
+enum IrodoriLineup {
+  /// macOS and Windows: v3 and v4 on audio.cpp, v5 on speech.cpp.
+  desktop,
 
-  /// speech.cpp, the iOS build (speech-cpp-ios-build), whose v4.1 Small MF
-  /// model fits there.
-  speechCpp,
+  /// iOS: speech.cpp only, since audio.cpp's models exceed the memory an iPad
+  /// grants an app.
+  ios,
 }
 
 class PlatformCapabilities {
@@ -53,7 +53,7 @@ class PlatformCapabilities {
     required this.llmSummary,
     required this.onDeviceLlm,
     this.progressSyncSignIn = ProgressSyncSignIn.desktop,
-    this.irodoriRuntime = IrodoriRuntime.audioCpp,
+    this.irodoriLineup = IrodoriLineup.desktop,
     this.voiceRecording = true,
     this.voiceFileDragDrop = true,
     this.voicesFolderReveal = true,
@@ -67,8 +67,9 @@ class PlatformCapabilities {
   /// library, so it is withheld there. Irodori-TTS is offered everywhere, on a
   /// runtime that differs by platform: audio.cpp's model exceeds the memory an
   /// iPad grants an app, and speech.cpp's v4.1 Small MF fits
-  /// (speech-cpp-ios-build). MP3 export is withheld on iOS: its LAME encoder
-  /// has no iOS build.
+  /// (speech-cpp-ios-build). MP3 export is withheld on iOS: the iOS LAME build
+  /// is there to decode MP3 reference voices, and export is not verified on
+  /// iOS.
   ///
   /// The voice-reference UI is shown on iOS for Irodori-TTS, but three of its
   /// parts are not: recording, whose microphone path is verified on the
@@ -116,9 +117,7 @@ class PlatformCapabilities {
   }) : piperTts = true,
        qwen3Tts = !isIOS,
        irodoriTts = true,
-       irodoriRuntime = isIOS
-           ? IrodoriRuntime.speechCpp
-           : IrodoriRuntime.audioCpp,
+       irodoriLineup = isIOS ? IrodoriLineup.ios : IrodoriLineup.desktop,
        voiceRecording = !isIOS,
        voiceFileDragDrop = !isIOS,
        voicesFolderReveal = !isIOS,
@@ -143,9 +142,8 @@ class PlatformCapabilities {
   /// Speech synthesis with the Irodori-TTS engine.
   final bool irodoriTts;
 
-  /// The runtime Irodori-TTS runs on here, which decides the model variants
-  /// that can be offered.
-  final IrodoriRuntime irodoriRuntime;
+  /// The Irodori-TTS variants offered here.
+  final IrodoriLineup irodoriLineup;
 
   /// Recording a reference voice with the microphone.
   final bool voiceRecording;

@@ -1,19 +1,22 @@
 import 'dart:ffi';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_viewer/features/tts/data/mp3_decoder.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_irodori_engine.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine.dart';
 
 /// One synthesis request the fake model received.
 class _Request {
-  _Request(this.text, this.strings, this.ints);
+  _Request(this.text, this.strings, this.ints, this.floats);
 
   final String text;
   final Map<String, String> strings;
   final Map<String, int> ints;
+  final Map<String, double> floats;
 }
 
 /// Stands in for a speech.cpp model: records what it is asked and answers
@@ -43,9 +46,10 @@ class _FakeModel implements SpeechCppIrodoriModel {
     String text, {
     required Map<String, String> strings,
     required Map<String, int> ints,
+    required Map<String, double> floats,
     required bool Function() shouldStop,
   }) {
-    final request = _Request(text, strings, ints);
+    final request = _Request(text, strings, ints, floats);
     requests.add(request);
     final answer = respond;
     if (answer != null) return answer(request, shouldStop);
@@ -82,8 +86,11 @@ void main() {
   SpeechCppIrodoriEngine engineWith(
     _FakeModel Function() model, {
     int maxPieceLength = 80,
+    String Function(String mp3Path)? convertMp3,
+    bool acceptsGuidance = false,
   }) {
     final engine = SpeechCppIrodoriEngine(
+      convertMp3: convertMp3,
       loadModelAt: (path) {
         loadedPaths.add(path);
         final next = model();
@@ -93,7 +100,11 @@ void main() {
       maxPieceLength: maxPieceLength,
       minPauseSeconds: 0.3,
     );
-    engine.loadModel('/models/mf.gguf', abortHandleAddress: stopFlag.address);
+    engine.loadModel(
+      '/models/mf.gguf',
+      abortHandleAddress: stopFlag.address,
+      acceptsGuidance: acceptsGuidance,
+    );
     return engine;
   }
 
@@ -102,13 +113,16 @@ void main() {
     String text, {
     String? refWavPath,
     String? caption,
+    double speakerGuidanceScale = 5.0,
+    double captionGuidanceScale = 3.0,
+    int numInferenceSteps = 40,
   }) => engine.synthesize(
     text,
     refWavPath: refWavPath,
     caption: caption,
-    speakerGuidanceScale: 5.0,
-    captionGuidanceScale: 3.0,
-    numInferenceSteps: 40,
+    speakerGuidanceScale: speakerGuidanceScale,
+    captionGuidanceScale: captionGuidanceScale,
+    numInferenceSteps: numInferenceSteps,
   );
 
   group('loading', () {
@@ -123,7 +137,11 @@ void main() {
       final engine = SpeechCppIrodoriEngine(loadModelAt: (_) => _FakeModel());
       expect(engine.isLoaded, isFalse);
 
-      engine.loadModel('/m.gguf', abortHandleAddress: stopFlag.address);
+      engine.loadModel(
+        '/m.gguf',
+        abortHandleAddress: stopFlag.address,
+        acceptsGuidance: false,
+      );
       engine.dispose();
 
       expect(engine.isLoaded, isFalse);
@@ -137,7 +155,11 @@ void main() {
 
     test('a reload frees the previous model', () {
       final engine = engineWith(_FakeModel.new);
-      engine.loadModel('/models/mf.gguf', abortHandleAddress: stopFlag.address);
+      engine.loadModel(
+        '/models/mf.gguf',
+        abortHandleAddress: stopFlag.address,
+        acceptsGuidance: false,
+      );
 
       expect(models.first.disposed, isTrue);
       expect(models.last.disposed, isFalse);
@@ -172,7 +194,11 @@ void main() {
       final engine = engineWith(_FakeModel.new);
       speak(engine, '一つ目。', refWavPath: '/voices/a.wav');
 
-      engine.loadModel('/models/mf.gguf', abortHandleAddress: stopFlag.address);
+      engine.loadModel(
+        '/models/mf.gguf',
+        abortHandleAddress: stopFlag.address,
+        acceptsGuidance: false,
+      );
       speak(engine, '二つ目。', refWavPath: '/voices/a.wav');
 
       expect(models.last.voices, hasLength(1));
@@ -200,7 +226,7 @@ void main() {
       );
 
       expect(
-        () => speak(engine, '文。', refWavPath: '/voices/a.mp3'),
+        () => speak(engine, '文。', refWavPath: '/voices/broken.wav'),
         throwsA(
           isA<TtsEngineException>().having(
             (e) => e.message,
@@ -210,6 +236,164 @@ void main() {
         ),
       );
       expect(models.single.requests, isEmpty, reason: 'no fallback to none');
+    });
+  });
+
+  group('MP3 reference voices', () {
+    late Directory tempDir;
+    late List<String> converted;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('speech_cpp_mp3');
+      converted = [];
+    });
+
+    tearDown(() => tempDir.deleteSync(recursive: true));
+
+    /// Stands in for the MP3 converter: writes a placeholder WAVE under
+    /// [tempDir] for each call, as the real one does.
+    String fakeConvert(String mp3Path) {
+      converted.add(mp3Path);
+      final path = '${tempDir.path}/irodori-ref-${converted.length}.wav';
+      File(path).writeAsStringSync('RIFF');
+      return path;
+    }
+
+    test('an MP3 is converted and the WAVE is added as the voice', () {
+      final engine = engineWith(_FakeModel.new, convertMp3: fakeConvert);
+
+      speak(engine, '文。', refWavPath: '/voices/narrator.mp3');
+
+      final model = models.single;
+      expect(converted, ['/voices/narrator.mp3']);
+      expect(model.voices.single.$2, startsWith(tempDir.path));
+      expect(model.requests.single.strings['voice'], model.voices.single.$1);
+    });
+
+    test('the converted WAVE is deleted once the voice is added', () {
+      final engine = engineWith(_FakeModel.new, convertMp3: fakeConvert);
+
+      speak(engine, '文。', refWavPath: '/voices/narrator.mp3');
+
+      expect(tempDir.listSync(), isEmpty);
+    });
+
+    test('the same MP3 is converted and added once', () {
+      final engine = engineWith(_FakeModel.new, convertMp3: fakeConvert);
+
+      speak(engine, '一つ目。', refWavPath: '/voices/narrator.mp3');
+      speak(engine, '二つ目。', refWavPath: '/voices/narrator.mp3');
+
+      expect(converted, hasLength(1));
+      expect(models.single.voices, hasLength(1));
+    });
+
+    test('a WAVE reference is not converted', () {
+      final engine = engineWith(_FakeModel.new, convertMp3: fakeConvert);
+
+      speak(engine, '文。', refWavPath: '/voices/a.wav');
+
+      expect(converted, isEmpty);
+      expect(models.single.voices.single.$2, '/voices/a.wav');
+    });
+
+    test('a refused voice leaves no WAVE behind', () {
+      final engine = engineWith(
+        () => _FakeModel(
+          onAddVoice: (name, path) => throw const SpeechCppException(
+            call: 'speech_voice_add',
+            status: -3,
+            statusName: 'out_of_range',
+            detail: 'the reference is longer than 120 s',
+          ),
+        ),
+        convertMp3: fakeConvert,
+      );
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/long.mp3'),
+        throwsA(
+          isA<TtsEngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('longer than 120 s'),
+          ),
+        ),
+      );
+      expect(tempDir.listSync(), isEmpty);
+    });
+
+    test('an MP3 that cannot be decoded fails without falling back', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        convertMp3: (path) =>
+            throw Mp3DecodeException(path, 'no MP3 frame was found'),
+      );
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/broken.mp3'),
+        throwsA(
+          isA<TtsEngineException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('broken.mp3'), contains('no MP3 frame')),
+          ),
+        ),
+      );
+      expect(models.single.voices, isEmpty);
+      expect(models.single.requests, isEmpty, reason: 'no fallback to none');
+    });
+
+    test('without a converter an MP3 fails instead of being added', () {
+      final engine = engineWith(_FakeModel.new);
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/narrator.mp3'),
+        throwsA(isA<TtsEngineException>()),
+      );
+      expect(models.single.voices, isEmpty);
+    });
+
+    test('a WAVE that cannot be written fails with the reference named', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        convertMp3: (_) =>
+            throw const FileSystemException('Cannot open file', '/tmp/x.wav'),
+      );
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/narrator.mp3'),
+        throwsA(
+          isA<TtsEngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('narrator.mp3'),
+          ),
+        ),
+      );
+      expect(models.single.requests, isEmpty);
+    });
+
+    test('a missing decoder names the script that builds it', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        convertMp3: (_) => throw const Mp3DecoderUnavailableException(
+          'lame_enc_ffi.framework/lame_enc_ffi',
+          'scripts/build_lame_ios.sh',
+        ),
+      );
+
+      expect(
+        () => speak(engine, '文。', refWavPath: '/voices/narrator.mp3'),
+        throwsA(
+          isA<TtsEngineException>().having(
+            (e) => e.message,
+            'message',
+            contains('scripts/build_lame_ios.sh'),
+          ),
+        ),
+      );
+      expect(models.single.requests, isEmpty);
     });
   });
 
@@ -250,14 +434,117 @@ void main() {
   });
 
   group('guidance', () {
-    test('the guidance values never reach speech.cpp', () {
+    test('the guidance values never reach speech.cpp on MF', () {
       final engine = engineWith(_FakeModel.new);
 
-      speak(engine, '文。');
+      speak(engine, '文。', refWavPath: '/voices/a.wav', caption: '静かに');
 
       final request = models.single.requests.single;
-      expect(request.strings.keys, unorderedEquals(['voice']));
+      expect(request.strings.keys, unorderedEquals(['voice', 'instructions']));
       expect(request.ints.keys, unorderedEquals(['seed']));
+      expect(request.floats, isEmpty);
+    });
+
+    test('v5 with a reference and a caption gets every guidance option', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(
+        engine,
+        '文。',
+        refWavPath: '/voices/a.wav',
+        caption: '静かに',
+        speakerGuidanceScale: 6.0,
+        captionGuidanceScale: 4.0,
+        numInferenceSteps: 32,
+      );
+
+      final request = models.single.requests.single;
+      expect(request.ints['steps'], 32);
+      expect(request.floats, {
+        'cfg_scale_speaker': 6.0,
+        'cfg_scale_instructions': 4.0,
+      });
+    });
+
+    test('v5 without a reference or caption gets the steps only', () {
+      // speech.cpp refuses a scale that has nothing to guide.
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', speakerGuidanceScale: 6.0, numInferenceSteps: 32);
+
+      final request = models.single.requests.single;
+      expect(request.ints['steps'], 32);
+      expect(request.floats, isEmpty);
+    });
+
+    test('v5 with a reference only gets the speaker scale', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', refWavPath: '/voices/a.wav');
+
+      expect(models.single.requests.single.floats, {'cfg_scale_speaker': 5.0});
+    });
+
+    test('v5 with a caption only gets the caption scale', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', caption: '静かに');
+
+      expect(models.single.requests.single.floats, {
+        'cfg_scale_instructions': 3.0,
+      });
+    });
+
+    test('a caption of only spaces is no caption on v5', () {
+      // speech.cpp strips the instructions and then refuses a caption scale
+      // with nothing to guide, so the memo's blank caption must not reach it.
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', caption: ' 　\n');
+
+      final request = models.single.requests.single;
+      expect(request.strings.keys, ['voice']);
+      expect(request.floats, isEmpty);
+    });
+
+    test('every piece of a long sentence gets the same guidance', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        maxPieceLength: 5,
+        acceptsGuidance: true,
+      );
+
+      speak(engine, 'あいうえお、かきくけこ。', refWavPath: '/voices/a.wav');
+
+      final requests = models.single.requests;
+      expect(requests, hasLength(2));
+      for (final request in requests) {
+        expect(request.ints['steps'], 40);
+        expect(request.floats, {'cfg_scale_speaker': 5.0});
+      }
+    });
+  });
+
+  group('text tags', () {
+    // v5 reads [...] and <...> in the text as tags. They reach speech.cpp as
+    // written, so a tag typed into the text directs the speech.
+    test('tags in the text reach speech.cpp as written on v5', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '[pause]今日は<whisper>いい天気</whisper>です。');
+
+      expect(
+        models.single.requests.single.text,
+        '[pause]今日は<whisper>いい天気</whisper>です。',
+      );
+    });
+
+    test('full-width brackets reach speech.cpp as written on v5', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '［注］＜重要＞');
+
+      expect(models.single.requests.single.text, '［注］＜重要＞');
     });
   });
 

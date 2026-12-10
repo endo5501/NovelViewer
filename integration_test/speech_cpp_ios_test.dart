@@ -1,4 +1,6 @@
-// On-device measurement of Irodori-TTS v4.1 Small MF on speech.cpp.
+// On-device measurement of Irodori-TTS v4.1 Small MF on speech.cpp, and of
+// v5 Small Q8_0 (SPEECH_CPP_VARIANT=v5_q8_0, irodori-v5-speech-cpp design
+// D8), which is sent the app's default steps and speaker scale.
 //
 // Answers whether the model fits in the memory an iPad grants an app, and
 // speaks fast enough, before speech.cpp is wired into the app. One
@@ -103,7 +105,7 @@ void main() {
       final modelPath = p.join(
         container.read(modelsDirectoryPathProvider)!,
         'speech-cpp',
-        'Irodori-TTS-v4.1-Small-MF',
+        variant.modelDirName,
         variant.fileName,
       );
 
@@ -437,7 +439,12 @@ class _SpeechWorker {
     required String voice,
     void Function()? onStarted,
   }) async {
-    _commands.send(['synthesize', text, voice, _seed]);
+    final options = speechCppRequestOptions(
+      SpeechCppVariant.parse(_variantName),
+      voice: voice,
+      seed: _seed,
+    );
+    _commands.send(['synthesize', text, voice, options.ints, options.floats]);
     await _next();
     onStarted?.call();
     final reply = await _next() as List<Object?>;
@@ -501,7 +508,8 @@ void _workerMain(List<Object> args) {
           final request = model!.newRequest(
             command[1] as String,
             strings: {'voice': command[2] as String},
-            ints: {'seed': command[3] as int},
+            ints: command[3] as Map<String, int>,
+            floats: command[4] as Map<String, double>,
           );
           try {
             stopFlag.value = 0;

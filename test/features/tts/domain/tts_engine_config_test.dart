@@ -404,12 +404,14 @@ void main() {
               )
               as IrodoriEngineConfig;
 
-      test('an MP3 selection on iOS is treated as none', () async {
+      test('an MP3 selection on iOS is used', () async {
         await prefs.setString('tts_ref_wav_path', 'narrator.mp3');
         final config = resolve(containerOn(isIOS: true));
 
-        expect(config.refWavPath, isNull);
-        expect(prefs.getString('tts_ref_wav_path'), 'narrator.mp3');
+        expect(
+          config.refWavPath,
+          p.join('/home/user', 'voices', 'narrator.mp3'),
+        );
       });
 
       test('a WAVE selection on iOS is used', () async {
@@ -435,6 +437,7 @@ void main() {
       test('each engine names the reference extensions it accepts', () async {
         expect(resolve(containerOn(isIOS: true)).acceptedReferenceExtensions, {
           '.wav',
+          '.mp3',
         });
         expect(resolve(containerOn(isIOS: false)).acceptedReferenceExtensions, {
           '.wav',
@@ -509,5 +512,46 @@ void main() {
         expect(second.refWavPath, p.join('/home/user', 'voices', 'second.wav'));
       },
     );
+  });
+
+  group('stripsTextTags', () {
+    IrodoriEngineConfig irodori(IrodoriModelVariant variant) =>
+        IrodoriEngineConfig(
+          modelDir: '/models/irodori',
+          sampleRate: 48000,
+          variant: variant,
+          speakerGuidanceScale: 5.0,
+          captionGuidanceScale: 3.0,
+          numInferenceSteps: 40,
+        );
+
+    test('is true for the Irodori variant that reads text tags', () {
+      expect(irodori(IrodoriModelVariant.v5).stripsTextTags, isTrue);
+    });
+
+    test('is false for the other Irodori variants', () {
+      for (final variant in IrodoriModelVariant.values) {
+        if (variant == IrodoriModelVariant.v5) continue;
+        expect(irodori(variant).stripsTextTags, isFalse, reason: '$variant');
+      }
+    });
+
+    test('is false for Qwen3 and Piper', () {
+      const qwen3 = Qwen3EngineConfig(
+        modelDir: '/models/qwen3',
+        sampleRate: 24000,
+        languageId: 0,
+      );
+      const piper = PiperEngineConfig(
+        modelDir: '/models/piper.onnx',
+        sampleRate: 22050,
+        dicDir: '/dic',
+        lengthScale: 1.0,
+        noiseScale: 0.667,
+        noiseW: 0.8,
+      );
+      expect(qwen3.stripsTextTags, isFalse);
+      expect(piper.stripsTextTags, isFalse);
+    });
   });
 }

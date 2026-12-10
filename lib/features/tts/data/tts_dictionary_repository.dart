@@ -94,6 +94,31 @@ class TtsDictionaryRepository {
     return applyDictionaryWithEntries(entries, text);
   }
 
+  /// The characters Irodori v5 reads as the edges of a tag: `[...]` and
+  /// `<...>`. The full-width forms count too, since speech.cpp turns them into
+  /// the half-width ones (NFKC) after it has picked out the tags, and the
+  /// model then sees a tag.
+  static const _textTagBrackets = {'[', ']', '<', '>', '［', '］', '＜', '＞'};
+
+  /// [text] without the characters that make a tag for Irodori v5, so the
+  /// novel's own brackets are read as words rather than followed as
+  /// directions (irodori-v5-speech-cpp design D6).
+  static String stripTextTagBrackets(String text) =>
+      text.split('').where((c) => !_textTagBrackets.contains(c)).join();
+
+  /// The text to speak for a segment made from the novel's text: its tag
+  /// brackets taken out when [stripTextTags] (the engine reads tags), then
+  /// the dictionary applied. Stripping first leaves a tag that a dictionary
+  /// reading adds, so a reading can direct v5.
+  static String prepareSpeechText(
+    List<TtsDictionaryEntry> entries,
+    String text, {
+    required bool stripTextTags,
+  }) => applyDictionaryWithEntries(
+    entries,
+    stripTextTags ? stripTextTagBrackets(text) : text,
+  );
+
   /// Apply dictionary substitutions using pre-loaded [entries] (sync).
   ///
   /// [entries] must already be sorted by surface length descending.

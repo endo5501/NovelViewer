@@ -49,12 +49,15 @@ void main() {
     Map<IrodoriModelVariant, int>? expectedFileSizes,
     IrodoriLegacyAssets? legacyAssets,
     PlatformCapabilities? capabilities,
+    List<IrodoriModelVariant>? variants,
   }) {
     final libraryPath = p.join(tempDir.path, 'NovelViewer');
     return ProviderScope(
       overrides: [
         if (capabilities != null)
           platformCapabilitiesProvider.overrideWithValue(capabilities),
+        if (variants != null)
+          supportedIrodoriVariantsProvider.overrideWithValue(variants),
         sharedPreferencesProvider.overrideWithValue(prefs),
         libraryPathProvider.overrideWithValue(libraryPath),
         if (httpClient != null)
@@ -90,6 +93,7 @@ void main() {
     Map<IrodoriModelVariant, int>? expectedFileSizes,
     IrodoriLegacyAssets? legacyAssets,
     PlatformCapabilities? capabilities,
+    List<IrodoriModelVariant>? variants,
   }) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -104,6 +108,7 @@ void main() {
           expectedFileSizes: expectedFileSizes,
           legacyAssets: legacyAssets,
           capabilities: capabilities,
+          variants: variants,
         ),
       );
     });
@@ -126,6 +131,7 @@ void main() {
     Map<IrodoriModelVariant, int>? expectedFileSizes,
     IrodoriLegacyAssets? legacyAssets,
     PlatformCapabilities? capabilities,
+    List<IrodoriModelVariant>? variants,
   }) async {
     final l10n = await openTtsTab(
       tester,
@@ -133,6 +139,7 @@ void main() {
       expectedFileSizes: expectedFileSizes,
       legacyAssets: legacyAssets,
       capabilities: capabilities,
+      variants: variants,
     );
     await tester.tap(find.text('Irodori-TTS'));
     await tester.pumpAndSettle();
@@ -430,13 +437,71 @@ void main() {
     });
   });
 
-  group('IrodoriSettingsSection - the speech.cpp variant on iOS', () {
+  group('IrodoriSettingsSection - the variants on iOS', () {
     const iOS = PlatformCapabilities.forPlatform(isIOS: true, isMacOS: false);
 
-    testWidgets('names the one variant instead of offering a choice', (
+    testWidgets('offers v4.1 MF and v5, defaulting to v4.1 MF', (tester) async {
+      await selectIrodoriEngine(tester, capabilities: iOS);
+
+      final dropdown = tester.widget<DropdownButton<IrodoriModelVariant>>(
+        find.byKey(const Key('irodori_variant_dropdown')),
+      );
+      expect(dropdown.value, IrodoriModelVariant.v41Mf);
+      expect(dropdown.items!.map((i) => i.value).toList(), [
+        IrodoriModelVariant.v41Mf,
+        IrodoriModelVariant.v5,
+      ]);
+    });
+
+    testWidgets('v5 shows the guidance and step controls with stored values', (
       tester,
     ) async {
-      await selectIrodoriEngine(tester, capabilities: iOS);
+      await prefs.setString('irodori_model_variant', 'v5');
+      await prefs.setDouble('irodori_speaker_guidance_scale', 4.5);
+      final l10n = await selectIrodoriEngine(tester, capabilities: iOS);
+
+      expect(
+        find.textContaining(l10n.settings_irodoriSpeakerGuidanceScale),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.settings_irodoriCaptionGuidanceScale),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(l10n.settings_irodoriNumInferenceSteps),
+        findsOneWidget,
+      );
+      expect(find.textContaining('4.5'), findsOneWidget);
+      expect(find.text(l10n.settings_irodoriVariantNoGuidance), findsNothing);
+    });
+
+    // v5 measured an RTF of 2.48 on an iPad mini (A17 Pro), so the reader is
+    // told it is slow and that fewer steps speed it up (design D8).
+    testWidgets('v5 says it is slow on this device', (tester) async {
+      await prefs.setString('irodori_model_variant', 'v5');
+      final l10n = await selectIrodoriEngine(tester, capabilities: iOS);
+
+      expect(
+        find.text(l10n.settings_irodoriVariantSlowOnDevice),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('v4.1 MF says nothing about speed', (tester) async {
+      final l10n = await selectIrodoriEngine(tester, capabilities: iOS);
+
+      expect(find.text(l10n.settings_irodoriVariantSlowOnDevice), findsNothing);
+    });
+
+    testWidgets('a lineup of one names the variant instead of a choice', (
+      tester,
+    ) async {
+      await selectIrodoriEngine(
+        tester,
+        capabilities: iOS,
+        variants: const [IrodoriModelVariant.v41Mf],
+      );
 
       expect(find.byKey(const Key('irodori_variant_dropdown')), findsNothing);
       expect(find.text(IrodoriModelVariant.v41Mf.label), findsOneWidget);
@@ -479,7 +544,20 @@ void main() {
   });
 
   group('IrodoriSettingsSection - model variant', () {
-    testWidgets('defaults to v3 and offers the audio.cpp variants', (
+    testWidgets('v5 on the desktop says nothing about speed', (tester) async {
+      await prefs.setString('irodori_model_variant', 'v5');
+      final l10n = await selectIrodoriEngine(
+        tester,
+        capabilities: const PlatformCapabilities.forPlatform(
+          isIOS: false,
+          isMacOS: true,
+        ),
+      );
+
+      expect(find.text(l10n.settings_irodoriVariantSlowOnDevice), findsNothing);
+    });
+
+    testWidgets('defaults to v3 and offers the desktop variants', (
       tester,
     ) async {
       await selectIrodoriEngine(
@@ -497,6 +575,7 @@ void main() {
       expect(dropdown.items!.map((i) => i.value).toList(), [
         IrodoriModelVariant.v3,
         IrodoriModelVariant.v4,
+        IrodoriModelVariant.v5,
       ]);
     });
 

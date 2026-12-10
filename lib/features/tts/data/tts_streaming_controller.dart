@@ -280,12 +280,15 @@ class TtsStreamingController {
         textOffset = dbRow.textOffset;
         textLength = dbRow.textLength;
       } else {
-        // Use edited text from DB if available, otherwise apply dictionary to original
+        // Use edited text from DB if available, otherwise prepare the
+        // original (tag brackets out for an engine that reads tags, then the
+        // dictionary).
         final rawText = dbRow?.text ?? segments[i].text;
-        final synthText = dbRow == null && dictEntries != null
-            ? TtsDictionaryRepository.applyDictionaryWithEntries(
-                dictEntries,
+        final synthText = dbRow == null
+            ? TtsDictionaryRepository.prepareSpeechText(
+                dictEntries ?? const [],
                 rawText,
+                stripTextTags: config.stripsTextTags,
               )
             : rawText;
 

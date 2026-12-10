@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 import 'package:novel_viewer/features/tts/data/tts_language.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 
 /// Fake abort handle that records lifecycle calls, so the F111 handle behaviour
 /// can be verified without the native library.
@@ -263,6 +263,21 @@ void main() {
         ).irodoriRuntime,
         IrodoriRuntime.speechCpp,
       );
+    });
+  });
+
+  group('LoadModelMessage - Irodori variant traits', () {
+    test('carries no guidance by default', () {
+      final msg = LoadModelMessage(modelDir: '/m');
+      expect(msg.irodoriAcceptsGuidance, isFalse);
+    });
+
+    test('carries the traits it is given', () {
+      final msg = LoadModelMessage(
+        modelDir: '/m',
+        irodoriAcceptsGuidance: true,
+      );
+      expect(msg.irodoriAcceptsGuidance, isTrue);
     });
   });
 

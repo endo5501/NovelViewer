@@ -4,6 +4,9 @@ on:
   push:
     tags:
       - 'v*'
+  # A dry run of the build from any branch. The steps that name the release
+  # after the tag, package it and publish it run for a tag only.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,6 +25,7 @@ jobs:
           submodules: recursive
 
       - name: Verify tag matches pubspec.yaml version
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: scripts/verify_release_version.sh "${{ github.ref_name }}"
 
@@ -75,6 +79,16 @@ jobs:
           $runner = "build/windows/x64/runner/Release"
           if (!(Test-Path "$runner/audiocpp_ffi.dll")) { throw "audiocpp_ffi.dll not found in $runner" }
           if (!(Test-Path "$runner/model_specs/irodori_tts.json")) { throw "model_specs/irodori_tts.json not found in $runner" }
+
+      - name: Build speech.cpp DLL (Irodori-TTS v5)
+        shell: cmd
+        run: scripts\build_speech_windows.bat
+
+      - name: Verify speech.cpp DLL exists
+        shell: pwsh
+        run: |
+          $runner = "build/windows/x64/runner/Release"
+          if (!(Test-Path "$runner/speech_cpp.dll")) { throw "speech_cpp.dll not found in $runner" }
 
       - name: Run analyzer
         run: flutter analyze
@@ -149,12 +163,14 @@ jobs:
           }
 
       - name: Create ZIP archive
+        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "novel_viewer-windows-x64-${tag}.zip"
 
       - name: Build installer with Inno Setup
+        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
           # Belt-and-braces: the ISS file uses `skipifsourcedoesntexist` on
@@ -177,6 +193,7 @@ jobs:
           if (!(Test-Path -LiteralPath $exePath)) { throw "Installer EXE not found at $exePath" }
 
       - name: Generate SHA256 checksums
+        if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -194,6 +211,7 @@ jobs:
           }
 
       - name: Upload to GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |

@@ -4,7 +4,6 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
@@ -90,6 +89,8 @@ class _FakeTtsIsolate implements TtsIsolate {
     String? embeddingCacheDir,
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
+    String? referenceTempDir,
+    bool irodoriAcceptsGuidance = false,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
@@ -489,6 +490,44 @@ void main() {
           expect(isolate.synthesizeRequests, isNotEmpty);
         },
       );
+    });
+
+    // v5 reads [...] and <...> as tags, so the novel's own brackets are taken
+    // out before the dictionary (design D6).
+    group('text tag brackets', () {
+      Future<_FakeTtsIsolate> play(TtsEngineConfig config) async {
+        final isolate = _FakeTtsIsolate();
+        final controller = TtsStreamingController(
+          read: container.read,
+          ttsIsolate: isolate,
+          audioPlayer: _AutoCompleteAudioPlayer(),
+          repository: repository,
+          tempDirPath: tempDir.path,
+          bufferDrainDelay: Duration.zero,
+        );
+        await controller.start(
+          resolveRefWavPath: null,
+          modelsReady: true,
+          text: '[注]今日は<b>晴れ</b>。',
+          fileName: 'ep01.txt',
+          config: config,
+        );
+        return isolate;
+      }
+
+      test('an unsaved segment is spoken without them on v5', () async {
+        final isolate = await play(
+          _irodoriConfig(variant: IrodoriModelVariant.v5),
+        );
+
+        expect(isolate.synthesizeRequests.first, '注今日はb晴れ/b。');
+      });
+
+      test('an unsaved segment keeps them on another variant', () async {
+        final isolate = await play(_irodoriConfig());
+
+        expect(isolate.synthesizeRequests.first, '[注]今日は<b>晴れ</b>。');
+      });
     });
 
     group('dictionary integration', () {
@@ -1408,7 +1447,7 @@ void main() {
         text: '文1。',
         textOffset: 0,
         textLength: 3,
-        refWavPath: 'narrator.mp3',
+        refWavPath: 'narrator.flac',
       );
 
       final isolate = _FakeTtsIsolate();
@@ -1434,6 +1473,53 @@ void main() {
 
       expect(isolate.synthesizeRefWavPaths, [null, '/voices/global.wav']);
     });
+
+    test(
+      'a segment\'s MP3 reference is used on the speech.cpp variant',
+      () async {
+        const text = '文1。文2。';
+        final episodeId = await repository.createEpisode(
+          fileName: '0001_テスト.txt',
+          sampleRate: 48000,
+          status: TtsEpisodeStatus.partial,
+          textHash: _computeTextHash(text),
+        );
+        await repository.insertSegment(
+          episodeId: episodeId,
+          segmentIndex: 0,
+          text: '文1。',
+          textOffset: 0,
+          textLength: 3,
+          refWavPath: 'narrator.mp3',
+        );
+
+        final isolate = _FakeTtsIsolate();
+        final controller = TtsStreamingController(
+          read: container.read,
+          ttsIsolate: isolate,
+          audioPlayer: _AutoCompleteAudioPlayer(),
+          repository: repository,
+          tempDirPath: tempDir.path,
+          bufferDrainDelay: Duration.zero,
+        );
+
+        await controller.start(
+          modelsReady: true,
+          text: text,
+          fileName: '0001_テスト.txt',
+          config: _irodoriConfig(
+            variant: IrodoriModelVariant.v41Mf,
+            refWavPath: '/voices/global.wav',
+          ),
+          resolveRefWavPath: (fileName) => '/voices/$fileName',
+        );
+
+        expect(isolate.synthesizeRefWavPaths, [
+          '/voices/narrator.mp3',
+          '/voices/global.wav',
+        ]);
+      },
+    );
 
     test(
       'on-demand generation stores NULL ref_wav_path for new segments',

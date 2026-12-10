@@ -233,7 +233,7 @@ void main() {
       expect(find.byType(DropTarget), findsNothing);
     });
 
-    testWidgets('lists WAVE files only', (tester) async {
+    testWidgets('lists WAVE and MP3 files', (tester) async {
       final voicesDir = Directory(p.join(tempDir.path, 'voices'))..createSync();
       File(p.join(voicesDir.path, 'narrator.mp3')).writeAsStringSync('');
       File(p.join(voicesDir.path, 'sample.wav')).writeAsStringSync('');
@@ -244,10 +244,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('sample.wav'), findsWidgets);
-      expect(find.text('narrator.mp3'), findsNothing);
+      expect(find.text('narrator.mp3'), findsWidgets);
     });
 
-    testWidgets('picks WAVE files and adds them to the list', (tester) async {
+    testWidgets('picks voice files and adds them to the list', (tester) async {
       final source = File(p.join(tempDir.path, 'picked.wav'))
         ..writeAsStringSync('');
       Set<String>? offered;
@@ -265,7 +265,7 @@ void main() {
       });
       await tester.pumpAndSettle();
 
-      expect(offered, {'.wav'});
+      expect(offered, {'.wav', '.mp3'});
       expect(
         File(p.join(tempDir.path, 'voices', 'picked.wav')).existsSync(),
         isTrue,

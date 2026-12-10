@@ -1,29 +1,62 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
+import 'package:novel_viewer/features/tts/data/voice_reference_service.dart';
 import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 
 void main() {
   group('IrodoriModelVariant', () {
-    test('exposes the v3, v4 and v4.1 MF variants', () {
+    test('exposes v3, v4, v4.1 MF and v5, v5 last', () {
+      // v5 comes last so each lineup's first variant, its default, stays v3
+      // on the desktop and v4.1 MF on iOS.
       expect(IrodoriModelVariant.values, [
         IrodoriModelVariant.v3,
         IrodoriModelVariant.v4,
         IrodoriModelVariant.v41Mf,
+        IrodoriModelVariant.v5,
       ]);
     });
 
-    test('v3 and v4 run on audio.cpp, v4.1 MF on speech.cpp', () {
+    test('v3 and v4 run on audio.cpp, v4.1 MF and v5 on speech.cpp', () {
       expect(IrodoriModelVariant.v3.runtime, IrodoriRuntime.audioCpp);
       expect(IrodoriModelVariant.v4.runtime, IrodoriRuntime.audioCpp);
       expect(IrodoriModelVariant.v41Mf.runtime, IrodoriRuntime.speechCpp);
+      expect(IrodoriModelVariant.v5.runtime, IrodoriRuntime.speechCpp);
     });
 
-    test('only the audio.cpp variants accept the guidance settings', () {
+    test('each variant names the lineups it belongs to', () {
+      // The desktop does not offer v4.1 MF: the reader chose to keep v3 and
+      // v4 on audio.cpp there and add v5 only.
+      expect(IrodoriModelVariant.v3.lineups, {IrodoriLineup.desktop});
+      expect(IrodoriModelVariant.v4.lineups, {IrodoriLineup.desktop});
+      expect(IrodoriModelVariant.v41Mf.lineups, {IrodoriLineup.ios});
+      expect(IrodoriModelVariant.v5.lineups, {
+        IrodoriLineup.desktop,
+        IrodoriLineup.ios,
+      });
+    });
+
+    test('every variant but v4.1 MF accepts the guidance settings', () {
       // MeanFlow folded the guidance into its training, and speech.cpp
-      // refuses the guidance options on v4.1 Small MF.
+      // refuses the guidance options on v4.1 Small MF. v5 uses guidance.
       expect(IrodoriModelVariant.v3.acceptsGuidance, isTrue);
       expect(IrodoriModelVariant.v4.acceptsGuidance, isTrue);
       expect(IrodoriModelVariant.v41Mf.acceptsGuidance, isFalse);
+      expect(IrodoriModelVariant.v5.acceptsGuidance, isTrue);
+    });
+
+    test('v5 takes a caption and needs no duration correction', () {
+      expect(IrodoriModelVariant.v5.supportsCaption, isTrue);
+      expect(IrodoriModelVariant.v5.needsDurationCorrection, isFalse);
+    });
+
+    test('only v5 reads square and angle brackets as text tags', () {
+      expect(
+        [
+          for (final variant in IrodoriModelVariant.values)
+            if (variant.readsTextTags) variant,
+        ],
+        [IrodoriModelVariant.v5],
+      );
     });
 
     test('v4.1 MF takes a caption and needs no duration correction', () {
@@ -94,9 +127,11 @@ void main() {
       expect(IrodoriModelVariant.v4.modelDirName, 'Irodori-TTS-v4-Small-GGUF');
     });
 
-    test('each variant names its f16 GGUF file', () {
-      // q8_0 must not be distributed: ggml's Vulkan backend saturates its
-      // output to a constant full scale with q8_0 weights (design D7).
+    test('each audio.cpp variant names its f16 GGUF file', () {
+      // q8_0 must not be distributed for audio.cpp: its ggml's Vulkan backend
+      // saturates the output to a constant full scale with q8_0 weights
+      // (design D7). v5's Q8_0 runs on speech.cpp's ggml instead, and is
+      // checked by ear on Windows (irodori-v5-speech-cpp design D9).
       expect(
         IrodoriModelVariant.v3.ggufFileName,
         'irodori-tts-600m-v3-voicedesign-f16.gguf',
@@ -105,7 +140,9 @@ void main() {
         IrodoriModelVariant.v4.ggufFileName,
         'irodori-tts-v4-small-f16.gguf',
       );
-      for (final variant in IrodoriModelVariant.values) {
+      for (final variant in IrodoriModelVariant.values.where(
+        (v) => v.runtime == IrodoriRuntime.audioCpp,
+      )) {
         expect(
           variant.ggufFileName.toLowerCase(),
           contains('f16'),
@@ -120,6 +157,18 @@ void main() {
       // "downloaded" (memory: project-piper-model-runner-mismatch).
       expect(IrodoriModelVariant.v3.expectedFileSize, 1463787680);
       expect(IrodoriModelVariant.v4.expectedFileSize, 1762161536);
+    });
+
+    test('every variant accepts WAVE and MP3 references', () {
+      // speech.cpp reads WAVE only; an MP3 is converted before it is added.
+      for (final variant in IrodoriModelVariant.values) {
+        expect(
+          variant.referenceExtensions,
+          VoiceReferenceService.supportedExtensions,
+          reason: variant.storageKey,
+        );
+      }
+      expect(VoiceReferenceService.supportedExtensions, {'.wav', '.mp3'});
     });
 
     test('round-trips through its storage key', () {
@@ -142,6 +191,18 @@ void main() {
       }
       expect(IrodoriModelVariant.v3.label, contains('v3'));
       expect(IrodoriModelVariant.v4.label, contains('v4'));
+    });
+  });
+
+  group('slowOnIos', () {
+    test('only v5 takes too long to generate on iOS', () {
+      for (final variant in IrodoriModelVariant.values) {
+        expect(
+          variant.slowOnIos,
+          variant == IrodoriModelVariant.v5,
+          reason: variant.storageKey,
+        );
+      }
     });
   });
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +12,6 @@ import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 import 'package:novel_viewer/features/tts/data/tts_language.dart';
 import 'package:novel_viewer/features/tts/data/tts_session.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 
 class _LoadModelCall {
   _LoadModelCall({
@@ -25,6 +25,8 @@ class _LoadModelCall {
     this.embeddingCacheDir,
     this.durationCorrection = false,
     this.irodoriRuntime = IrodoriRuntime.audioCpp,
+    this.referenceTempDir,
+    this.irodoriAcceptsGuidance = false,
   });
   final String modelDir;
   final TtsEngineType engineType;
@@ -36,6 +38,8 @@ class _LoadModelCall {
   final String? embeddingCacheDir;
   final bool durationCorrection;
   final IrodoriRuntime irodoriRuntime;
+  final String? referenceTempDir;
+  final bool irodoriAcceptsGuidance;
 }
 
 /// Records the model directories the session asks for a contract copy in.
@@ -97,6 +101,8 @@ class _FakeTtsIsolate implements TtsIsolate {
     String? embeddingCacheDir,
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
+    String? referenceTempDir,
+    bool irodoriAcceptsGuidance = false,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
@@ -110,6 +116,8 @@ class _FakeTtsIsolate implements TtsIsolate {
         embeddingCacheDir: embeddingCacheDir,
         durationCorrection: durationCorrection,
         irodoriRuntime: irodoriRuntime,
+        referenceTempDir: referenceTempDir,
+        irodoriAcceptsGuidance: irodoriAcceptsGuidance,
       ),
     );
     if (blockModelLoad) return;
@@ -323,6 +331,60 @@ void main() {
       },
     );
 
+    test(
+      'a speech.cpp variant is given a directory for MP3 conversions',
+      () async {
+        // The worker cannot reach path_provider, so the session finds the
+        // temporary directory and sends it with the load (design D4).
+        final isolate = _FakeTtsIsolate();
+        final session = TtsSession(
+          isolate: isolate,
+          irodoriSpecInstaller: _RecordingSpecInstaller(),
+          temporaryDirectory: () async => Directory('/var/tmp/app'),
+        );
+
+        await session.ensureModelLoaded(_irodoriMf());
+
+        expect(isolate.loadModelCalls.single.referenceTempDir, '/var/tmp/app');
+        await session.dispose();
+      },
+    );
+
+    test('without a temporary directory the model still loads', () async {
+      // Only an MP3 reference needs the directory; a WAVE one does not.
+      final isolate = _FakeTtsIsolate();
+      final session = TtsSession(
+        isolate: isolate,
+        irodoriSpecInstaller: _RecordingSpecInstaller(),
+        temporaryDirectory: () async =>
+            throw const FileSystemException('cannot create'),
+      );
+
+      expect(await session.ensureModelLoaded(_irodoriMf()), isTrue);
+      expect(isolate.loadModelCalls.single.referenceTempDir, isNull);
+      await session.dispose();
+    });
+
+    test('an audio.cpp variant is given no such directory', () async {
+      // audio.cpp reads MP3 itself.
+      var asked = 0;
+      final isolate = _FakeTtsIsolate();
+      final session = TtsSession(
+        isolate: isolate,
+        irodoriSpecInstaller: _RecordingSpecInstaller(),
+        temporaryDirectory: () async {
+          asked++;
+          return Directory('/var/tmp/app');
+        },
+      );
+
+      await session.ensureModelLoaded(_irodori());
+
+      expect(isolate.loadModelCalls.single.referenceTempDir, isNull);
+      expect(asked, 0);
+      await session.dispose();
+    });
+
     test('a speech.cpp variant is loaded from its GGUF file', () async {
       // speech.cpp reads a model file; audio.cpp reads a directory.
       final isolate = _FakeTtsIsolate();
@@ -407,6 +469,37 @@ void main() {
           expect(
             isolate.loadModelCalls.single.durationCorrection,
             variant.needsDurationCorrection,
+            reason: 'variant ${variant.storageKey}',
+          );
+          await session.dispose();
+        }
+      },
+    );
+
+    // Whether the engine sets the guidance options and replaces the text's
+    // brackets are properties of the model, so they travel with the load.
+    test(
+      'ensureModelLoaded sends the variant guidance and tag traits',
+      () async {
+        for (final variant in IrodoriModelVariant.values) {
+          final isolate = _FakeTtsIsolate();
+          final session = TtsSession(isolate: isolate);
+
+          await session.ensureModelLoaded(
+            IrodoriEngineConfig(
+              modelDir: '/i/${variant.storageKey}',
+              sampleRate: 48000,
+              variant: variant,
+              speakerGuidanceScale: 5.0,
+              captionGuidanceScale: 3.0,
+              numInferenceSteps: 40,
+            ),
+          );
+
+          final call = isolate.loadModelCalls.single;
+          expect(
+            call.irodoriAcceptsGuidance,
+            variant.acceptsGuidance,
             reason: 'variant ${variant.storageKey}',
           );
           await session.dispose();

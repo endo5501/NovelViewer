@@ -5,12 +5,14 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:logging/logging.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
+import 'irodori_model_variant.dart';
 import 'package:path/path.dart' as p;
 
 import 'audiocpp_native_bindings.dart';
 import 'irodori_synthesis_engine.dart';
 import 'irodori_tts_engine.dart';
+import 'mp3_decoder.dart';
+import 'mp3_reference_converter.dart';
 import 'piper_tts_engine.dart';
 import 'speech_cpp_irodori_engine.dart';
 import 'tts_engine.dart';
@@ -219,6 +221,8 @@ class LoadModelMessage extends TtsIsolateMessage {
     this.abortHandleAddress = 0,
     this.durationCorrection = false,
     this.irodoriRuntime = IrodoriRuntime.audioCpp,
+    this.referenceTempDir,
+    this.irodoriAcceptsGuidance = false,
   });
   final String modelDir;
   final TtsEngineType engineType;
@@ -243,6 +247,12 @@ class LoadModelMessage extends TtsIsolateMessage {
   // Irodori-specific: the native runtime the variant's GGUF is read by, which
   // decides the engine the worker opens and the abort handle it is given.
   final IrodoriRuntime irodoriRuntime;
+  // Irodori on speech.cpp: where an MP3 reference is written as a WAVE before
+  // speech.cpp takes it. Null leaves MP3 references unsupported.
+  final String? referenceTempDir;
+  // Irodori on speech.cpp: whether the model takes the guidance scales and
+  // the step count, a property of the variant.
+  final bool irodoriAcceptsGuidance;
 }
 
 class SynthesizeMessage extends TtsIsolateMessage {
@@ -471,6 +481,8 @@ class TtsIsolate {
     String? embeddingCacheDir,
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
+    String? referenceTempDir,
+    bool irodoriAcceptsGuidance = false,
   }) {
     final abortFamily = abortFamilyFor(engineType, irodoriRuntime);
     _sendPort?.send(
@@ -486,6 +498,8 @@ class TtsIsolate {
         embeddingCacheDir: embeddingCacheDir,
         durationCorrection: durationCorrection,
         irodoriRuntime: irodoriRuntime,
+        referenceTempDir: referenceTempDir,
+        irodoriAcceptsGuidance: irodoriAcceptsGuidance,
         // Send the handle of the library this engine runs on, so the address
         // is only ever dereferenced by the code it was made for (no cross-DLL
         // wiring).
@@ -705,10 +719,20 @@ class TtsIsolate {
                   );
                   irodoriEngine = next;
                 case IrodoriRuntime.speechCpp:
-                  final next = SpeechCppIrodoriEngine.open();
+                  final tempDir = message.referenceTempDir;
+                  final next = SpeechCppIrodoriEngine.open(
+                    convertMp3: tempDir == null
+                        ? null
+                        : Mp3ReferenceConverter(
+                            tempDir: tempDir,
+                            openDecoder: () =>
+                                Mp3Decoder(LameDecoderBindings.open()),
+                          ).toWav,
+                  );
                   next.loadModel(
                     message.modelDir,
                     abortHandleAddress: message.abortHandleAddress,
+                    acceptsGuidance: message.irodoriAcceptsGuidance,
                   );
                   irodoriEngine = next;
               }

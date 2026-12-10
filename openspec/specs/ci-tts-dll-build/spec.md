@@ -1,6 +1,6 @@
 ## Purpose
 
-GitHub Actions CIで Windows用TTS DLL（`qwen3_tts_ffi.dll`、`piper_plus.dll` + `onnxruntime.dll`、および `audiocpp_ffi.dll`）をflutter buildに先立ってビルドする。サブモジュールの再帰クローン、Vulkan SDKのインストール、ビルド成果物の存在検証までを含む。
+GitHub Actions CIで Windows用TTS DLL（`qwen3_tts_ffi.dll`、`piper_plus.dll` + `onnxruntime.dll`、`audiocpp_ffi.dll`、および `speech_cpp.dll`）をflutter buildに先立ってビルドする。サブモジュールの再帰クローン、Vulkan SDKのインストール、ビルド成果物の存在検証までを含む。
 
 ## Requirements
 
@@ -129,3 +129,27 @@ x64 以外のアーキテクチャの DLL を `third_party/piper-plus/build` 配
 #### Scenario: ONNX Runtime の準備に失敗するとビルドしない
 - **WHEN** ONNX Runtime の準備が失敗する
 - **THEN** スクリプトは cmake を実行せずに非0で終了する
+
+### Requirement: CIパイプラインで speech.cpp の DLL をビルドする
+
+`scripts/build_speech_windows.bat` を実行し、Vulkan 対応の `speech_cpp.dll` をビルドしなければならない (MUST)。このステップは `flutter build windows` の前に実行されなければならない (MUST)。`third_party/speech.cpp` とその中の ggml は、既存の `submodules: recursive` チェックアウトで取得される。Vulkan SDK は既存のインストールステップのものを使う。
+
+#### Scenario: speech.cpp の DLL が正常にビルドされる
+- **WHEN** speech.cpp の DLL ビルドステップが完了する
+- **THEN** `build/windows/x64/runner/Release/speech_cpp.dll` が存在する
+
+#### Scenario: speech.cpp の DLL ビルドが flutter build より先に実行される
+- **WHEN** CI パイプラインが実行される
+- **THEN** speech.cpp の DLL ビルドステップは `flutter build windows --release` ステップより前に実行される
+
+### Requirement: CIパイプラインで speech.cpp の DLL の存在を検証する
+
+speech.cpp の DLL ビルドの後に、`build/windows/x64/runner/Release/speech_cpp.dll` の存在を検証しなければならない (MUST)。存在しない場合、パイプラインをエラー終了しなければならない (MUST)。
+
+#### Scenario: DLL が存在する場合は成功
+- **WHEN** 検証ステップが実行され、`speech_cpp.dll` が存在する
+- **THEN** ステップは正常終了する
+
+#### Scenario: DLL が存在しない場合はエラー
+- **WHEN** 検証ステップが実行され、`speech_cpp.dll` が存在しない
+- **THEN** パイプラインはエラー終了する

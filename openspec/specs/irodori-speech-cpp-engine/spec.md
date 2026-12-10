@@ -1,6 +1,6 @@
 ## Purpose
 
-speech.cpp を実行系とする Irodori-TTS エンジン（v4.1 Small MF）が、アプリの読み上げの中で満たす振る舞いを定める。対象は、モデルの読み込み、参照音声とキャプションの扱い、長い文の分割合成、中断、worker isolate でのエンジンの選び方である。
+speech.cpp を実行系とする Irodori-TTS エンジン（iOS の v4.1 Small MF、デスクトップと iOS の v5 Small）が、アプリの読み上げの中で満たす振る舞いを定める。対象は、モデルの読み込み、参照音声とキャプションの扱い、長い文の分割合成、中断、worker isolate でのエンジンの選び方、variant ごとに speech.cpp へ渡すオプションである。
 
 ## Requirements
 
@@ -8,7 +8,7 @@ speech.cpp を実行系とする Irodori-TTS エンジン（v4.1 Small MF）が�
 
 Irodori のモデルを読み込むとき、worker isolate は、選択中の variant の実行系に対応するエンジンを開かなければならない (MUST)。実行系が speech.cpp の variant では speech.cpp のエンジンを、audio.cpp の variant ではこれまでの audio.cpp のエンジンを開く。エンジンの種類（`irodori`）とプラットフォームの判定から実行系を推測してはならない (MUST NOT)。
 
-speech.cpp のエンジンは、合成のたびに渡されるガイダンスの 2 つのスケールと step 数を使ってはならない (MUST NOT)。MF はこれらを受け付けず、speech.cpp に渡すとリクエストが拒否されるためである。これらの値が渡されても、合成は失敗してはならない (MUST NOT)。
+ガイダンスの設定（2 つのスケールと step 数）を受け付けない variant では、speech.cpp のエンジンはそれらを使ってはならない (MUST NOT)。MF はこれらを受け付けず、speech.cpp に渡すとリクエストが拒否されるためである。これらの値が渡されても、合成は失敗してはならない (MUST NOT)。
 
 #### Scenario: MF variant は speech.cpp のエンジンで読み込まれる
 - **WHEN** 実行系が speech.cpp の variant を指定してモデルを読み込む
@@ -19,16 +19,16 @@ speech.cpp のエンジンは、合成のたびに渡されるガイダンスの
 - **THEN** audio.cpp のエンジンが読み込まれる
 
 #### Scenario: ガイダンスの値は MF の合成に影響しない
-- **WHEN** speech.cpp のエンジンに、ガイダンスのスケールと step 数を付けて合成を依頼する
+- **WHEN** `v4.1-mf` の speech.cpp のエンジンに、ガイダンスのスケールと step 数を付けて合成を依頼する
 - **THEN** speech.cpp のリクエストにそれらのオプションは設定されず、合成は成功する
 
 ### Requirement: 参照音声を voice として登録し、モデルを読み込んでいる間は再利用する
 
-参照音声が指定された合成では、エンジンはその WAV ファイルを speech.cpp の voice として登録し、その voice で合成しなければならない (MUST)。同じモデルを読み込んでいる間に同じファイルがもう一度指定されたときは、登録し直さずに、登録済みの voice を使わなければならない (MUST)。モデルを読み込み直したときは、前のモデルで登録した voice を使ってはならない (MUST NOT)。
+参照音声が指定された合成では、エンジンはそのファイルを speech.cpp の voice として登録し、その voice で合成しなければならない (MUST)。同じモデルを読み込んでいる間に同じファイルがもう一度指定されたときは、登録し直さずに、登録済みの voice を使わなければならない (MUST)。モデルを読み込み直したときは、前のモデルで登録した voice を使ってはならない (MUST NOT)。
 
 参照音声が指定されないときは、voice `none`（モデルが声を選ぶ）で合成しなければならない (MUST)。
 
-speech.cpp が参照音声を読めないときは、合成をエラーとし、speech.cpp の詳細を含めなければならない (MUST)。読めない例は、WAVE 以外の形式、120 秒を超える長さ、壊れたファイルである。このとき voice `none` に切り替えて合成を続けてはならない (MUST NOT)。
+参照音声を読めないときは、合成をエラーとし、その詳細を含めなければならない (MUST)。読めない例は、壊れたファイル、120 秒を超える長さである。このとき voice `none` に切り替えて合成を続けてはならない (MUST NOT)。
 
 #### Scenario: 同じ参照音声は一度だけ登録される
 - **WHEN** 同じモデルで、同じ参照音声を指定した合成を 2 回行う
@@ -39,7 +39,7 @@ speech.cpp が参照音声を読めないときは、合成をエラーとし、
 - **THEN** voice `none` で合成される
 
 #### Scenario: 読めない参照音声はエラーになる
-- **WHEN** MP3 ファイルを参照音声に指定して合成する
+- **WHEN** 壊れた `.wav` ファイルを参照音声に指定して合成する
 - **THEN** 合成は speech.cpp の詳細を含むエラーで終わり、音声は返らない
 
 ### Requirement: キャプションは instructions として渡す
@@ -103,3 +103,47 @@ speech.cpp のエンジンの中断には、worker isolate を起動するとき
 #### Scenario: モデルの読み込み中の中断も安全
 - **WHEN** モデルを読み込み直している間に中断する
 - **THEN** 中断はフラグに書くだけで、解放済みのメモリには触れない
+
+### Requirement: MP3 の参照音声は WAV に変換してから登録する
+
+参照音声が MP3 のとき、エンジンは登録の前に MP3 を一時ディレクトリの WAV に変換し（`mp3-reference-decoding`）、その WAV を登録しなければならない (MUST)。一時 WAV は、登録の成否にかかわらず登録の直後に削除しなければならない (MUST)。登録済みの voice の再利用は、元の MP3 のパスで判断しなければならない (MUST)。一時 WAV を `voices/` に書いてはならない (MUST NOT)。変換に失敗したときは、変換の詳細を含むエラーとし、voice `none` で合成してはならない (MUST NOT)。
+
+#### Scenario: MP3 の参照音声は変換してから登録される
+- **WHEN** MP3 ファイルを参照音声に指定して合成する
+- **THEN** 変換した WAV が speech.cpp の voice として登録され、その voice で合成され、一時 WAV は残らない
+
+#### Scenario: 同じ MP3 は一度だけ変換される
+- **WHEN** 同じモデルで、同じ MP3 を参照音声に指定した合成を 2 回行う
+- **THEN** MP3 の変換と voice の登録は 1 回だけ行われる
+
+#### Scenario: 登録に失敗しても一時 WAV は残らない
+- **WHEN** MP3 から変換した WAV の登録を speech.cpp が拒否する（120 秒を超える長さなど）
+- **THEN** 合成は speech.cpp の詳細を含むエラーで終わり、一時 WAV は残らない
+
+#### Scenario: 変換できない MP3 はエラーになる
+- **WHEN** MP3 として読めない `.mp3` ファイルを参照音声に指定して合成する
+- **THEN** 合成は変換の詳細を含むエラーで終わり、音声は返らず、voice `none` での合成も行われない
+
+### Requirement: v5 にはガイダンスのうち効果のあるものだけを渡す
+
+ガイダンスの設定を受け付ける speech.cpp の variant（`v5`）では、エンジンは step 数を `steps` として常に渡さなければならない (MUST)。speaker の scale は参照音声があるときだけ `cfg_scale_speaker` として、caption の scale はキャプションがあるときだけ `cfg_scale_instructions` として渡さなければならない (MUST)。speech.cpp は、効果の無いオプションを含むリクエストを拒否するためである。
+
+#### Scenario: v5 は参照音声とキャプションがあればすべてのガイダンスを渡す
+- **WHEN** `v5` で、参照音声とキャプションを指定し、speaker の scale 6.0、caption の scale 4.0、step 数 32 で合成する
+- **THEN** speech.cpp のリクエストに `cfg_scale_speaker` 6.0、`cfg_scale_instructions` 4.0、`steps` 32 が設定され、合成は成功する
+
+#### Scenario: v5 で参照音声が無ければ speaker の scale を渡さない
+- **WHEN** `v5` で、参照音声もキャプションも指定せずに、speaker の scale 6.0 で合成する
+- **THEN** speech.cpp のリクエストに `cfg_scale_speaker` と `cfg_scale_instructions` は設定されず、`steps` だけが設定され、合成は成功する
+
+### Requirement: エンジンは本文をそのまま speech.cpp に渡す
+
+speech.cpp のエンジンは、受け取った本文の文字を置き換えずに speech.cpp に渡さなければならない (MUST)。v5 では、本文の `[...]` と `<...>` はタグとして効く。原文のタグの括弧を外すのは、読み上げのテキストを作るところ（spec `tts-dictionary`）であり、エンジンではない。編集画面で書いたタグを v5 に効かせるためである。
+
+#### Scenario: v5 にタグを含む本文を渡す
+- **WHEN** `v5` で「[pause]今日は<whisper>いい天気</whisper>です。」を合成する
+- **THEN** speech.cpp に渡す本文は「[pause]今日は<whisper>いい天気</whisper>です。」である
+
+#### Scenario: 全角の括弧もそのまま渡す
+- **WHEN** `v5` で「［注］＜重要＞」を合成する
+- **THEN** speech.cpp に渡す本文は「［注］＜重要＞」である

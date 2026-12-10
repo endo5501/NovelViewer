@@ -285,15 +285,15 @@ class PiperNoiseWNotifier extends _SettingDoubleNotifier {
 
 // --- Irodori model variant ---
 
-/// The variants this platform can run, in the order the selector lists them:
-/// those whose runtime is the platform's Irodori runtime.
+/// The variants this platform offers, in the order the selector lists them:
+/// those in the platform's Irodori lineup, in enum order.
 final supportedIrodoriVariantsProvider = Provider<List<IrodoriModelVariant>>((
   ref,
 ) {
-  final runtime = ref.watch(irodoriRuntimeProvider);
+  final lineup = ref.watch(irodoriLineupProvider);
   return [
     for (final variant in IrodoriModelVariant.values)
-      if (variant.runtime == runtime) variant,
+      if (variant.lineups.contains(lineup)) variant,
   ];
 });
 

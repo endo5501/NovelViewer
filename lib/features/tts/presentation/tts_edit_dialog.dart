@@ -151,6 +151,7 @@ class _TtsEditDialogState extends ConsumerState<TtsEditDialog> {
       text: widget.content,
       fileName: widget.fileName,
       sampleRate: config.sampleRate,
+      stripTextTags: config.stripsTextTags,
     );
 
     // An engine that ignores reference audio gets no selector, so there is no
