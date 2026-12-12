@@ -18,14 +18,21 @@
 
 ## 4. 実機での確認（手作業）
 
-- [x] 4.1 ユーザーに確認してから進める。実機に release ビルドの普段使いのアプリが入っていることを `xcrun devicectl device info apps --bundle-id com.endo5501.novelViewer` で確かめる。入っていなければ `scripts/install_ios.sh` で入れる。念のため `scripts/install_ios.sh --backup --no-build` でデータを取り出しておく。
+- [x] 4.1 ユーザーに確認してから進める。実機に release ビルドの普段使いのアプリが入っていることを `xcrun devicectl device info apps --bundle-id com.endo5501.novelViewer` で確かめる。入っていなければ `scripts/install_ios.sh` で入れる。念のため、データを Mac に取り出しておく（`install_ios.sh` にはバックアップだけを取るオプションが無い。`--backup --no-build` は `build/ios/iphoneos` のビルドをインストールまでするので、そこに署名済みの release ビルドがあるときだけ使う。2026-12-12 は署名なしのビルドが残っていてインストールが失敗し、バックアップだけが取れた）。
 - [x] 4.2 実機で `integration_test/ios_device_kind_test.dart` を `flutter drive --profile --keep-app-running` で実行する。最初のビルドで、自動署名が `com.endo5501.novelViewer.measure` の App ID を登録することを確かめる（失敗したら Xcode でターゲットの Signing を開いて登録する）。
 - [x] 4.3 実行のあと、ホーム画面に `Novel Viewer` と `NV Measure` の2つがあること、`Novel Viewer` を開くと小説が残っていることを、ユーザーに確かめてもらう。`devicectl device info apps` で両方の ID が入っていることも確かめる。
 
-## 5. 最終確認
+## 5. 計測の入口スクリプト（レビューの指摘への対応、design D6）
 
-- [ ] 5.1 code-reviewスキルを使用してコードレビューを実施
-- [ ] 5.2 codexスキルを使用して現在開発中のコードレビューを実施
-- [ ] 5.3 `fvm dart format lib test`でフォーマットを実行
-- [ ] 5.4 `fvm flutter analyze`でリントを実行
-- [ ] 5.5 `fvm flutter test`でテストを実行
+- [ ] 5.1 `scripts/test/measure_ios_test.sh` を先に書く。`scripts/measure_ios.sh` を一時ディレクトリの偽のプロジェクトにコピーし、スタブの `fvm` で実行する。確かめるのは次のこと。`Generated.xcconfig` の `CONFIGURATION_BUILD_DIR` の行だけが消え、ほかの行は残る。`build/ios/iphoneos/Runner.app` が消える。fvm に `flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart --target=<テスト>` と、残りの引数（`-d`・`--dart-define`）がそのまま渡る。`--release`・`--debug`・`--no-keep-app-running` を渡すと、片付けもせず fvm も呼ばずに失敗する。引数が無ければ使い方を出して失敗する。スクリプトが無い状態でテストが失敗することを確かめ、コミットする。
+- [ ] 5.2 `scripts/measure_ios.sh` を実装し、5.1 のテストが通ることを確かめる。
+- [ ] 5.3 `docs/ios.md`・各計測テストの冒頭コメント・`test_driver/integration_test.dart`・`.claude/CLAUDE.md` の実機の計測コマンドを `scripts/measure_ios.sh` に置き換える。「止まったあとは `fvm flutter clean`」の説明は、スクリプトが毎回片付けることに改める。`grep -rn "flutter drive --profile" docs integration_test test_driver .claude/CLAUDE.md` で、実機の直接のコマンドが残っていないことを確かめる。
+- [ ] 5.4 ユーザーに確認してから、iPad で `scripts/measure_ios.sh integration_test/ios_device_kind_test.dart -d <UDID> --dart-define=EXPECTED_IOS_DEVICE_KIND=pad` を実行し、通ることを確かめる。
+
+## 6. 最終確認
+
+- [ ] 6.1 code-reviewスキルを使用してコードレビューを実施
+- [ ] 6.2 codexスキルを使用して現在開発中のコードレビューを実施
+- [ ] 6.3 `fvm dart format lib test`でフォーマットを実行
+- [ ] 6.4 `fvm flutter analyze`でリントを実行
+- [ ] 6.5 `fvm flutter test`でテストを実行

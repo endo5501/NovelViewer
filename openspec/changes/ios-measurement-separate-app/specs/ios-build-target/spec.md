@@ -37,6 +37,18 @@ A release build carries the reader's bundle ID, so `flutter drive --release` on 
 - **WHEN** a developer reads the iOS documentation on the measurement app
 - **THEN** it warns that a `--release` drive on a device replaces and then removes the reader's app, and says to measure with profile builds
 
+### Requirement: Device measurements start from a clean build state
+`scripts/measure_ios.sh` SHALL be the entry point for on-device measurement. Before each run it SHALL remove the `CONFIGURATION_BUILD_DIR` line an interrupted `flutter drive` leaves in `ios/Flutter/Generated.xcconfig`, and `build/ios/iphoneos/Runner.app`, so the run cannot launch a stale build, such as a release build of the reader's app. It SHALL then run `flutter drive --profile --keep-app-running` with the given test and arguments, and SHALL refuse `--release`, `--debug` and `--no-keep-app-running`.
+
+#### Scenario: Leftovers of an interrupted run are cleared
+- **GIVEN** `Generated.xcconfig` holds a `CONFIGURATION_BUILD_DIR` line and `build/ios/iphoneos/Runner.app` exists
+- **WHEN** `scripts/measure_ios.sh` is run with a test and a device
+- **THEN** the line and the app bundle are removed, the rest of `Generated.xcconfig` is kept, and `flutter drive --profile --keep-app-running` is run with the test and the remaining arguments
+
+#### Scenario: A release or debug run is refused
+- **WHEN** `scripts/measure_ios.sh` is given `--release`, `--debug` or `--no-keep-app-running`
+- **THEN** it exits with an error without changing any file and without running `flutter drive`
+
 ## MODIFIED Requirements
 
 ### Requirement: iOS build prerequisites and constraints are documented
@@ -70,7 +82,7 @@ The documentation SHALL also say that installing a release build over the reader
 
 #### Scenario: The on-device synthesis test procedure is discoverable
 - **WHEN** a developer reads the project's iOS build documentation
-- **THEN** it gives the command that runs the synthesis test on the Simulator and, as a profile build through `flutter drive` with `--keep-app-running`, on a connected iPad, and says where the measurements are written
+- **THEN** it gives the command that runs the synthesis test on the Simulator and, through `scripts/measure_ios.sh` (a profile `flutter drive` with `--keep-app-running`), on a connected iPad, and says where the measurements are written
 
 #### Scenario: The speech.cpp framework is documented as part of the app build
 - **WHEN** a developer reads the project's iOS build documentation
@@ -78,7 +90,7 @@ The documentation SHALL also say that installing a release build over the reader
 
 #### Scenario: The speech.cpp measurement procedure is discoverable
 - **WHEN** a developer reads the project's iOS build documentation
-- **THEN** it gives the `flutter drive --profile --keep-app-running` command that runs the measurement test with a chosen quantization on a connected iPad, and says where the measurements are written
+- **THEN** it gives the `scripts/measure_ios.sh` command that runs the measurement test with a chosen quantization on a connected iPad, and says where the measurements are written
 
 #### Scenario: Installing over the app keeps its data
 - **WHEN** a developer reads the project's iOS build documentation

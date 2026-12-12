@@ -68,6 +68,16 @@ docs と各計測テストの冒頭コメントのコマンドに `--keep-app-ru
 
 `com.endo5501.novelViewer.measure` は、最初の実機ビルドのとき、Xcode の自動署名が App ID とプロビジョニングプロファイルを作る。`Local.xcconfig` の `DEVELOPMENT_TEAM` はそのまま使える。この手順は tasks の手作業の確認に入れる。
 
+### D6: 実機の計測は入口スクリプト `scripts/measure_ios.sh` から始め、前の実行の残りを毎回片付ける
+
+途中で止まった `flutter drive` は、`ios/Flutter/Generated.xcconfig` に `CONFIGURATION_BUILD_DIR=build/ios/iphoneos` を残す（Xcode に起動させるために Flutter が書き込み、正常に終わったときだけ消える）。次の drive は、ビルドの前に読んだこの設定から、成果物が `build/ios/iphoneos` にあると判断する。ところが実際のビルドは `build/ios/Profile-iphoneos` に出力されるので、`build/ios/iphoneos/Runner.app` に残っている別のビルドを Xcode に起動させる（flutter_tools `ios/mac.dart` の rsync と、`ios/devices.dart` の `_startAppOnCoreDevice`）。そこに `install_ios.sh` の署名済みの release ビルドがあれば、普段使いのアプリに上書きでインストールされる。2026-12-12 に iPad で、署名なしの release ビルドが起動できずに止まることを確かめた（code-review と Codex のレビューでも指摘された）。
+
+構成の分離だけでは、この経路は防げない。そこで、実機の計測は入口スクリプトから始める。スクリプトは、毎回 drive の前に `Generated.xcconfig` の `CONFIGURATION_BUILD_DIR` の行と `build/ios/iphoneos/Runner.app` を消す。そのうえで `fvm flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart --target=<テスト> ...` を実行する。`--release`・`--debug`・`--no-keep-app-running` は受け付けない。
+
+- 選ばなかった案: `fvm flutter clean` を docs に書いて人に任せる。忘れれば同じことが起き、実際に起きた。スクリプトの中で `flutter clean` を呼ぶ案も選ばなかった。`build/` 全体と Swift Package のキャッシュまで消え、毎回のビルドが遅くなるためである。
+- 選ばなかった案: drive の途中（ビルドのあと、起動の前）で成果物の ID を確かめる。flutter_tools の中の処理なので、外からは割り込めない。
+- 根本の原因は Flutter にある。Flutter で直ったら、このスクリプトの片付けは外せる。
+
 ## Risks / Trade-offs
 
 - [`flutter drive` のアンインストールの仕組みが将来の stable で変わる] → D4 のスクリプトを残し、Flutter を上げたあとの計測の前に実行できるようにする。ID が構成で分かれている限り、普段使いのアプリが消えることはない。
