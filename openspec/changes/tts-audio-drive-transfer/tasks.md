@@ -11,10 +11,10 @@
 
 ## 2. ドライブへのアクセスの共用
 
-- [ ] 2.1 `DriveAppDataClient`（list のページング・`appProperties` と `size` の取得、download、バイナリの create / update、delete）を作る（design D7）。偽の `http.Client` を使って、各メソッドが送るリクエストをテストで確認する
-- [ ] 2.2 401 のときにトークンを更新して 1 回だけ再送する処理と、429・5xx のときの指数バックオフでの再試行（最大 5 回）を `DriveAppDataClient` に入れる。時計とスリープを差し替えられるようにし、再試行の回数と、上限で失敗することをテストで確認する
-- [ ] 2.3 `DriveProgressSyncStore` を `DriveAppDataClient` の上で書き直す。既存の `test/features/progress_sync` のテストがすべて変更なしで通ることを確認する
-- [ ] 2.4 キャンセル用のトークンと、同時に 4 リクエストまでに制限して実行する仕組みを作る。テストで、同時実行数が 4 を超えないことと、キャンセル後に新しいリクエストを始めないことを確認する
+- [x] 2.1 `DriveAppDataClient`（list のページング・`appProperties` と `size` の取得、download、バイナリの create / update、delete）を作る（design D7）。偽の `http.Client` を使って、各メソッドが送るリクエストをテストで確認する
+- [x] 2.2 401 のときにトークンを更新して 1 回だけ再送する処理と、429・5xx のときの指数バックオフでの再試行（最大 5 回）を `DriveAppDataClient` に入れる。時計とスリープを差し替えられるようにし、再試行の回数と、上限で失敗することをテストで確認する
+- [x] 2.3 `DriveProgressSyncStore` を `DriveAppDataClient` の上で書き直す。既存の `test/features/progress_sync` のテストがすべて変更なしで通ることを確認する
+- [x] 2.4 キャンセル用のトークンと、同時に 4 リクエストまでに制限して実行する仕組みを作る。テストで、同時実行数が 4 を超えないことと、キャンセル後に新しいリクエストを始めないことを確認する
 
 ## 3. 端末側の記録（tts_audio.db v5）
 
