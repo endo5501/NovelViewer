@@ -40,7 +40,11 @@ void main() {
       calls = [];
       codec = SegmentMp3Codec(
         encode: (pcm, {required sampleRate, required bitrateKbps}) {
-          calls.add((pcm: pcm, sampleRate: sampleRate, bitrateKbps: bitrateKbps));
+          calls.add((
+            pcm: pcm,
+            sampleRate: sampleRate,
+            bitrateKbps: bitrateKbps,
+          ));
           return fakeMp3;
         },
         decode: (_) => throw UnimplementedError(),
@@ -124,11 +128,7 @@ void main() {
 
     test('fails when the MP3 is not at the episode sample rate', () {
       final codec = codecDecodingTo(
-        DecodedMp3(
-          sampleRate: 22050,
-          channels: 1,
-          samples: Int16List(100),
-        ),
+        DecodedMp3(sampleRate: 22050, channels: 1, samples: Int16List(100)),
       );
 
       expect(

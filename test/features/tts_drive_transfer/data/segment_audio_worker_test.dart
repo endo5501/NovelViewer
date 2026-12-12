@@ -50,9 +50,10 @@ void main() {
       for (var i = 1; i <= 20; i++) worker.encode(_wav(i), sampleRate: 24000),
     ]);
 
-    expect([for (final r in results) r.bytes.first], [
-      for (var i = 1; i <= 20; i++) i,
-    ]);
+    expect(
+      [for (final r in results) r.bytes.first],
+      [for (var i = 1; i <= 20; i++) i],
+    );
   });
 
   test('decodes in the worker and returns the trimmed WAV', () async {

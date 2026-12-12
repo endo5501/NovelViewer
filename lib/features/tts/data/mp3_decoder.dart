@@ -178,6 +178,13 @@ class Mp3Decoder {
     return _decode(path, bytes);
   }
 
+  /// Decodes an MP3 held in memory. [label] names it in a failure, where
+  /// [decodeFile] names the file.
+  DecodedMp3 decodeBytes(Uint8List bytes, {required String label}) {
+    if (bytes.isEmpty) throw Mp3DecodeException(label, 'the data is empty');
+    return _decode(label, bytes);
+  }
+
   DecodedMp3 _decode(String path, Uint8List bytes) {
     return using((arena) {
       final input = arena<Uint8>(bytes.length);

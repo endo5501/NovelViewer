@@ -48,8 +48,8 @@ tts-audio-<novelId>-<episode>-<sha256>.mp3            文ごとの音声
   "formatVersion": 1,
   "versionId": "<UUID>",
   "novelId": "narou_n1234ab", "episode": 12, "textHash": "<sha256>",
-  "status": "completed", "sampleRate": 24000,
-  "audio": { "codec": "mp3", "bitrateKbps": 64, "encoderDelay": 1105 },
+  "status": "completed", "sampleRate": 48000,
+  "audio": { "codec": "mp3", "bitrateKbps": 64, "encoderDelay": 2257 },
   "writtenBy": "iPad (…)", "writtenAt": "2026-12-10T…Z",
   "segments": [
     { "index": 0, "text": "…", "textOffset": 0, "textLength": 20,
@@ -84,10 +84,11 @@ tts_segment_drive_audio(episode_id, segment_index, audio_hash, PK(episode_id, se
 
 ### D4. MP3 の遅延の取り除き方
 
-デコードした PCM は、`[エンコーダの遅延 + デコーダの遅延][元の音声][パディング]` の形になる。読み出し時には、目録の `encoderDelay` の分のサンプルを先頭から捨て、続く `sampleCount` のサンプルを切り出す。
+デコードした PCM は、`[Info フレーム 1 つ分の無音][エンコーダの遅延 + デコーダの遅延][元の音声][パディング]` の形になる。読み出し時には、目録の `encoderDelay` の分のサンプルを先頭から捨て、続く `sampleCount` のサンプルを切り出す。
 
-- `encoderDelay` は、エンコードした端末が目録に書く。値は、LAME の設定（CBR・モノラル・品質 5）と mpglib の組み合わせで決まる定数とする（理論値は 576 + 529 = 1105）。
-- この定数は、**テストで固定する**。インパルス（ある 1 点だけ値を持つ信号）を含む既知の信号を、実際のライブラリでエンコード・デコードし、ずれが定数と一致することを確かめる。サンプルレート（Piper と Irodori のもの）ごとに確かめる。
+- `encoderDelay` は、エンコードした端末が目録に書く。値は LAME の設定（CBR・モノラル・品質 5）と mpglib の組み合わせで決まり、**サンプルレートによって違う**。エンコーダとデコーダの遅延（576 + 529 = 1105）に、LAME が先頭に書く Info フレームがデコードされて出る無音の 1 フレーム分が加わる。1 フレームは MPEG-1（32kHz 以上）で 1152、MPEG-2（それ未満）で 576 サンプルである。
+  - 実測値: 22050Hz（Piper）と 24000Hz は 1681、48000Hz（Irodori）は 2257。ビットレートには依存しない。
+- この値は、**テストで固定する**（`segment_mp3_codec_native_test.dart`）。インパルスと、周期の無いチャープ信号を、実際のライブラリでエンコード・デコードし、取り除いた後の位置が元と一致し（相互相関のずれが 0）、長さも元と同じになることを、3 つのサンプルレートで確かめる。
 - 目録に値を書いておくので、将来エンコーダの設定を変えても、古い目録は古い値で正しく読める。
 - **デコード後のサンプル数が `encoderDelay + sampleCount` より少ない場合**は、目録が壊れているとみなし、その話の読み出しを失敗にする（ゼロで埋めない）。
   - 代替案: LAME タグ（Xing / Info フレーム）の遅延・パディングの情報を読む。今のデコーダは Xing フレームを読み飛ばすだけで、値を取り出していない。ネイティブのコードを変えてすべてのプラットフォームでビルドし直す必要がある。採用しない。
