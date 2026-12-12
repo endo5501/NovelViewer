@@ -38,12 +38,15 @@ A release build carries the reader's bundle ID, so `flutter drive --release` on 
 - **THEN** it warns that a `--release` drive on a device replaces and then removes the reader's app, and says to measure with profile builds
 
 ### Requirement: Device measurements start from a clean build state
-`scripts/measure_ios.sh` SHALL be the entry point for on-device measurement. Before each run it SHALL remove the `CONFIGURATION_BUILD_DIR` line an interrupted `flutter drive` leaves in `ios/Flutter/Generated.xcconfig`, and `build/ios/iphoneos/Runner.app`, so the run cannot launch a stale build, such as a release build of the reader's app. It SHALL then run `flutter drive --profile --keep-app-running` with the given test and arguments, and SHALL refuse `--release`, `--debug` and `--no-keep-app-running`.
+`scripts/measure_ios.sh` SHALL be the entry point for on-device measurement. Before each run it SHALL remove the `CONFIGURATION_BUILD_DIR` line an interrupted `flutter drive` leaves in `ios/Flutter/Generated.xcconfig`, and `build/ios/iphoneos/Runner.app`, so the run cannot launch a stale build, such as a release build of the reader's app. It SHALL then run `flutter drive --profile --keep-app-running` with the given test and arguments.
 
 #### Scenario: Leftovers of an interrupted run are cleared
 - **GIVEN** `Generated.xcconfig` holds a `CONFIGURATION_BUILD_DIR` line and `build/ios/iphoneos/Runner.app` exists
 - **WHEN** `scripts/measure_ios.sh` is run with a test and a device
 - **THEN** the line and the app bundle are removed, the rest of `Generated.xcconfig` is kept, and `flutter drive --profile --keep-app-running` is run with the test and the remaining arguments
+
+### Requirement: The measurement entry point runs profile builds only
+`scripts/measure_ios.sh` SHALL refuse `--release`, `--debug` and `--no-keep-app-running`. A release build is the reader's app, a debug build cannot start on a device without a debugger, and the measurement app is kept between runs.
 
 #### Scenario: A release or debug run is refused
 - **WHEN** `scripts/measure_ios.sh` is given `--release`, `--debug` or `--no-keep-app-running`
