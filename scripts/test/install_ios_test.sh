@@ -177,6 +177,20 @@ calls_matching() { grep -c -- "$1" "$WORK/calls"; }
 installed_on() { grep -q -- "device install app --device $1 " "$WORK/calls"; }
 
 mkdir -p "$WORK/Runner.app"
+# write_app_id <bundle id>: what the built app says it is.
+write_app_id() {
+  cat >"$WORK/Runner.app/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>$1</string>
+</dict>
+</plist>
+PLIST
+}
+write_app_id com.endo5501.novelViewer
 
 # --- every connected device ---------------------------------------------------
 reset
@@ -220,6 +234,31 @@ if [ "$(calls_matching '^fvm ')" -eq 0 ] && installed_on "$IPHONE"; then
 else
   ng "--no-build installs the app already built"
 fi
+
+# --- only the reader's app is installed --------------------------------------
+# A debug or profile build at the same path is the measurement app
+# (com.endo5501.novelViewer.measure); installing it would leave the reader's
+# app as it was while reporting success.
+reset
+write_app_id com.endo5501.novelViewer.measure
+run --no-build --backup
+if [ "$status" -ne 0 ] && [ "$(calls_matching 'device install app')" -eq 0 ] &&
+  [ "$(calls_matching 'device copy from')" -eq 0 ] &&
+  grep -q 'com.endo5501.novelViewer.measure' "$WORK/out"; then
+  ok "refuses an app that is not the reader's, before backing up or installing"
+else
+  ng "refuses an app that is not the reader's, before backing up or installing (status $status)"
+  cat "$WORK/out"
+fi
+reset
+rm -f "$WORK/Runner.app/Info.plist"
+run --no-build
+if [ "$status" -ne 0 ] && [ "$(calls_matching 'device install app')" -eq 0 ]; then
+  ok "refuses an app whose bundle ID cannot be read"
+else
+  ng "refuses an app whose bundle ID cannot be read (status $status)"
+fi
+write_app_id com.endo5501.novelViewer
 
 # --- choosing devices ---------------------------------------------------------
 reset

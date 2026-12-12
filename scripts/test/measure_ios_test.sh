@@ -111,7 +111,11 @@ status=$?
   ng "runs when there is nothing to clean (exit $status)"
 
 # --- refused flags -----------------------------------------------------------
-for flag in --release --debug --no-keep-app-running; do
+for flag in --release --debug --no-keep-app-running \
+  --no-keep-app-running=true --no-keep-app-running=false \
+  --keep-app-running=false \
+  --use-application-binary=build/ios/iphoneos/Runner.app \
+  --use-application-binary; do
   setup_project
   run integration_test/x.dart -d UDID-1 "$flag"
   status=$?
