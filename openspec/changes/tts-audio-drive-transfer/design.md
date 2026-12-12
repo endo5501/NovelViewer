@@ -34,9 +34,10 @@ tts-manifest-<novelId>-<episode>.json                 話ごとの目録（1 話
 tts-audio-<novelId>-<episode>-<sha256>.mp3            文ごとの音声
 ```
 
-- **音声の名前に小説と話を含める**: 音声を小説・話の単位に分けて持つことで、消してよい音声を名前の前方一致だけで見つけられる。話を消すときは `tts-audio-<novelId>-<episode>-` を、小説を消すときは `tts-audio-<novelId>-` を一覧して消せばよく、他の目録の中身を読む必要が無い。
+- **音声を小説・話の単位に分けて持つ**: 消してよい音声を、その話・小説の音声の一覧だけで決められる。他の目録の中身を読む必要が無い。
   - 代替案: 中身のハッシュだけを名前にして、すべての小説で共有する。重複は減るが、音声を消してよいかを判断するのにすべての目録を読む必要がある。また、TTS の出力が別の話と完全に一致することはまず無いので、共有で減る量はほぼ無い。採用しない。
   - spec の「他の版が使っている音声は削除しない」は、音声が話ごとに分かれているので、常に満たされる。
+- **検索は名前ではなく appProperties の完全一致で行う**: どのファイルにも `ttsKind`（`manifest` / `audio`）、`ttsNovel`、`ttsEpisode` を付け、`appProperties has { key='ttsNovel' and value='…' }` で絞る。Drive の `name contains` は名前の「語」の前方一致で、語の区切り方が公開されていない。そのため `tts-audio-<novelId>-1-` で検索すると 12 話の音声まで返りうるし、ある小説の ID が別の小説の ID の先頭部分と一致する場合も区別できない。さらに念のため、返ってきたファイル名をクライアント側で解析し、小説と話が一致するものだけを使う。名前は人が見て分かるようにするためと、この確認のために付ける。
 - **ハッシュは MP3 のバイト列の SHA-256**: 同じ話の中で、ドライブにすでにある音声かどうかを、名前だけで判定できる。
 
 ### D2. 目録の中身と appProperties
@@ -59,9 +60,9 @@ tts-audio-<novelId>-<episode>-<sha256>.mp3            文ごとの音声
 }
 ```
 
-目録ファイルの `appProperties` には、一覧の表示と状態の判定に要る値を置く: `novelId`、`episode`、`textHash`、`versionId`、`writtenBy`、`writtenAt`、`totalBytes`、`segments`、`title`（UTF-8 で収まる長さに切り詰める）。
+目録ファイルの `appProperties` には、検索のための `ttsKind`・`ttsNovel`・`ttsEpisode` に加えて、一覧の表示と状態の判定に要る値を置く: `textHash`、`versionId`、`writtenBy`、`writtenAt`、`totalBytes`、`segments`、`title`（UTF-8 で収まる長さに切り詰める）。
 
-- **一覧は 1 回の list で済む**: 小説の管理画面は `name contains 'tts-manifest-<novelId>-'`、「音声の管理」は `name contains 'tts-manifest-'` で list し、`fields` に `appProperties` を指定する。目録の中身は、書き込み・読み出しを実行するときにだけ取得する。
+- **一覧は 1 回の list で済む**: 小説の管理画面は `ttsKind = manifest` かつ `ttsNovel = <novelId>`、「音声の管理」は `ttsKind = manifest` の appProperties で list し、`fields` に `appProperties` を指定する。目録の中身は、書き込み・読み出しを実行するときにだけ取得する。
   - 代替案: 小説ごとの索引ファイルを 1 つ置く。複数の端末が同じファイルを書き換えることになり、目録との食い違いが起きうる。appProperties なら、目録と同じファイルに付くので食い違わない。採用しない。
 - **`versionId` は書き込みのたびに新しい UUID**: 「ドライブで変更」の判定は、この端末の基準の `versionId` と、ドライブの目録の `versionId` を比べるだけで済む。時計のずれに影響されない。
 - **`formatVersion`**: この版が読めない `formatVersion` の目録は、「新しい版のアプリで書き込まれています」と表示し、読み出し・書き込みの対象から外す（削除はできる）。
@@ -157,7 +158,7 @@ tts_segment_drive_audio(episode_id, segment_index, audio_hash, PK(episode_id, se
 ## Migration Plan
 
 - `tts_audio.db` を v5 に上げ、`onUpgrade` で 2 つの表を作る。既存の行には触れない。既存の話には基準が無いので、両方に版があれば「両方で変更」と表示される（spec のとおり）。
-- ドライブ上の既存のデータ（進捗の `device-*.json`）とは、名前の前方一致が重ならないので影響しない。
+- ドライブ上の既存のデータ（進捗の `device-*.json`）には `ttsKind` が無く、検索に掛からないので影響しない。
 - 戻す場合は、この機能を含まないビルドに戻すだけでよい。ドライブ上の `tts-*` のファイルは残るが、進捗の同期には影響しない。
 
 ## Open Questions
