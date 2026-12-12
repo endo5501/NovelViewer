@@ -243,7 +243,7 @@ debug と profile のビルドは、普段使いのアプリとは別の **計�
 
 - `flutter drive` は、実行が終わると自分が入れたアプリを削除します。debug / profile で実行すれば、削除されるのは計測用のアプリなので、普段使いのアプリの小説・設定・データベースは残ります。計測の前にバックアップを取る必要はありません。
 - **実機で `flutter drive --release`（や `flutter run --release`）は使わないでください。** release ビルドは普段使いのアプリと同じ ID なので、普段使いのアプリが置き換わり、drive の終了時にはデータごと削除されます。実機の計測は profile ビルドで行います。
-- 実機での計測は `scripts/measure_ios.sh <テスト> -d <デバイス ID> [--dart-define=...]` で実行します。中身は `fvm flutter drive --profile --keep-app-running` で、`--release`・`--debug`・`--no-keep-app-running` は受け付けません。`--keep-app-running` を付けるのは、計測用のアプリと、そのアプリが取得したモデル、`Documents/benchmarks/` のレポートを端末に残して、次の計測でモデルを取得し直さずに済むようにするためです。
+- 実機での計測は `scripts/measure_ios.sh <テスト> -d <デバイス ID> [--dart-define=...]` で実行します。中身は `fvm flutter drive --profile --keep-app-running` で、`--release`・`--debug`・`--use-application-binary`・`--no-keep-app-running`（`=` 付きの形と `--keep-app-running=…` も）は受け付けません。`--keep-app-running` を付けるのは、計測用のアプリと、そのアプリが取得したモデル、`Documents/benchmarks/` のレポートを端末に残して、次の計測でモデルを取得し直さずに済むようにするためです。
 - 計測用のアプリは、Files アプリでも「NV Measure」として、普段使いのアプリとは別のフォルダに見えます。レポートや WAV はそこから取り出せます。
 - 端末の容量を空けるときは、計測用のアプリを削除します。モデルを残していると、数 GB になることがあります。
 
