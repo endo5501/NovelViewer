@@ -19,8 +19,9 @@ typedef Mp3PcmEncoder =
 /// Decodes a complete MP3 file held in memory.
 typedef Mp3BytesDecoder = DecodedMp3 Function(Uint8List mp3);
 
-/// The bitrate segments go to Drive at (design D5).
-const defaultSegmentBitrateKbps = 64;
+/// The bitrate segments go to Drive at (design D5): the same as the MP3
+/// export, since listening found no difference worth the smaller files.
+const defaultSegmentBitrateKbps = 128;
 
 const _wavHeaderSize = 44;
 
