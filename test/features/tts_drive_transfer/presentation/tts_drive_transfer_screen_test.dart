@@ -58,6 +58,13 @@ class _FakeTransfers implements TtsDriveNovelTransfers {
   List<TransferConfirmation> confirmations = [];
   final batches = <(TransferDirection, List<int>)>[];
   final deleted = <List<int>>[];
+
+  /// The batches run, as "push 2,3": a record holding a list does not
+  /// compare by content.
+  List<String> get batchLog => [
+    for (final (direction, episodes) in batches)
+      '${direction.name} ${episodes.join(',')}',
+  ];
   TransferCancelToken? lastCancel;
   TransferProgressCallback? lastProgress;
   Completer<BatchOutcome>? holdBatch;
@@ -228,9 +235,7 @@ void main() {
       await tester.tap(find.text('すべて書き込む'));
       await tester.pumpAndSettle();
 
-      expect(transfers.batches, [
-        (TransferDirection.push, [2, 3]),
-      ]);
+      expect(transfers.batchLog, ['push 2,3']);
     });
 
     testWidgets('選んだ話を読み出す reads the chosen episodes only', (tester) async {
@@ -262,9 +267,7 @@ void main() {
       await tester.tap(find.text('選んだ話を読み出す'));
       await tester.pumpAndSettle();
 
-      expect(transfers.batches, [
-        (TransferDirection.pull, [11, 12]),
-      ]);
+      expect(transfers.batchLog, ['pull 11,12']);
     });
   });
 
@@ -325,9 +328,7 @@ void main() {
       await tester.tap(find.text('この2話を除いて続ける'));
       await tester.pumpAndSettle();
 
-      expect(transfers.batches, [
-        (TransferDirection.push, [1]),
-      ]);
+      expect(transfers.batchLog, ['push 1']);
     });
 
     testWidgets('overwriting runs them all', (tester) async {
@@ -338,9 +339,7 @@ void main() {
       await tester.tap(find.text('上書きする'));
       await tester.pumpAndSettle();
 
-      expect(transfers.batches, [
-        (TransferDirection.push, [1, 4, 9]),
-      ]);
+      expect(transfers.batchLog, ['push 1,4,9']);
     });
 
     testWidgets('取りやめる runs nothing', (tester) async {
