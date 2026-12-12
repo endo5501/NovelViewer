@@ -1191,4 +1191,213 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateCheck_newBadge => '新';
+
+  @override
+  String get ttsDrive_menuItem => '朗读音频传输';
+
+  @override
+  String get ttsDrive_screenTitle => '朗读音频传输';
+
+  @override
+  String get ttsDrive_needsReauth => '需要重新登录 Google 账号。请在设置的同步标签页中重新登录。';
+
+  @override
+  String get ttsDrive_empty => '此小说在本设备和云端硬盘上都没有朗读音频。';
+
+  @override
+  String ttsDrive_loadFailed(String error) {
+    return '无法加载：$error';
+  }
+
+  @override
+  String get ttsDrive_retry => '重试';
+
+  @override
+  String get ttsDrive_close => '关闭';
+
+  @override
+  String ttsDrive_episode(int episode) {
+    return '第$episode话';
+  }
+
+  @override
+  String get ttsDrive_stateSame => '相同';
+
+  @override
+  String get ttsDrive_stateLocalChanged => '本设备已更改';
+
+  @override
+  String get ttsDrive_stateDriveChanged => '云端硬盘已更改';
+
+  @override
+  String get ttsDrive_stateBothChanged => '两边都已更改';
+
+  @override
+  String get ttsDrive_stateTextDiffers => '正文不同';
+
+  @override
+  String get ttsDrive_stateLocalOnly => '仅本设备';
+
+  @override
+  String get ttsDrive_stateDriveOnly => '仅云端硬盘';
+
+  @override
+  String ttsDrive_writtenBy(String device, String time) {
+    return '云端硬盘：$device・$time';
+  }
+
+  @override
+  String ttsDrive_missingVoices(String names) {
+    return '本设备上没有参考音频 $names';
+  }
+
+  @override
+  String get ttsDrive_noteInUse => '正在播放或生成，无法操作';
+
+  @override
+  String get ttsDrive_noteNoLocalText => '本设备上没有正文，无法读取';
+
+  @override
+  String get ttsDrive_noteTextDiffers => '本设备与云端硬盘的正文不同，无法读取';
+
+  @override
+  String get ttsDrive_noteStaleAudio => '音频与当前正文不符，无法写入';
+
+  @override
+  String get ttsDrive_noteNewerFormat => '由更新版本的应用写入，无法读取';
+
+  @override
+  String get ttsDrive_pushAll => '全部写入';
+
+  @override
+  String get ttsDrive_pullAll => '全部读取';
+
+  @override
+  String get ttsDrive_pushSelected => '写入所选';
+
+  @override
+  String get ttsDrive_pullSelected => '读取所选';
+
+  @override
+  String get ttsDrive_deleteSelected => '从云端硬盘删除所选';
+
+  @override
+  String get ttsDrive_confirmPushTitle => '要覆盖云端硬盘上的版本吗？';
+
+  @override
+  String get ttsDrive_confirmPullTitle => '要覆盖本设备上的版本吗？';
+
+  @override
+  String get ttsDrive_confirmPushBody => '以下各话在云端硬盘上的版本是在本设备上次交换之后写入的。';
+
+  @override
+  String get ttsDrive_confirmPullBody => '以下各话在本设备上次交换之后已在本设备上更改。';
+
+  @override
+  String ttsDrive_confirmEntry(int episode, String device, String time) {
+    return '第$episode话（云端硬盘：$device・$time）';
+  }
+
+  @override
+  String get ttsDrive_confirmOverwrite => '覆盖';
+
+  @override
+  String ttsDrive_confirmSkip(int count) {
+    return '跳过这$count话并继续';
+  }
+
+  @override
+  String get ttsDrive_abort => '取消';
+
+  @override
+  String get ttsDrive_deleteTitle => '要从云端硬盘删除吗？';
+
+  @override
+  String ttsDrive_deleteEpisodesBody(int count) {
+    return '将从云端硬盘删除所选$count话的音频。本设备上的音频不会被删除。';
+  }
+
+  @override
+  String ttsDrive_deleteNovelBody(String title) {
+    return '将从云端硬盘删除「$title」的全部音频。本设备上的音频不会被删除。';
+  }
+
+  @override
+  String get ttsDrive_delete => '删除';
+
+  @override
+  String ttsDrive_progressEpisodes(int done, int total) {
+    return '$done / $total 话';
+  }
+
+  @override
+  String ttsDrive_progressFiles(int done, int total) {
+    return '文件 $done / $total';
+  }
+
+  @override
+  String get ttsDrive_cancel => '取消';
+
+  @override
+  String ttsDrive_resultDone(int count) {
+    return '已传输$count话';
+  }
+
+  @override
+  String ttsDrive_resultSkippedInUse(int count) {
+    return '$count话正在播放或生成，已跳过';
+  }
+
+  @override
+  String ttsDrive_resultSkippedNotAllowed(int count) {
+    return '$count话当前状态下无法操作，已跳过';
+  }
+
+  @override
+  String get ttsDrive_resultCancelled => '已取消。进行中的那一话保持操作前的状态。';
+
+  @override
+  String ttsDrive_resultFailed(int episode, String reason) {
+    return '第$episode话失败：$reason';
+  }
+
+  @override
+  String get ttsDrive_resultDeleted => '已从云端硬盘删除';
+
+  @override
+  String get ttsDrive_errorIncomplete => '云端硬盘上的版本不完整。请从写入它的设备重新写入。';
+
+  @override
+  String get ttsDrive_errorReauth => '需要重新登录。请在设置的同步标签页中重新登录。';
+
+  @override
+  String get ttsDrive_errorAudio => '本设备无法将音频转换为 MP3（缺少 LAME 库）。';
+
+  @override
+  String get ttsDrive_manageAudio => '管理音频';
+
+  @override
+  String get ttsDrive_libraryTitle => '云端硬盘上的朗读音频';
+
+  @override
+  String ttsDrive_libraryTotal(String size) {
+    return '合计 $size';
+  }
+
+  @override
+  String ttsDrive_libraryNovel(int count, String size) {
+    return '$count话・$size';
+  }
+
+  @override
+  String get ttsDrive_libraryNotHere => '不在本设备上';
+
+  @override
+  String get ttsDrive_libraryEmpty => '云端硬盘上没有朗读音频。';
+
+  @override
+  String get ttsDrive_libraryOpen => '打开';
+
+  @override
+  String get ttsDrive_libraryDelete => '从云端硬盘删除';
 }

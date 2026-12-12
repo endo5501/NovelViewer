@@ -2229,6 +2229,360 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'新着'**
   String get updateCheck_newBadge;
+
+  /// No description provided for @ttsDrive_menuItem.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み上げ音声の受け渡し'**
+  String get ttsDrive_menuItem;
+
+  /// No description provided for @ttsDrive_screenTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み上げ音声の受け渡し'**
+  String get ttsDrive_screenTitle;
+
+  /// No description provided for @ttsDrive_needsReauth.
+  ///
+  /// In ja, this message translates to:
+  /// **'Google アカウントへの再ログインが必要です。設定の同期タブからログインし直してください。'**
+  String get ttsDrive_needsReauth;
+
+  /// No description provided for @ttsDrive_empty.
+  ///
+  /// In ja, this message translates to:
+  /// **'この小説の読み上げ音声は、この端末にもドライブにもありません。'**
+  String get ttsDrive_empty;
+
+  /// No description provided for @ttsDrive_loadFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み込めませんでした: {error}'**
+  String ttsDrive_loadFailed(String error);
+
+  /// No description provided for @ttsDrive_retry.
+  ///
+  /// In ja, this message translates to:
+  /// **'再試行'**
+  String get ttsDrive_retry;
+
+  /// No description provided for @ttsDrive_close.
+  ///
+  /// In ja, this message translates to:
+  /// **'閉じる'**
+  String get ttsDrive_close;
+
+  /// No description provided for @ttsDrive_episode.
+  ///
+  /// In ja, this message translates to:
+  /// **'第{episode}話'**
+  String ttsDrive_episode(int episode);
+
+  /// No description provided for @ttsDrive_stateSame.
+  ///
+  /// In ja, this message translates to:
+  /// **'同じ'**
+  String get ttsDrive_stateSame;
+
+  /// No description provided for @ttsDrive_stateLocalChanged.
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末で変更'**
+  String get ttsDrive_stateLocalChanged;
+
+  /// No description provided for @ttsDrive_stateDriveChanged.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブで変更'**
+  String get ttsDrive_stateDriveChanged;
+
+  /// No description provided for @ttsDrive_stateBothChanged.
+  ///
+  /// In ja, this message translates to:
+  /// **'両方で変更'**
+  String get ttsDrive_stateBothChanged;
+
+  /// No description provided for @ttsDrive_stateTextDiffers.
+  ///
+  /// In ja, this message translates to:
+  /// **'本文が違う'**
+  String get ttsDrive_stateTextDiffers;
+
+  /// No description provided for @ttsDrive_stateLocalOnly.
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末のみ'**
+  String get ttsDrive_stateLocalOnly;
+
+  /// No description provided for @ttsDrive_stateDriveOnly.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブのみ'**
+  String get ttsDrive_stateDriveOnly;
+
+  /// No description provided for @ttsDrive_writtenBy.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブ: {device}・{time}'**
+  String ttsDrive_writtenBy(String device, String time);
+
+  /// No description provided for @ttsDrive_missingVoices.
+  ///
+  /// In ja, this message translates to:
+  /// **'参照音声 {names} がこの端末にありません'**
+  String ttsDrive_missingVoices(String names);
+
+  /// No description provided for @ttsDrive_noteInUse.
+  ///
+  /// In ja, this message translates to:
+  /// **'再生中・生成中のため操作できません'**
+  String get ttsDrive_noteInUse;
+
+  /// No description provided for @ttsDrive_noteNoLocalText.
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末に本文がないため読み出せません'**
+  String get ttsDrive_noteNoLocalText;
+
+  /// No description provided for @ttsDrive_noteTextDiffers.
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末とドライブで本文が違うため読み出せません'**
+  String get ttsDrive_noteTextDiffers;
+
+  /// No description provided for @ttsDrive_noteStaleAudio.
+  ///
+  /// In ja, this message translates to:
+  /// **'音声が今の本文と合っていないため書き込めません'**
+  String get ttsDrive_noteStaleAudio;
+
+  /// No description provided for @ttsDrive_noteNewerFormat.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しい版のアプリで書き込まれているため読み出せません'**
+  String get ttsDrive_noteNewerFormat;
+
+  /// No description provided for @ttsDrive_pushAll.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべて書き込む'**
+  String get ttsDrive_pushAll;
+
+  /// No description provided for @ttsDrive_pullAll.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべて読み出す'**
+  String get ttsDrive_pullAll;
+
+  /// No description provided for @ttsDrive_pushSelected.
+  ///
+  /// In ja, this message translates to:
+  /// **'選んだ話を書き込む'**
+  String get ttsDrive_pushSelected;
+
+  /// No description provided for @ttsDrive_pullSelected.
+  ///
+  /// In ja, this message translates to:
+  /// **'選んだ話を読み出す'**
+  String get ttsDrive_pullSelected;
+
+  /// No description provided for @ttsDrive_deleteSelected.
+  ///
+  /// In ja, this message translates to:
+  /// **'選んだ話をドライブから削除'**
+  String get ttsDrive_deleteSelected;
+
+  /// No description provided for @ttsDrive_confirmPushTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブの版を上書きしますか？'**
+  String get ttsDrive_confirmPushTitle;
+
+  /// No description provided for @ttsDrive_confirmPullTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末の版を上書きしますか？'**
+  String get ttsDrive_confirmPullTitle;
+
+  /// No description provided for @ttsDrive_confirmPushBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の話のドライブの版は、この端末が前回やりとりした後に書き込まれています。'**
+  String get ttsDrive_confirmPushBody;
+
+  /// No description provided for @ttsDrive_confirmPullBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の話は、この端末が前回やりとりした後にこの端末で変更されています。'**
+  String get ttsDrive_confirmPullBody;
+
+  /// No description provided for @ttsDrive_confirmEntry.
+  ///
+  /// In ja, this message translates to:
+  /// **'第{episode}話（ドライブ: {device}・{time}）'**
+  String ttsDrive_confirmEntry(int episode, String device, String time);
+
+  /// No description provided for @ttsDrive_confirmOverwrite.
+  ///
+  /// In ja, this message translates to:
+  /// **'上書きする'**
+  String get ttsDrive_confirmOverwrite;
+
+  /// No description provided for @ttsDrive_confirmSkip.
+  ///
+  /// In ja, this message translates to:
+  /// **'この{count}話を除いて続ける'**
+  String ttsDrive_confirmSkip(int count);
+
+  /// No description provided for @ttsDrive_abort.
+  ///
+  /// In ja, this message translates to:
+  /// **'取りやめる'**
+  String get ttsDrive_abort;
+
+  /// No description provided for @ttsDrive_deleteTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブから削除しますか？'**
+  String get ttsDrive_deleteTitle;
+
+  /// No description provided for @ttsDrive_deleteEpisodesBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'選んだ{count}話の音声をドライブから削除します。この端末の音声は消えません。'**
+  String ttsDrive_deleteEpisodesBody(int count);
+
+  /// No description provided for @ttsDrive_deleteNovelBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'「{title}」の音声をすべてドライブから削除します。この端末の音声は消えません。'**
+  String ttsDrive_deleteNovelBody(String title);
+
+  /// No description provided for @ttsDrive_delete.
+  ///
+  /// In ja, this message translates to:
+  /// **'削除'**
+  String get ttsDrive_delete;
+
+  /// No description provided for @ttsDrive_progressEpisodes.
+  ///
+  /// In ja, this message translates to:
+  /// **'{done} / {total} 話'**
+  String ttsDrive_progressEpisodes(int done, int total);
+
+  /// No description provided for @ttsDrive_progressFiles.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル {done} / {total}'**
+  String ttsDrive_progressFiles(int done, int total);
+
+  /// No description provided for @ttsDrive_cancel.
+  ///
+  /// In ja, this message translates to:
+  /// **'キャンセル'**
+  String get ttsDrive_cancel;
+
+  /// No description provided for @ttsDrive_resultDone.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}話を転送しました'**
+  String ttsDrive_resultDone(int count);
+
+  /// No description provided for @ttsDrive_resultSkippedInUse.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}話は再生中・生成中のため飛ばしました'**
+  String ttsDrive_resultSkippedInUse(int count);
+
+  /// No description provided for @ttsDrive_resultSkippedNotAllowed.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}話は今の状態では操作できないため飛ばしました'**
+  String ttsDrive_resultSkippedNotAllowed(int count);
+
+  /// No description provided for @ttsDrive_resultCancelled.
+  ///
+  /// In ja, this message translates to:
+  /// **'キャンセルしました。途中の話は操作前のままです。'**
+  String get ttsDrive_resultCancelled;
+
+  /// No description provided for @ttsDrive_resultFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'第{episode}話で失敗しました: {reason}'**
+  String ttsDrive_resultFailed(int episode, String reason);
+
+  /// No description provided for @ttsDrive_resultDeleted.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブから削除しました'**
+  String get ttsDrive_resultDeleted;
+
+  /// No description provided for @ttsDrive_errorIncomplete.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブの版が不完全です。書き込んだ端末から書き込み直してください。'**
+  String get ttsDrive_errorIncomplete;
+
+  /// No description provided for @ttsDrive_errorReauth.
+  ///
+  /// In ja, this message translates to:
+  /// **'再ログインが必要です。設定の同期タブからログインし直してください。'**
+  String get ttsDrive_errorReauth;
+
+  /// No description provided for @ttsDrive_errorAudio.
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末では音声を MP3 に変換できません（LAME ライブラリがありません）。'**
+  String get ttsDrive_errorAudio;
+
+  /// No description provided for @ttsDrive_manageAudio.
+  ///
+  /// In ja, this message translates to:
+  /// **'音声の管理'**
+  String get ttsDrive_manageAudio;
+
+  /// No description provided for @ttsDrive_libraryTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブの読み上げ音声'**
+  String get ttsDrive_libraryTitle;
+
+  /// No description provided for @ttsDrive_libraryTotal.
+  ///
+  /// In ja, this message translates to:
+  /// **'合計 {size}'**
+  String ttsDrive_libraryTotal(String size);
+
+  /// No description provided for @ttsDrive_libraryNovel.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}話・{size}'**
+  String ttsDrive_libraryNovel(int count, String size);
+
+  /// No description provided for @ttsDrive_libraryNotHere.
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末にありません'**
+  String get ttsDrive_libraryNotHere;
+
+  /// No description provided for @ttsDrive_libraryEmpty.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブに読み上げ音声はありません。'**
+  String get ttsDrive_libraryEmpty;
+
+  /// No description provided for @ttsDrive_libraryOpen.
+  ///
+  /// In ja, this message translates to:
+  /// **'開く'**
+  String get ttsDrive_libraryOpen;
+
+  /// No description provided for @ttsDrive_libraryDelete.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドライブから削除'**
+  String get ttsDrive_libraryDelete;
 }
 
 class _AppLocalizationsDelegate

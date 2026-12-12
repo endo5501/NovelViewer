@@ -1201,4 +1201,215 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get updateCheck_newBadge => '新着';
+
+  @override
+  String get ttsDrive_menuItem => '読み上げ音声の受け渡し';
+
+  @override
+  String get ttsDrive_screenTitle => '読み上げ音声の受け渡し';
+
+  @override
+  String get ttsDrive_needsReauth =>
+      'Google アカウントへの再ログインが必要です。設定の同期タブからログインし直してください。';
+
+  @override
+  String get ttsDrive_empty => 'この小説の読み上げ音声は、この端末にもドライブにもありません。';
+
+  @override
+  String ttsDrive_loadFailed(String error) {
+    return '読み込めませんでした: $error';
+  }
+
+  @override
+  String get ttsDrive_retry => '再試行';
+
+  @override
+  String get ttsDrive_close => '閉じる';
+
+  @override
+  String ttsDrive_episode(int episode) {
+    return '第$episode話';
+  }
+
+  @override
+  String get ttsDrive_stateSame => '同じ';
+
+  @override
+  String get ttsDrive_stateLocalChanged => 'この端末で変更';
+
+  @override
+  String get ttsDrive_stateDriveChanged => 'ドライブで変更';
+
+  @override
+  String get ttsDrive_stateBothChanged => '両方で変更';
+
+  @override
+  String get ttsDrive_stateTextDiffers => '本文が違う';
+
+  @override
+  String get ttsDrive_stateLocalOnly => 'この端末のみ';
+
+  @override
+  String get ttsDrive_stateDriveOnly => 'ドライブのみ';
+
+  @override
+  String ttsDrive_writtenBy(String device, String time) {
+    return 'ドライブ: $device・$time';
+  }
+
+  @override
+  String ttsDrive_missingVoices(String names) {
+    return '参照音声 $names がこの端末にありません';
+  }
+
+  @override
+  String get ttsDrive_noteInUse => '再生中・生成中のため操作できません';
+
+  @override
+  String get ttsDrive_noteNoLocalText => 'この端末に本文がないため読み出せません';
+
+  @override
+  String get ttsDrive_noteTextDiffers => 'この端末とドライブで本文が違うため読み出せません';
+
+  @override
+  String get ttsDrive_noteStaleAudio => '音声が今の本文と合っていないため書き込めません';
+
+  @override
+  String get ttsDrive_noteNewerFormat => '新しい版のアプリで書き込まれているため読み出せません';
+
+  @override
+  String get ttsDrive_pushAll => 'すべて書き込む';
+
+  @override
+  String get ttsDrive_pullAll => 'すべて読み出す';
+
+  @override
+  String get ttsDrive_pushSelected => '選んだ話を書き込む';
+
+  @override
+  String get ttsDrive_pullSelected => '選んだ話を読み出す';
+
+  @override
+  String get ttsDrive_deleteSelected => '選んだ話をドライブから削除';
+
+  @override
+  String get ttsDrive_confirmPushTitle => 'ドライブの版を上書きしますか？';
+
+  @override
+  String get ttsDrive_confirmPullTitle => 'この端末の版を上書きしますか？';
+
+  @override
+  String get ttsDrive_confirmPushBody =>
+      '次の話のドライブの版は、この端末が前回やりとりした後に書き込まれています。';
+
+  @override
+  String get ttsDrive_confirmPullBody => '次の話は、この端末が前回やりとりした後にこの端末で変更されています。';
+
+  @override
+  String ttsDrive_confirmEntry(int episode, String device, String time) {
+    return '第$episode話（ドライブ: $device・$time）';
+  }
+
+  @override
+  String get ttsDrive_confirmOverwrite => '上書きする';
+
+  @override
+  String ttsDrive_confirmSkip(int count) {
+    return 'この$count話を除いて続ける';
+  }
+
+  @override
+  String get ttsDrive_abort => '取りやめる';
+
+  @override
+  String get ttsDrive_deleteTitle => 'ドライブから削除しますか？';
+
+  @override
+  String ttsDrive_deleteEpisodesBody(int count) {
+    return '選んだ$count話の音声をドライブから削除します。この端末の音声は消えません。';
+  }
+
+  @override
+  String ttsDrive_deleteNovelBody(String title) {
+    return '「$title」の音声をすべてドライブから削除します。この端末の音声は消えません。';
+  }
+
+  @override
+  String get ttsDrive_delete => '削除';
+
+  @override
+  String ttsDrive_progressEpisodes(int done, int total) {
+    return '$done / $total 話';
+  }
+
+  @override
+  String ttsDrive_progressFiles(int done, int total) {
+    return 'ファイル $done / $total';
+  }
+
+  @override
+  String get ttsDrive_cancel => 'キャンセル';
+
+  @override
+  String ttsDrive_resultDone(int count) {
+    return '$count話を転送しました';
+  }
+
+  @override
+  String ttsDrive_resultSkippedInUse(int count) {
+    return '$count話は再生中・生成中のため飛ばしました';
+  }
+
+  @override
+  String ttsDrive_resultSkippedNotAllowed(int count) {
+    return '$count話は今の状態では操作できないため飛ばしました';
+  }
+
+  @override
+  String get ttsDrive_resultCancelled => 'キャンセルしました。途中の話は操作前のままです。';
+
+  @override
+  String ttsDrive_resultFailed(int episode, String reason) {
+    return '第$episode話で失敗しました: $reason';
+  }
+
+  @override
+  String get ttsDrive_resultDeleted => 'ドライブから削除しました';
+
+  @override
+  String get ttsDrive_errorIncomplete => 'ドライブの版が不完全です。書き込んだ端末から書き込み直してください。';
+
+  @override
+  String get ttsDrive_errorReauth => '再ログインが必要です。設定の同期タブからログインし直してください。';
+
+  @override
+  String get ttsDrive_errorAudio => 'この端末では音声を MP3 に変換できません（LAME ライブラリがありません）。';
+
+  @override
+  String get ttsDrive_manageAudio => '音声の管理';
+
+  @override
+  String get ttsDrive_libraryTitle => 'ドライブの読み上げ音声';
+
+  @override
+  String ttsDrive_libraryTotal(String size) {
+    return '合計 $size';
+  }
+
+  @override
+  String ttsDrive_libraryNovel(int count, String size) {
+    return '$count話・$size';
+  }
+
+  @override
+  String get ttsDrive_libraryNotHere => 'この端末にありません';
+
+  @override
+  String get ttsDrive_libraryEmpty => 'ドライブに読み上げ音声はありません。';
+
+  @override
+  String get ttsDrive_libraryOpen => '開く';
+
+  @override
+  String get ttsDrive_libraryDelete => 'ドライブから削除';
 }

@@ -77,7 +77,7 @@ final segmentAudioCodecProvider = FutureProvider<SegmentAudioCodec>((
 
 /// Makes the transfer service for one novel folder.
 typedef TtsDriveServiceFactory =
-    Future<TtsDriveTransferService> Function({
+    Future<TtsDriveNovelTransfers> Function({
       required String folderPath,
       required String? title,
     });

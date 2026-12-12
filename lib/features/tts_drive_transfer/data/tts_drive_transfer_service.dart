@@ -17,6 +17,7 @@ import 'local_episode_index.dart';
 import 'segment_audio_worker.dart';
 import 'segment_mp3_codec.dart';
 import 'transfer_control.dart';
+import 'tts_drive_library.dart';
 
 final _log = Logger('tts_drive_transfer');
 
@@ -123,9 +124,29 @@ class BatchOutcome {
   });
 }
 
+/// What the management screen does with one novel's audio on Drive.
+abstract interface class TtsDriveNovelTransfers {
+  Future<Map<int, EpisodeTransferRow>> loadStatuses();
+
+  Future<List<TransferConfirmation>> confirmationsFor(
+    TransferDirection direction,
+    List<int> episodes,
+  );
+
+  Future<BatchOutcome> runBatch(
+    TransferDirection direction,
+    List<int> episodes, {
+    TransferCancelToken? cancel,
+    TransferProgressCallback? onProgress,
+  });
+
+  /// Deletes [episodes]' versions from Drive; the audio here stays.
+  Future<void> deleteFromDrive(List<int> episodes);
+}
+
 /// Writes and reads one novel's TTS audio to and from the shared version on
 /// Drive (spec tts-audio-drive-transfer, design D6).
-class TtsDriveTransferService {
+class TtsDriveTransferService implements TtsDriveNovelTransfers {
   TtsDriveTransferService({
     required DriveFiles drive,
     required SegmentAudioCodec codec,
@@ -174,6 +195,7 @@ class TtsDriveTransferService {
   // --- statuses -------------------------------------------------------------
 
   /// Every episode with audio here or a version on Drive, by episode number.
+  @override
   Future<Map<int, EpisodeTransferRow>> loadStatuses() async {
     final remotes = await _remoteSummaries();
     final localFiles = <int, String>{};
@@ -290,6 +312,7 @@ class TtsDriveTransferService {
 
   /// The episodes of [episodes] that [direction] would overwrite after they
   /// moved since the baseline (spec "上書きする前の警告").
+  @override
   Future<List<TransferConfirmation>> confirmationsFor(
     TransferDirection direction,
     List<int> episodes,
@@ -319,6 +342,7 @@ class TtsDriveTransferService {
   /// Runs [direction] over [episodes] one at a time. Stops at a cancel or the
   /// first failure; episodes finished before it keep their result, and the
   /// one under way is left as it was (design D6).
+  @override
   Future<BatchOutcome> runBatch(
     TransferDirection direction,
     List<int> episodes, {
@@ -391,6 +415,10 @@ class TtsDriveTransferService {
   /// state does not allow it.
   Future<void> pull(int episode, {TransferCancelToken? cancel}) =>
       _pull(episode, cancel, null);
+
+  @override
+  Future<void> deleteFromDrive(List<int> episodes) =>
+      TtsDriveLibrary(_drive).deleteEpisodes(novelId, episodes);
 
   // --- write ----------------------------------------------------------------
 
