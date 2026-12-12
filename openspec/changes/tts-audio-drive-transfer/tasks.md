@@ -2,7 +2,7 @@
 
 ## 1. 文ごとの MP3 への変換と復元
 
-- [ ] 1.1 `LameEncBindings.libraryName` を iOS で `lame_enc_ffi.framework/lame_enc_ffi` に解決するよう変える（design D5）。先にテストを書き、iOS では例外を投げずにデコーダと同じ名前を返すことをテストで確認する
+- [x] 1.1 `LameEncBindings.libraryName` を iOS で `lame_enc_ffi.framework/lame_enc_ffi` に解決するよう変える（design D5）。先にテストを書き、iOS では例外を投げずにデコーダと同じ名前を返すことをテストで確認する
 - [ ] 1.2 文の WAV（44 バイトのヘッダ付き）を MP3 にエンコードし、`{bytes, sha256, sampleCount, encoderDelay}` を返す処理を作る。文ごとに `init`→`encode`→`flush`→`close` を行う。先にテストを書き、ハッシュが MP3 のバイト列の SHA-256 であることを確認する
 - [ ] 1.3 MP3 をデコードし、`encoderDelay` の分を先頭から捨てて `sampleCount` に切り詰め、WAV（ヘッダ付き、元のサンプルレート）に戻す処理を作る。デコード後の長さが足りなければ失敗にする（design D4）。先にテストを書き、短すぎる入力が失敗になることを確認する
 - [ ] 1.4 実際の LAME ライブラリで、インパルスを含む信号をエンコード・デコードするテストを書く。Piper と Irodori のサンプルレートそれぞれで、ずれが `encoderDelay` の定数と一致し、復元したサンプル数が元と同じになることを確かめて、定数を固定する（macOS でテストが通ることを確認）
