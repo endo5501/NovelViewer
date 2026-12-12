@@ -5,9 +5,9 @@
 
 ## 2. 構成ごとのバンドル ID・表示名・URL スキーム
 
-- [ ] 2.1 `ios/Runner.xcodeproj/project.pbxproj` の Runner ターゲットで、Debug / Profile の `PRODUCT_BUNDLE_IDENTIFIER` を `com.endo5501.novelViewer.measure` にする。3構成に `APP_DISPLAY_NAME` と `APP_URL_SCHEME` を design D2 の表のとおり加える。RunnerTests ターゲットは変えない。1.1 の (a) が通ることを確かめる。
-- [ ] 2.2 `ios/Runner/Info.plist` の `CFBundleDisplayName` を `$(APP_DISPLAY_NAME)`、`CFBundleURLSchemes` の要素を `$(APP_URL_SCHEME)` にする。`fvm flutter build ios --simulator --debug` のアプリバンドルの `Info.plist` を `plutil -p` で見て、ID が `.measure`、表示名が `NV Measure`、スキームが `novelviewer-measure` であることを確かめる。`fvm flutter build ios --release --no-codesign` のバンドルで、ID・`Novel Viewer`・`novelviewer` であることを確かめる。
-- [ ] 2.3 Simulator で 1.1 のスクリプトを（`--static-only` なしで）実行し、すべて通ることを確かめる。ビルドのあとに、追跡しているファイルが書き換わっていないことを `git status` で確かめる。
+- [x] 2.1 `ios/Runner.xcodeproj/project.pbxproj` の Runner ターゲットで、Debug / Profile の `PRODUCT_BUNDLE_IDENTIFIER` を `com.endo5501.novelViewer.measure` にする。3構成に `APP_DISPLAY_NAME` と `APP_URL_SCHEME` を design D2 の表のとおり加える。RunnerTests ターゲットは変えない。1.1 の (a) が通ることを確かめる。
+- [x] 2.2 `ios/Runner/Info.plist` の `CFBundleDisplayName` を `$(APP_DISPLAY_NAME)`、`CFBundleURLSchemes` の要素を `$(APP_URL_SCHEME)` にする。`fvm flutter build ios --simulator --debug` のアプリバンドルの `Info.plist` を `plutil -p` で見て、ID が `.measure`、表示名が `NV Measure`、スキームが `novelviewer-measure` であることを確かめる。`fvm flutter build ios --release --no-codesign` のバンドルで、ID・`Novel Viewer`・`novelviewer` であることを確かめる。
+- [x] 2.3 Simulator で 1.1 のスクリプトを（`--static-only` なしで）実行し、すべて通ることを確かめる。ビルドのあとに、追跡しているファイルが書き換わっていないことを `git status` で確かめる。
 
 ## 3. 計測手順とコメントの更新
 
