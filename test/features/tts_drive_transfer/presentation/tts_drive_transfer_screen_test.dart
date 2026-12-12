@@ -525,4 +525,110 @@ void main() {
       expect(find.textContaining('1話は再生中・生成中'), findsOneWidget);
     });
   });
+
+  group('closing while a transfer runs', () {
+    // A transfer left running behind a closed screen records Drive hashes
+    // from its starting snapshot, over audio regenerated in the meantime.
+    Future<_FakeTransfers> openThroughEntry(
+      WidgetTester tester, {
+      required double width,
+    }) async {
+      tester.view.physicalSize = Size(width, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final transfers = _FakeTransfers({
+        1: _row(
+          1,
+          EpisodeTransferState.localOnly,
+          pullBlock: PullBlock.noDriveVersion,
+        ),
+      })..holdBatch = Completer();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            ttsDriveAccessProvider.overrideWithValue(TtsDriveAccess.signedIn),
+            ttsDriveServiceFactoryProvider.overrideWithValue(
+              ({required folderPath, required title}) async => transfers,
+            ),
+          ],
+          child: LocalizedMaterialApp(
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => showTtsDriveTransferScreen(
+                    context,
+                    ref,
+                    folderPath: '/library/narou_a',
+                    title: '小説A',
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('すべて書き込む'));
+      await tester.pump();
+      return transfers;
+    }
+
+    Future<void> finish(WidgetTester tester, _FakeTransfers transfers) async {
+      transfers.holdBatch!.complete(
+        const BatchOutcome(
+          done: [1],
+          skipped: {},
+          cancelled: false,
+          failedEpisode: null,
+          error: null,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the dialog stays open until the transfer ends', (
+      tester,
+    ) async {
+      final transfers = await openThroughEntry(tester, width: 1000);
+
+      final close = find.byTooltip('閉じる');
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byIcon(Icons.close),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(close, warnIfMissed: false);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TtsDriveTransferView), findsOneWidget);
+
+      await finish(tester, transfers);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TtsDriveTransferView), findsNothing);
+    });
+
+    testWidgets('the iPhone page stays open until the transfer ends', (
+      tester,
+    ) async {
+      final transfers = await openThroughEntry(tester, width: 400);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TtsDriveTransferView), findsOneWidget);
+
+      await finish(tester, transfers);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TtsDriveTransferView), findsNothing);
+    });
+  });
 }

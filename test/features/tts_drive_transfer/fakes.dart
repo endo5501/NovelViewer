@@ -109,6 +109,9 @@ class FakeCodec implements SegmentAudioCodec {
   final encoded = <int>[];
   final decoded = <int>[];
 
+  /// Called as each segment is decoded, so a test can act mid-read.
+  void Function()? onDecode;
+
   @override
   Future<EncodedSegmentAudio> encode(
     Uint8List wav, {
@@ -134,6 +137,7 @@ class FakeCodec implements SegmentAudioCodec {
   }) async {
     final pcm = Uint8List.fromList(mp3.sublist(2));
     decoded.add(pcm.isEmpty ? -1 : pcm.first);
+    onDecode?.call();
     return WavWriter.pcm16ToBytes(
       samples: Int16List.fromList(pcm.buffer.asInt16List(0, sampleCount)),
       sampleRate: sampleRate,

@@ -453,6 +453,27 @@ void main() {
     );
 
     test(
+      'a cancel while the read decodes leaves this device as it was',
+      () async {
+        await mac.generate(12, [10, 11]);
+        await mac.service().push(12);
+        await ipad.generate(12, [5]);
+        final cancel = TransferCancelToken();
+        // After the downloads, while the episode's MP3s become WAVs.
+        ipad.codec.onDecode = cancel.cancel;
+
+        final outcome = await ipad.service().runBatch(TransferDirection.pull, [
+          12,
+        ], cancel: cancel);
+
+        expect(outcome.cancelled, isTrue);
+        expect(outcome.done, isEmpty);
+        expect(await ipad.samples(12), [5]);
+        expect(await ipad.stateOf(12), EpisodeTransferState.bothChanged);
+      },
+    );
+
+    test(
       'a read failing on the network leaves this device as it was',
       () async {
         await mac.generate(12, [10, 11]);
