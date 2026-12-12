@@ -25,11 +25,18 @@ class LameEncBindings {
 
   final DynamicLibrary _library;
 
-  static String get libraryName {
-    if (Platform.isMacOS) return 'liblame_enc_ffi.dylib';
-    if (Platform.isWindows) return 'lame_enc_ffi.dll';
-    throw UnsupportedError('Unsupported platform: ${Platform.operatingSystem}');
-  }
+  static String get libraryName => libraryNameFor(Platform.operatingSystem);
+
+  /// The name [DynamicLibrary.open] takes on [operatingSystem] (a
+  /// `Platform.operatingSystem` value). The same library the MP3 decoder
+  /// opens, so iOS resolves through the bundled framework.
+  static String libraryNameFor(String operatingSystem) =>
+      switch (operatingSystem) {
+        'ios' => 'lame_enc_ffi.framework/lame_enc_ffi',
+        'macos' => 'liblame_enc_ffi.dylib',
+        'windows' => 'lame_enc_ffi.dll',
+        _ => throw UnsupportedError('Unsupported platform: $operatingSystem'),
+      };
 
   static bool get isAvailable {
     try {

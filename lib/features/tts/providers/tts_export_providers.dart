@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show NotifierProvider, Notifier;
 
+import '../data/lame_encoder_lock.dart';
 import '../data/tts_audio_export_service.dart';
 import '../data/tts_audio_repository.dart';
 import '../domain/tts_segment.dart';
@@ -92,16 +93,19 @@ Future<bool> exportEpisodeToMp3({
       throw Exception('エクスポートする音声データがありません');
     }
 
-    await exportToMp3WithProgress(
-      wavSegments: wavSegments,
-      outputPath: savePath,
-      sampleRate: sampleRate,
-      bitrate: 128,
-      onProgress: (current, total) {
-        progressNotifier.set(
-          TtsGenerationProgress(current: current, total: total),
-        );
-      },
+    // A Drive write of TTS audio may be encoding; the encoder is shared.
+    await lameEncoderLock.run(
+      () => exportToMp3WithProgress(
+        wavSegments: wavSegments,
+        outputPath: savePath,
+        sampleRate: sampleRate,
+        bitrate: 128,
+        onProgress: (current, total) {
+          progressNotifier.set(
+            TtsGenerationProgress(current: current, total: total),
+          );
+        },
+      ),
     );
     return true;
   } finally {

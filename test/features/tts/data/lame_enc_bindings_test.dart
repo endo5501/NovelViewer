@@ -19,13 +19,23 @@ void main() {
       }
     });
 
-    test('throws on unsupported platform', () {
-      if (!Platform.isMacOS && !Platform.isWindows) {
-        expect(
-          () => LameEncBindings.libraryName,
-          throwsA(isA<UnsupportedError>()),
-        );
-      }
+    test('libraryNameFor names the library on each platform', () {
+      // iOS encodes too: the TTS audio Drive transfer writes per-segment MP3
+      // from iPad / iPhone (design D5), through the same framework the
+      // decoder opens.
+      expect(
+        LameEncBindings.libraryNameFor('ios'),
+        'lame_enc_ffi.framework/lame_enc_ffi',
+      );
+      expect(LameEncBindings.libraryNameFor('macos'), 'liblame_enc_ffi.dylib');
+      expect(LameEncBindings.libraryNameFor('windows'), 'lame_enc_ffi.dll');
+    });
+
+    test('libraryNameFor throws on a platform without a build', () {
+      expect(
+        () => LameEncBindings.libraryNameFor('linux'),
+        throwsA(isA<UnsupportedError>()),
+      );
     });
 
     test('isAvailable returns false when DLL is not present', () {

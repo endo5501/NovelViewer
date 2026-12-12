@@ -221,7 +221,7 @@ scripts/measure_ios.sh integration_test/speech_cpp_ios_test.dart \
 
 ### 7. MP3 の参照音声（LAME）
 
-speech.cpp は WAV しか読めないので、Irodori-TTS の参照音声の MP3 は、LAME（`third_party/lame` と `third_party/lame_enc_ffi`）でデコードして一時的な WAV にしてから渡します。MP3 の参照音声を使うビルドでは、アプリをビルドする前にこのライブラリをビルドし、`ios/Frameworks/` に置いたままにしてください。
+speech.cpp は WAV しか読めないので、Irodori-TTS の参照音声の MP3 は、LAME（`third_party/lame` と `third_party/lame_enc_ffi`）でデコードして一時的な WAV にしてから渡します。読み上げ音声の Google ドライブへの受け渡し（[読書進捗の同期](progress-sync.md#読み上げ音声の受け渡し手動)）でも、文ごとの音声を MP3 にエンコード・デコードするのにこのライブラリを使います。MP3 の参照音声か、読み上げ音声の受け渡しを使うビルドでは、アプリをビルドする前にこのライブラリをビルドし、`ios/Frameworks/` に置いたままにしてください。無いビルドでは、管理画面を開くと「音声を MP3 に変換できません」と表示されます。
 
 ```bash
 scripts/build_lame_ios.sh          # ios/Frameworks/lame_enc_ffi.xcframework を生成

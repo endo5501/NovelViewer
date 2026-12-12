@@ -1227,4 +1227,226 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateCheck_newBadge => 'New';
+
+  @override
+  String get ttsDrive_menuItem => 'Transfer TTS audio';
+
+  @override
+  String get ttsDrive_screenTitle => 'Transfer TTS audio';
+
+  @override
+  String get ttsDrive_needsReauth =>
+      'You need to sign in to your Google account again. Sign in from the Sync tab in Settings.';
+
+  @override
+  String get ttsDrive_empty =>
+      'This novel has no TTS audio on this device or on Drive.';
+
+  @override
+  String ttsDrive_loadFailed(String error) {
+    return 'Could not load: $error';
+  }
+
+  @override
+  String get ttsDrive_retry => 'Retry';
+
+  @override
+  String get ttsDrive_close => 'Close';
+
+  @override
+  String ttsDrive_episode(int episode) {
+    return 'Episode $episode';
+  }
+
+  @override
+  String get ttsDrive_stateSame => 'Same';
+
+  @override
+  String get ttsDrive_stateLocalChanged => 'Changed here';
+
+  @override
+  String get ttsDrive_stateDriveChanged => 'Changed on Drive';
+
+  @override
+  String get ttsDrive_stateBothChanged => 'Changed on both';
+
+  @override
+  String get ttsDrive_stateTextDiffers => 'Text differs';
+
+  @override
+  String get ttsDrive_stateLocalOnly => 'This device only';
+
+  @override
+  String get ttsDrive_stateDriveOnly => 'Drive only';
+
+  @override
+  String ttsDrive_writtenBy(String device, String time) {
+    return 'Drive: $device, $time';
+  }
+
+  @override
+  String ttsDrive_missingVoices(String names) {
+    return 'Reference voice $names is not on this device';
+  }
+
+  @override
+  String get ttsDrive_noteInUse => 'In use for playback or generation';
+
+  @override
+  String get ttsDrive_noteNoLocalText =>
+      'Cannot read: the episode is not downloaded here. Update the novel to get it';
+
+  @override
+  String get ttsDrive_noteTextDiffers =>
+      'Cannot read: the text here differs from Drive';
+
+  @override
+  String get ttsDrive_noteStaleAudio =>
+      'Cannot write: the audio does not match the current text';
+
+  @override
+  String get ttsDrive_noteNewerFormat =>
+      'Cannot read: written by a newer version of the app';
+
+  @override
+  String get ttsDrive_pushAll => 'Write all';
+
+  @override
+  String get ttsDrive_pullAll => 'Read all';
+
+  @override
+  String get ttsDrive_pushSelected => 'Write selected';
+
+  @override
+  String get ttsDrive_pullSelected => 'Read selected';
+
+  @override
+  String get ttsDrive_deleteSelected => 'Delete selected from Drive';
+
+  @override
+  String get ttsDrive_confirmPushTitle => 'Overwrite the versions on Drive?';
+
+  @override
+  String get ttsDrive_confirmPullTitle =>
+      'Overwrite the versions on this device?';
+
+  @override
+  String get ttsDrive_confirmPushBody =>
+      'On Drive, these episodes were written after this device last exchanged them.';
+
+  @override
+  String get ttsDrive_confirmPullBody =>
+      'These episodes were changed on this device after it last exchanged them.';
+
+  @override
+  String ttsDrive_confirmEntry(int episode, String device, String time) {
+    return 'Episode $episode (Drive: $device, $time)';
+  }
+
+  @override
+  String get ttsDrive_confirmOverwrite => 'Overwrite';
+
+  @override
+  String ttsDrive_confirmSkip(int count) {
+    return 'Continue without these $count';
+  }
+
+  @override
+  String get ttsDrive_abort => 'Cancel';
+
+  @override
+  String get ttsDrive_deleteTitle => 'Delete from Drive?';
+
+  @override
+  String ttsDrive_deleteEpisodesBody(int count) {
+    return 'Deletes the audio of the $count selected episodes from Drive. The audio on this device stays.';
+  }
+
+  @override
+  String ttsDrive_deleteNovelBody(String title) {
+    return 'Deletes all audio of \"$title\" from Drive. The audio on this device stays.';
+  }
+
+  @override
+  String get ttsDrive_delete => 'Delete';
+
+  @override
+  String ttsDrive_progressEpisodes(int done, int total) {
+    return '$done / $total episodes';
+  }
+
+  @override
+  String ttsDrive_progressFiles(int done, int total) {
+    return 'Files $done / $total';
+  }
+
+  @override
+  String get ttsDrive_cancel => 'Cancel';
+
+  @override
+  String ttsDrive_resultDone(int count) {
+    return 'Transferred $count episodes';
+  }
+
+  @override
+  String ttsDrive_resultSkippedInUse(int count) {
+    return 'Skipped $count episodes in use for playback or generation';
+  }
+
+  @override
+  String ttsDrive_resultSkippedNotAllowed(int count) {
+    return 'Skipped $count episodes that cannot be transferred now';
+  }
+
+  @override
+  String get ttsDrive_resultCancelled =>
+      'Cancelled. The episode under way was left as it was.';
+
+  @override
+  String ttsDrive_resultFailed(int episode, String reason) {
+    return 'Failed at episode $episode: $reason';
+  }
+
+  @override
+  String get ttsDrive_resultDeleted => 'Deleted from Drive';
+
+  @override
+  String get ttsDrive_errorIncomplete =>
+      'The version on Drive is incomplete. Write it again from the device that wrote it.';
+
+  @override
+  String get ttsDrive_errorReauth =>
+      'You need to sign in again. Sign in from the Sync tab in Settings.';
+
+  @override
+  String get ttsDrive_errorAudio =>
+      'This device cannot convert audio to MP3 (the LAME library is missing).';
+
+  @override
+  String get ttsDrive_manageAudio => 'Manage audio';
+
+  @override
+  String get ttsDrive_libraryTitle => 'TTS audio on Drive';
+
+  @override
+  String ttsDrive_libraryTotal(String size) {
+    return 'Total $size';
+  }
+
+  @override
+  String ttsDrive_libraryNovel(int count, String size) {
+    return '$count episodes, $size';
+  }
+
+  @override
+  String get ttsDrive_libraryNotHere => 'Not on this device';
+
+  @override
+  String get ttsDrive_libraryEmpty => 'There is no TTS audio on Drive.';
+
+  @override
+  String get ttsDrive_libraryOpen => 'Open';
+
+  @override
+  String get ttsDrive_libraryDelete => 'Delete from Drive';
 }

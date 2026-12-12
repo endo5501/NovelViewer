@@ -27,6 +27,8 @@ import 'package:novel_viewer/features/text_download/presentation/download_dialog
 import 'package:novel_viewer/features/file_browser/presentation/rename_title_dialog.dart';
 import 'package:novel_viewer/features/file_browser/presentation/new_folder_dialog.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
+import 'package:novel_viewer/features/tts_drive_transfer/presentation/tts_drive_transfer_screen.dart';
+import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
 import 'package:novel_viewer/shared/database/folder_db_handles.dart';
 
 /// Returns the parent directory of [currentDir], or null if navigation up is
@@ -541,6 +543,13 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
           value: 'referenceSources',
           child: Text(l10n.fileBrowser_referenceSourcesMenuItem),
         ),
+      if (isNovel &&
+          ref.read(ttsDriveAccessProvider).isShown &&
+          ttsDriveCoversFolder(dir.name))
+        PopupMenuItem<String>(
+          value: 'ttsDrive',
+          child: Text(l10n.ttsDrive_menuItem),
+        ),
       PopupMenuItem<String>(
         value: 'move',
         child: Text(l10n.fileBrowser_moveMenuItem),
@@ -579,6 +588,13 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
               folderName: dir.name,
               title: dir.displayName,
             ),
+          );
+        case 'ttsDrive':
+          showTtsDriveTransferScreen(
+            context,
+            ref,
+            folderPath: dir.path,
+            title: dir.displayName,
           );
         case 'move':
           _showMoveDialog(context, dir);

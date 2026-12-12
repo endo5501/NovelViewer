@@ -794,5 +794,197 @@
   },
   "updateCheck_noNewEpisodes": "新着はありません",
   "updateCheck_cancelledMessage": "新着チェックを中断しました",
-  "updateCheck_newBadge": "新着"
+  "updateCheck_newBadge": "新着",
+  "ttsDrive_menuItem": "読み上げ音声の受け渡し",
+  "ttsDrive_screenTitle": "読み上げ音声の受け渡し",
+  "ttsDrive_needsReauth": "Google アカウントへの再ログインが必要です。設定の同期タブからログインし直してください。",
+  "ttsDrive_empty": "この小説の読み上げ音声は、この端末にもドライブにもありません。",
+  "ttsDrive_loadFailed": "読み込めませんでした: {error}",
+  "@ttsDrive_loadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsDrive_retry": "再試行",
+  "ttsDrive_close": "閉じる",
+  "ttsDrive_episode": "第{episode}話",
+  "@ttsDrive_episode": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsDrive_stateSame": "同じ",
+  "ttsDrive_stateLocalChanged": "この端末で変更",
+  "ttsDrive_stateDriveChanged": "ドライブで変更",
+  "ttsDrive_stateBothChanged": "両方で変更",
+  "ttsDrive_stateTextDiffers": "本文が違う",
+  "ttsDrive_stateLocalOnly": "この端末のみ",
+  "ttsDrive_stateDriveOnly": "ドライブのみ",
+  "ttsDrive_writtenBy": "ドライブ: {device}・{time}",
+  "@ttsDrive_writtenBy": {
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsDrive_missingVoices": "参照音声 {names} がこの端末にありません",
+  "@ttsDrive_missingVoices": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsDrive_noteInUse": "再生中・生成中のため操作できません",
+  "ttsDrive_noteNoLocalText": "この端末に本文がないため読み出せません。小説を更新して話を揃えてください",
+  "ttsDrive_noteTextDiffers": "この端末とドライブで本文が違うため読み出せません",
+  "ttsDrive_noteStaleAudio": "音声が今の本文と合っていないため書き込めません",
+  "ttsDrive_noteNewerFormat": "新しい版のアプリで書き込まれているため読み出せません",
+  "ttsDrive_pushAll": "すべて書き込む",
+  "ttsDrive_pullAll": "すべて読み出す",
+  "ttsDrive_pushSelected": "選んだ話を書き込む",
+  "ttsDrive_pullSelected": "選んだ話を読み出す",
+  "ttsDrive_deleteSelected": "選んだ話をドライブから削除",
+  "ttsDrive_confirmPushTitle": "ドライブの版を上書きしますか？",
+  "ttsDrive_confirmPullTitle": "この端末の版を上書きしますか？",
+  "ttsDrive_confirmPushBody": "次の話のドライブの版は、この端末が前回やりとりした後に書き込まれています。",
+  "ttsDrive_confirmPullBody": "次の話は、この端末が前回やりとりした後にこの端末で変更されています。",
+  "ttsDrive_confirmEntry": "第{episode}話（ドライブ: {device}・{time}）",
+  "@ttsDrive_confirmEntry": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      },
+      "device": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsDrive_confirmOverwrite": "上書きする",
+  "ttsDrive_confirmSkip": "この{count}話を除いて続ける",
+  "@ttsDrive_confirmSkip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsDrive_abort": "取りやめる",
+  "ttsDrive_deleteTitle": "ドライブから削除しますか？",
+  "ttsDrive_deleteEpisodesBody": "選んだ{count}話の音声をドライブから削除します。この端末の音声は消えません。",
+  "@ttsDrive_deleteEpisodesBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsDrive_deleteNovelBody": "「{title}」の音声をすべてドライブから削除します。この端末の音声は消えません。",
+  "@ttsDrive_deleteNovelBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsDrive_delete": "削除",
+  "ttsDrive_progressEpisodes": "{done} / {total} 話",
+  "@ttsDrive_progressEpisodes": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsDrive_progressFiles": "ファイル {done} / {total}",
+  "@ttsDrive_progressFiles": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsDrive_cancel": "キャンセル",
+  "ttsDrive_resultDone": "{count}話を転送しました",
+  "@ttsDrive_resultDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsDrive_resultSkippedInUse": "{count}話は再生中・生成中のため飛ばしました",
+  "@ttsDrive_resultSkippedInUse": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsDrive_resultSkippedNotAllowed": "{count}話は今の状態では操作できないため飛ばしました",
+  "@ttsDrive_resultSkippedNotAllowed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsDrive_resultCancelled": "キャンセルしました。途中の話は操作前のままです。",
+  "ttsDrive_resultFailed": "第{episode}話で失敗しました: {reason}",
+  "@ttsDrive_resultFailed": {
+    "placeholders": {
+      "episode": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsDrive_resultDeleted": "ドライブから削除しました",
+  "ttsDrive_errorIncomplete": "ドライブの版が不完全です。書き込んだ端末から書き込み直してください。",
+  "ttsDrive_errorReauth": "再ログインが必要です。設定の同期タブからログインし直してください。",
+  "ttsDrive_errorAudio": "この端末では音声を MP3 に変換できません（LAME ライブラリがありません）。",
+  "ttsDrive_manageAudio": "音声の管理",
+  "ttsDrive_libraryTitle": "ドライブの読み上げ音声",
+  "ttsDrive_libraryTotal": "合計 {size}",
+  "@ttsDrive_libraryTotal": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsDrive_libraryNovel": "{count}話・{size}",
+  "@ttsDrive_libraryNovel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsDrive_libraryNotHere": "この端末にありません",
+  "ttsDrive_libraryEmpty": "ドライブに読み上げ音声はありません。",
+  "ttsDrive_libraryOpen": "開く",
+  "ttsDrive_libraryDelete": "ドライブから削除"
 }
