@@ -75,6 +75,14 @@ final segmentAudioCodecProvider = FutureProvider<SegmentAudioCodec>((
   return worker;
 });
 
+/// Finds a novel's folder in the library by its id (the folder name), or
+/// null when it is not on this device.
+final ttsDriveNovelFolderProvider =
+    Provider<Future<String?> Function(String novelId)>(
+      (ref) =>
+          (novelId) => findNovelFolder(ref.read(libraryPathProvider), novelId),
+    );
+
 /// Makes the transfer service for one novel folder.
 typedef TtsDriveServiceFactory =
     Future<TtsDriveNovelTransfers> Function({

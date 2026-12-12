@@ -6,6 +6,8 @@ import 'package:novel_viewer/l10n/app_localizations.dart';
 import '../data/oauth/progress_sync_auth.dart';
 import '../data/progress_sync_service.dart';
 import '../providers/progress_sync_settings_providers.dart';
+import '../../tts_drive_transfer/presentation/tts_drive_library_view.dart';
+import '../../tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
 
 /// Signing in to Google for progress sync, and how the sync is going.
 class SyncSettingsSection extends ConsumerStatefulWidget {
@@ -75,6 +77,19 @@ class _SyncSettingsSectionState extends ConsumerState<SyncSettingsSection> {
       const SizedBox(height: 8),
       Text(l10n.syncSettings_signingIn),
     ],
+    ..._manageAudio(l10n),
+  ];
+
+  /// The TTS audio on Drive. Kept while sign-in must be renewed; the overview
+  /// says so itself (spec tts-audio-drive-transfer).
+  List<Widget> _manageAudio(AppLocalizations l10n) => [
+    if (ref.watch(ttsDriveAccessProvider).isShown) ...[
+      const SizedBox(height: 16),
+      OutlinedButton(
+        onPressed: () => showTtsDriveLibrary(context, ref),
+        child: Text(l10n.ttsDrive_manageAudio),
+      ),
+    ],
   ];
 
   List<Widget> _signedIn(AppLocalizations l10n, String email) {
@@ -110,6 +125,7 @@ class _SyncSettingsSectionState extends ConsumerState<SyncSettingsSection> {
           ),
         ],
       ),
+      ..._manageAudio(l10n),
     ];
   }
 
