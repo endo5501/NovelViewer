@@ -46,11 +46,19 @@ A release build carries the reader's bundle ID, so `flutter drive --release` on 
 - **THEN** the line and the app bundle are removed, the rest of `Generated.xcconfig` is kept, and `flutter drive --profile --keep-app-running` is run with the test and the remaining arguments
 
 ### Requirement: The measurement entry point runs profile builds only
-`scripts/measure_ios.sh` SHALL refuse `--release`, `--debug` and `--no-keep-app-running`. A release build is the reader's app, a debug build cannot start on a device without a debugger, and the measurement app is kept between runs.
+`scripts/measure_ios.sh` SHALL refuse `--release`, `--debug`, `--use-application-binary` and any form of `--no-keep-app-running` or `--keep-app-running=<value>`. A release build, or a prebuilt binary that may be one, is the reader's app; a debug build cannot start on a device without a debugger; and the measurement app is kept between runs.
 
 #### Scenario: A release or debug run is refused
-- **WHEN** `scripts/measure_ios.sh` is given `--release`, `--debug` or `--no-keep-app-running`
+- **WHEN** `scripts/measure_ios.sh` is given `--release`, `--debug`, `--use-application-binary`, `--no-keep-app-running` or `--keep-app-running=false`
 - **THEN** it exits with an error without changing any file and without running `flutter drive`
+
+### Requirement: The device install script installs only the reader's app
+`scripts/install_ios.sh` SHALL install the built app only when its `CFBundleIdentifier` is `com.endo5501.novelViewer`. A debug or profile build at the same path is the measurement app, and installing it would report success while the reader's app stays as it was. Otherwise it SHALL stop with an error before backing up or installing anything.
+
+#### Scenario: A measurement build is not installed
+- **GIVEN** `build/ios/iphoneos/Runner.app` is a profile build with bundle ID `com.endo5501.novelViewer.measure`
+- **WHEN** `scripts/install_ios.sh --no-build --backup` is run
+- **THEN** it exits with an error naming that bundle ID, and copies nothing from and installs nothing on any device
 
 ## MODIFIED Requirements
 

@@ -28,11 +28,13 @@
 - [x] 5.2 `scripts/measure_ios.sh` を実装し、5.1 のテストが通ることを確かめる。
 - [x] 5.3 `docs/ios.md`・各計測テストの冒頭コメント・`test_driver/integration_test.dart`・`.claude/CLAUDE.md` の実機の計測コマンドを `scripts/measure_ios.sh` に置き換える。「止まったあとは `fvm flutter clean`」の説明は、スクリプトが毎回片付けることに改める。`grep -rn "flutter drive --profile" docs integration_test test_driver .claude/CLAUDE.md` で、実機の直接のコマンドが残っていないことを確かめる。
 - [x] 5.4 ユーザーに確認してから、iPad で `scripts/measure_ios.sh integration_test/ios_device_kind_test.dart -d <UDID> --dart-define=EXPECTED_IOS_DEVICE_KIND=pad` を実行し、通ることを確かめる。
+- [x] 5.5 （2回目のレビューの指摘）`install_ios.sh` が、`build/ios/iphoneos/Runner.app` の `CFBundleIdentifier` が `com.endo5501.novelViewer` でなければ、バックアップもインストールもせずに止まるようにする。`scripts/test/install_ios_test.sh` に、計測用の ID と、ID が読めない場合のケースを先に足して失敗を確かめ、実装後に通ることを確かめる。`docs/ios.md` の「ビルドとインストール」に書く。
+- [x] 5.6 （2回目のレビューの指摘）`measure_ios.sh` が `--use-application-binary`（`=` 付きも）と、`--no-keep-app-running=…`・`--keep-app-running=…` も拒否するようにする。`scripts/test/measure_ios_test.sh` に先にケースを足して失敗を確かめ、実装後に通ることを確かめる。
 
 ## 6. 最終確認
 
-- [ ] 6.1 code-reviewスキルを使用してコードレビューを実施
-- [ ] 6.2 codexスキルを使用して現在開発中のコードレビューを実施
-- [ ] 6.3 `fvm dart format lib test`でフォーマットを実行
-- [ ] 6.4 `fvm flutter analyze`でリントを実行
-- [ ] 6.5 `fvm flutter test`でテストを実行
+- [x] 6.1 code-reviewスキルを使用してコードレビューを実施
+- [x] 6.2 codexスキルを使用して現在開発中のコードレビューを実施
+- [x] 6.3 `fvm dart format lib test`でフォーマットを実行
+- [x] 6.4 `fvm flutter analyze`でリントを実行
+- [x] 6.5 `fvm flutter test`でテストを実行

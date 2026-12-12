@@ -29,4 +29,6 @@ iPad / iPhone の計測テスト（`integration_test/` の Piper・speech.cpp・
 - `test_driver/integration_test.dart` と `integration_test/` の各計測テストの冒頭コメント、`docs/ios.md`、`.claude/CLAUDE.md`。
 - 署名: 新しい App ID は、最初の実機ビルドのときに自動署名で登録される（無料のプロビジョニングでは App ID の数に上限がある）。
 - 読書進捗の同期: iOS の OAuth クライアント ID は普段使いのバンドル ID に結びついているので、計測用のアプリでは同期を使えない。計測には不要なので対応しない。
-- macOS / Windows のビルド、`scripts/install_ios.sh`、`scripts/build_app.sh` は変わらない。
+- 新しく `scripts/measure_ios.sh`（実機の計測の入口、design D6）とそのテストを加える。
+- `scripts/install_ios.sh` は、インストールする `Runner.app` が普段使いの ID であることを確かめる。debug / profile のビルドが同じ場所に置かれ、計測用のアプリになったため（レビューの指摘）。
+- macOS / Windows のビルドと `scripts/build_app.sh` は変わらない。

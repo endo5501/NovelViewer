@@ -167,6 +167,17 @@ if $build; then
   if $registered; then build_app; fi
 fi
 
+# Only the reader's app is installed. A debug or profile build written to the
+# same path is the measurement app (com.endo5501.novelViewer.measure, openspec
+# change ios-measurement-separate-app); installing it would report success and
+# leave the reader's app as it was.
+app_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" 2>/dev/null || true)"
+if [ "$app_id" != "$BUNDLE_ID" ]; then
+  echo "error: $APP is ${app_id:-an app whose bundle ID cannot be read}, not $BUNDLE_ID;" \
+    "build the release app with scripts/build_app.sh ios (or run without --no-build)" >&2
+  exit 1
+fi
+
 # --- backup and install -------------------------------------------------------
 
 # has_app <udid>: 0 when the app is on the device, 1 when it is not, and 2

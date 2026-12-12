@@ -34,7 +34,10 @@ esac
 
 for arg in "$@"; do
   case "$arg" in
-    --release | --debug | --no-keep-app-running)
+    --release | --debug | --no-keep-app-running | --no-keep-app-running=* | \
+      --keep-app-running=* | --use-application-binary | --use-application-binary=*)
+      # A release build, or a prebuilt binary that may be one, is the reader's
+      # app; the keep-app forms with a value can turn the kept app back off.
       echo "error: $arg is not allowed: measurements run as profile builds of the" \
         "measurement app, kept on the device (a release build is the reader's app)" >&2
       exit 64
