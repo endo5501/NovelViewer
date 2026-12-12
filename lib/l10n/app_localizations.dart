@@ -2341,7 +2341,7 @@ abstract class AppLocalizations {
   /// No description provided for @ttsDrive_noteNoLocalText.
   ///
   /// In ja, this message translates to:
-  /// **'この端末に本文がないため読み出せません'**
+  /// **'この端末に本文がないため読み出せません。小説を更新して話を揃えてください'**
   String get ttsDrive_noteNoLocalText;
 
   /// No description provided for @ttsDrive_noteTextDiffers.

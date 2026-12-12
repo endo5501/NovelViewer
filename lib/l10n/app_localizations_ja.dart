@@ -1266,7 +1266,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ttsDrive_noteInUse => '再生中・生成中のため操作できません';
 
   @override
-  String get ttsDrive_noteNoLocalText => 'この端末に本文がないため読み出せません';
+  String get ttsDrive_noteNoLocalText => 'この端末に本文がないため読み出せません。小説を更新して話を揃えてください';
 
   @override
   String get ttsDrive_noteTextDiffers => 'この端末とドライブで本文が違うため読み出せません';

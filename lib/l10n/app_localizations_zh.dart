@@ -1255,7 +1255,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ttsDrive_noteInUse => '正在播放或生成，无法操作';
 
   @override
-  String get ttsDrive_noteNoLocalText => '本设备上没有正文，无法读取';
+  String get ttsDrive_noteNoLocalText => '本设备上没有正文，无法读取。请更新小说以补齐该话';
 
   @override
   String get ttsDrive_noteTextDiffers => '本设备与云端硬盘的正文不同，无法读取';

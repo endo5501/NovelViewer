@@ -1294,7 +1294,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ttsDrive_noteNoLocalText =>
-      'Cannot read: the episode is not downloaded here';
+      'Cannot read: the episode is not downloaded here. Update the novel to get it';
 
   @override
   String get ttsDrive_noteTextDiffers =>

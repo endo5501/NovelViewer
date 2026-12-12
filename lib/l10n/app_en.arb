@@ -548,7 +548,7 @@
   "ttsDrive_writtenBy": "Drive: {device}, {time}",
   "ttsDrive_missingVoices": "Reference voice {names} is not on this device",
   "ttsDrive_noteInUse": "In use for playback or generation",
-  "ttsDrive_noteNoLocalText": "Cannot read: the episode is not downloaded here",
+  "ttsDrive_noteNoLocalText": "Cannot read: the episode is not downloaded here. Update the novel to get it",
   "ttsDrive_noteTextDiffers": "Cannot read: the text here differs from Drive",
   "ttsDrive_noteStaleAudio": "Cannot write: the audio does not match the current text",
   "ttsDrive_noteNewerFormat": "Cannot read: written by a newer version of the app",

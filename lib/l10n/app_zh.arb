@@ -548,7 +548,7 @@
   "ttsDrive_writtenBy": "云端硬盘：{device}・{time}",
   "ttsDrive_missingVoices": "本设备上没有参考音频 {names}",
   "ttsDrive_noteInUse": "正在播放或生成，无法操作",
-  "ttsDrive_noteNoLocalText": "本设备上没有正文，无法读取",
+  "ttsDrive_noteNoLocalText": "本设备上没有正文，无法读取。请更新小说以补齐该话",
   "ttsDrive_noteTextDiffers": "本设备与云端硬盘的正文不同，无法读取",
   "ttsDrive_noteStaleAudio": "音频与当前正文不符，无法写入",
   "ttsDrive_noteNewerFormat": "由更新版本的应用写入，无法读取",

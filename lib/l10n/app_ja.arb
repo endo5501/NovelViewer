@@ -844,7 +844,7 @@
     }
   },
   "ttsDrive_noteInUse": "再生中・生成中のため操作できません",
-  "ttsDrive_noteNoLocalText": "この端末に本文がないため読み出せません",
+  "ttsDrive_noteNoLocalText": "この端末に本文がないため読み出せません。小説を更新して話を揃えてください",
   "ttsDrive_noteTextDiffers": "この端末とドライブで本文が違うため読み出せません",
   "ttsDrive_noteStaleAudio": "音声が今の本文と合っていないため書き込めません",
   "ttsDrive_noteNewerFormat": "新しい版のアプリで書き込まれているため読み出せません",
