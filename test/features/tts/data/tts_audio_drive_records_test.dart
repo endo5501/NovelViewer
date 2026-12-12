@@ -166,6 +166,34 @@ void main() {
     );
   });
 
+  group('a stint on an older build', () {
+    // An older build opens a v5 file without an onDowngrade: sqflite just
+    // writes version 4 back, leaving the record tables in place. Records
+    // kept through that stint may be stale (the older build changes audio
+    // without forgetting its Drive MP3), and the tables already exist.
+    test('reopening after it opens and drops the stale records', () async {
+      final id = await episodeWithSegments('12_x.txt');
+      await repository.saveDriveExchange(
+        id,
+        baseline: baseline(),
+        segmentAudio: {0: 'h0'},
+      );
+      await (await database.database).setVersion(4);
+      await database.close();
+
+      final reopened = TtsAudioDatabase(tempDir.path);
+      final again = TtsAudioRepository(reopened);
+      try {
+        expect(await (await reopened.database).getVersion(), 5);
+        expect(await again.findDriveBaseline(id), isNull);
+        expect(await again.getSegmentDriveAudio(id), isEmpty);
+        expect(await again.getSegmentCount(id), 3);
+      } finally {
+        await reopened.close();
+      }
+    });
+  });
+
   group('records (3.2)', () {
     test('an episode never exchanged has no baseline', () async {
       final id = await episodeWithSegments('3_x.txt');
