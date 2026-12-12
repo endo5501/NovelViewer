@@ -11,10 +11,10 @@
 
 ## 3. 計測手順とコメントの更新
 
-- [ ] 3.1 `test_driver/integration_test.dart` の冒頭コメントを改める。`flutter drive` が削除するのは計測用のアプリ（`com.endo5501.novelViewer.measure`）であること、実機では `--keep-app-running` を付けて残すこと。内容を読んで確かめる。
-- [ ] 3.2 `integration_test/speech_cpp_ios_test.dart`・`piper_ios_synthesis_test.dart`・`on_device_llm_runaway_test.dart` の冒頭コメントのコマンドに、実機では `--keep-app-running` を付ける。「アプリのデータをバックアップする」「実行後にアプリが消える」という説明は、計測用のアプリに合わせて改める。`grep -n "back up\|uninstall" integration_test/*.dart` で古い記述が残っていないことを確かめる。
-- [ ] 3.3 `docs/ios.md` を改める。計測用のアプリの節を足す（ID・表示名・URL スキーム、debug / profile が計測用のアプリになること、同期が使えないこと、削除コマンド `xcrun devicectl device uninstall app` と `xcrun simctl uninstall`）。各計測コマンドに `--keep-app-running` を付ける。計測前のバックアップの手順と、計測後に release を入れ直して書き戻す手順は外す。`flutter drive` がアプリを削除するという説明は、計測用のアプリのことだと改める。`ios-build-target` の spec 差分のシナリオと照らして確かめる。
-- [ ] 3.4 `.claude/CLAUDE.md` の開発コマンドに `scripts/test/verify_ios_measurement_separation.sh` を加え、iOS の計測が別アプリ（`.measure`）で動くことを一行で書く。内容を読んで確かめる。
+- [x] 3.1 `test_driver/integration_test.dart` の冒頭コメントを改める。`flutter drive` が削除するのは計測用のアプリ（`com.endo5501.novelViewer.measure`）であること、実機では `--keep-app-running` を付けて残すこと。内容を読んで確かめる。
+- [x] 3.2 `integration_test/speech_cpp_ios_test.dart`・`piper_ios_synthesis_test.dart`・`on_device_llm_runaway_test.dart` の冒頭コメントのコマンドに、実機では `--keep-app-running` を付ける。「アプリのデータをバックアップする」「実行後にアプリが消える」という説明は、計測用のアプリに合わせて改める。`grep -n "back up\|uninstall" integration_test/*.dart` で古い記述が残っていないことを確かめる。
+- [x] 3.3 `docs/ios.md` を改める。計測用のアプリの節を足す（ID・表示名・URL スキーム、debug / profile が計測用のアプリになること、同期が使えないこと、削除コマンド `xcrun devicectl device uninstall app` と `xcrun simctl uninstall`）。各計測コマンドに `--keep-app-running` を付ける。計測前のバックアップの手順と、計測後に release を入れ直して書き戻す手順は外す。`flutter drive` がアプリを削除するという説明は、計測用のアプリのことだと改める。`ios-build-target` の spec 差分のシナリオと照らして確かめる。
+- [x] 3.4 `.claude/CLAUDE.md` の開発コマンドに `scripts/test/verify_ios_measurement_separation.sh` を加え、iOS の計測が別アプリ（`.measure`）で動くことを一行で書く。内容を読んで確かめる。
 
 ## 4. 実機での確認（手作業）
 

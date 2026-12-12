@@ -15,11 +15,12 @@
 // (design D2). Nothing here is judged against a threshold; the output is the
 // record.
 //
-// Run with flutter drive. Needs Apple Intelligence enabled on the device. On a
-// device every run ends with the app uninstalled and its data gone (see
-// test_driver/), so back the reader's data up first (docs/ios.md):
+// Run with flutter drive. Needs Apple Intelligence enabled on the device. It
+// installs the measurement app, never the reader's (see test_driver/), and
+// --keep-app-running leaves that app on the device afterwards:
 //   device (needs profile mode, see test_driver/):
-//     fvm flutter drive --profile --driver=test_driver/integration_test.dart \
+//     fvm flutter drive --profile --keep-app-running \
+//       --driver=test_driver/integration_test.dart \
 //       --target=integration_test/on_device_llm_runaway_test.dart \
 //       -d <device UDID>
 //   macOS:

@@ -46,7 +46,7 @@ iPhone では縦向きだけで動きます。端末を横に倒しても画面�
 
 ```bash
 # 実機（profile ビルドが必須）
-fvm flutter drive --profile --driver=test_driver/integration_test.dart \
+fvm flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart \
   --target=integration_test/on_device_llm_runaway_test.dart -d <デバイス ID>
 
 # macOS（比較用）
@@ -55,7 +55,7 @@ fvm flutter drive --driver=test_driver/integration_test.dart \
 ```
 
 - 結果はホストの `build/integration_response_data.json` に出力されます。実行ごとに上書きされるので、残す場合はコピーしてください。これまでの結果は `openspec/changes/on-device-retry-runaway/measurements/`（アーカイブ後は `openspec/changes/archive/` の下）にあります。
-- **実機では、実行が終わるとアプリとデータ（小説・設定・読み上げのモデル）が消えます。** 実行の前に、`scripts/install_ios.sh` の `--backup` と同じもの（`Documents/NovelViewer`・`Documents/voices`・`Library/Application Support`・`Library/Preferences`）を `xcrun devicectl device copy from` で取り出してください。実行のあとは、`scripts/build_app.sh ios` で作った release ビルドを `xcrun devicectl device install app` で入れ直し、アプリを起動する前に、同じ4か所を `xcrun devicectl device copy to` で書き戻します。読み上げのモデルはアプリで取得し直してください。
+- 実機の計測は、普段使いのアプリとは別の計測用のアプリ（NV Measure）で動くので、小説や設定には触れません。詳しくは[8. 計測用のアプリ](#8-計測用のアプリ)を参照してください。
 
 解析結果は小説フォルダ内のデータベースに保存され、左カラムの「解析履歴」タブから一覧できます。デスクトップで作成した解析結果も、小説フォルダごと持ち込めば同様に参照できます。本文中の解析済みの語にポインタを合わせてポップアップで内容を読む操作は、トラックパッド（Magic Keyboard など）を接続している場合に限られます。
 
@@ -143,7 +143,7 @@ In iOS 14+, debug mode Flutter apps can only be launched from Flutter tooling,
 IDEs with Flutter plugins or from Xcode.
 ```
 
-常用する場合は上記のとおり `--release` でビルドしてインストールしてください。開発中にホットリロードを使いたい場合は `fvm flutter run -d <デバイスUDID>` で、ツールに接続したまま起動します。
+常用する場合は上記のとおり `--release` でビルドしてインストールしてください。開発中にホットリロードを使いたい場合は `fvm flutter run -d <デバイスUDID>` で、ツールに接続したまま起動します。このとき起動するのは計測用のアプリ（[8. 計測用のアプリ](#8-計測用のアプリ)）で、普段使いのアプリの小説は見えません。
 
 ### 4. 依存の管理方式
 
@@ -173,14 +173,14 @@ fvm flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/piper_ios_synthesis_test.dart -d <Simulator の UDID>
 
 # 実機（profile ビルドが必須。`fvm flutter devices` が表示する ID を指定）
-fvm flutter drive --profile --driver=test_driver/integration_test.dart \
+fvm flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart \
   --target=integration_test/piper_ios_synthesis_test.dart -d <デバイス ID>
 ```
 
 - 実機で実行するには、Mac に Rosetta（`sudo softwareupdate --install-rosetta --agree-to-license`）と、ターミナルへのローカルネットワークの許可（システム設定 > プライバシーとセキュリティ > ローカルネットワーク）が必要です。Flutter が USB 接続に使う `iproxy` が Intel 用のバイナリのためです。
 - 実機では `flutter test` は使えません。debug ビルド（JIT）は、iPadOS 26 ではデバッガ無しだと起動直後に終了します。
 - 計測結果はホストの `build/integration_response_data.json` と、端末の `Documents/benchmarks/piper_ios_<日時>.json` に出力されます。
-- **実機でも Simulator でも、`flutter drive` は実行が終わるとアプリを削除します。** アプリのデータ（取得したモデル、小説、設定）も一緒に消えるので、実機で実行する前に、次節の手順でアプリのデータを Mac にバックアップしてください。モデルは毎回取得し直しになります。一方、[ビルドとインストール](#ビルドとインストール)の `xcrun devicectl device install app` で release ビルドを入れたときは、今のアプリの上に入れ替わり、データはそのまま残ります。
+- テストは計測用のアプリ（NV Measure）として入るので、普段使いのアプリとそのデータには触れません。実機では `--keep-app-running` を付けて、計測用のアプリとモデルを次の計測のために残します。付けないと、実行が終わったときに `flutter drive` が計測用のアプリを削除し、次はモデルを取得し直します（[8. 計測用のアプリ](#8-計測用のアプリ)）。
 
 ### 6. speech.cpp による Irodori-TTS
 
@@ -196,27 +196,17 @@ scripts/test/verify_speech_ios.sh    # 成果物の検証
 
 **計測テスト:** 次の計測テストは、アプリに組み込む前に、メモリと速度が足りるかを確かめるために作ったものです。 `integration_test/speech_cpp_ios_test.dart` は、Irodori-TTS v4.1 Small MF を GPU で読み込み、参照音声つきで中程度の文（51字）・125字の文・中程度の文の10回連続を合成し、別スレッドからの中断も確かめます。各段階のメモリの余裕と所要時間を記録し、事前に決めた基準（完走、メモリの余裕 512 MiB 以上、125字の文の RTF 1.0 未満）で合否を判定します。モデルは固定したリビジョンから取得し、サイズと SHA-256 で照合します。
 
-**実行する前に、アプリのデータをバックアップしてください。** 実機テストのインストールでアプリのデータが消えたことがあります。Files アプリで見える `Documents/` に加えて、設定が入る `Library/` も Mac に取り出しておきます。
-
-```bash
-for d in Documents Library; do
-  xcrun devicectl device copy from --device <デバイス UDID> \
-    --domain-type appDataContainer --domain-identifier com.endo5501.novelViewer \
-    --source "$d" --destination ~/Backups/NovelViewer-iOS-$(date +%Y%m%d)/"$d"
-done
-```
-
 量子化は `--dart-define=SPEECH_CPP_VARIANT=` で1つずつ選び、`q4_k` → `q8_0` → `f16` の順に実行します。1回の実行で1つだけ計測するのは、ピークメモリがプロセスの中で前の計測に引きずられないようにするためです。小さいものから実行すれば、大きいものがメモリ不足で強制終了されても、それまでの結果は残ります。
 
 ```bash
-fvm flutter drive --profile --driver=test_driver/integration_test.dart \
+fvm flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart \
   --target=integration_test/speech_cpp_ios_test.dart \
   --dart-define=SPEECH_CPP_VARIANT=q4_k -d <デバイス ID>
 ```
 
 - 実機の前提（Rosetta、ローカルネットワークの許可、profile ビルド）は Piper の合成テストと同じです。
-- 結果はホストの `build/integration_response_data.json` に出力されます。実行ごとに上書きされるので、量子化ごとに別名でコピーしてください。端末の `Documents/benchmarks/` にもレポートと、参照音声と各文の WAV が保存されます。ただし、実行が終わるとアプリと一緒に消えます。端末のファイルが残るのは、強制終了されてアプリが削除されなかった場合だけです。
-- モデル（Q4_K 約 0.9GB、Q8_0 約 1.2GB、F16 約 1.9GB）は、実行のたびに `Documents/models/speech-cpp/` へ取得されます。
+- 結果はホストの `build/integration_response_data.json` に出力されます。実行ごとに上書きされるので、量子化ごとに別名でコピーしてください。端末の計測用のアプリの `Documents/benchmarks/` にも、レポートと、参照音声と各文の WAV が保存されます。`--keep-app-running` を付けていれば、計測用のアプリと一緒に端末に残ります。
+- モデル（Q4_K 約 0.9GB、Q8_0 約 1.2GB、F16 約 1.9GB）は、計測用のアプリの `Documents/models/speech-cpp/` へ取得されます。すでにあってサイズが合えば取得せず、SHA-256 の照合だけを行います。
 - v5 Small は `SPEECH_CPP_VARIANT=v5_q8_0` で計測します（Q8_0 約 1.7GB、`Documents/models/speech-cpp/Irodori-TTS-v5-Small/` に取得）。アプリの既定値と同じく、step 数 40 と、参照音声があるときは speaker の scale 5.0 を渡します。判定の基準は v4.1 MF と同じです。
 - 実機は USB でつないでください。iOS 27 のワイヤレス接続では、`flutter drive` が端末のテストに接続できず（HTTP 403 で再試行を繰り返す）、計測が始まりませんでした。
 
@@ -229,7 +219,6 @@ fvm flutter drive --profile --driver=test_driver/integration_test.dart \
 
 - v4.1 MF は、speech.cpp 0.8.11 での計測（余裕の最小値 1,349 MiB、125字の文の RTF 0.44）から、メモリはほぼ同じで、速度は2割ほど遅くなりました。基準には十分に収まります。
 - v5 は、メモリは足りますが、生成に音声の長さの2〜3倍の時間がかかります。連続再生は1文を生成してから再生するので、文ごとの待ち時間が長くなります。そのため iOS の設定画面で v5 を選ぶと、そのことと、推論ステップ数を減らすと速くなることを告げる注意書きが出ます。
-- 実行が終わったらアプリが消えているので、`scripts/build_app.sh ios` で作った release ビルドを `xcrun devicectl device install app` でインストールし直します。そのうえで、アプリを起動する前に、バックアップを `xcrun devicectl device copy to`（`--domain-type appDataContainer`）で `Documents/NovelViewer`・`Library/Application Support`・`Library/Preferences` に書き戻します。
 - Simulator では framework を開いてバージョンを読むだけで、モデルの取得と合成は行いません。Simulator の Metal では、モデルの読み込み中にプロセスが止められるためです。
 
 ### 7. MP3 の参照音声（LAME）
@@ -244,6 +233,29 @@ scripts/test/verify_lame_ios.sh    # 成果物の検証
 - 成果物は **Git で管理していません**。ビルド用のディレクトリは `build/lame-ios/` で、submodule の作業ツリーは変わりません。
 - 公開するのはラッパーの `lame_enc_` で始まる関数だけで、LAME と mpglib の内部の関数は外に出しません。
 - 同梱は「Embed Native Frameworks」フェーズが行います。Xcode の設定を変える必要はありません。
+
+### 8. 計測用のアプリ
+
+debug と profile のビルドは、普段使いのアプリとは別の **計測用のアプリ** としてインストールされます。普段使いのアプリになるのは release ビルドだけです。
+
+| ビルド | バンドル ID | 表示名 | URL スキーム |
+|---|---|---|---|
+| release（`scripts/build_app.sh ios`、`scripts/install_ios.sh`） | `com.endo5501.novelViewer` | Novel Viewer | `novelviewer` |
+| debug / profile（`flutter drive`、`flutter run`） | `com.endo5501.novelViewer.measure` | NV Measure | `novelviewer-measure` |
+
+- `flutter drive` は、実行が終わると自分が入れたアプリを削除します。削除されるのは計測用のアプリなので、普段使いのアプリの小説・設定・データベースは残ります。計測の前にバックアップを取る必要はありません。
+- 実機での計測には `--keep-app-running` を付けます。計測用のアプリと、そのアプリが取得したモデル、`Documents/benchmarks/` のレポートが端末に残るので、次の計測でモデルを取得し直さずに済みます。
+- 計測用のアプリは、Files アプリでも「NV Measure」として、普段使いのアプリとは別のフォルダに見えます。レポートや WAV はそこから取り出せます。
+- 端末の容量を空けるときは、計測用のアプリを削除します。モデルを残していると、数 GB になることがあります。
+
+  ```bash
+  xcrun devicectl device uninstall app --device <デバイス UDID> com.endo5501.novelViewer.measure
+  xcrun simctl uninstall <Simulator の UDID> com.endo5501.novelViewer.measure   # Simulator
+  ```
+
+- 計測用のアプリでは、読書進捗の同期は使えません。iOS の OAuth クライアントは普段使いのバンドル ID に結びついているためです。
+- 新しい端末で初めて計測用のアプリをビルドすると、Xcode の自動署名が `com.endo5501.novelViewer.measure` の App ID とプロファイルを作ります。失敗したら、Xcode で Runner ターゲットの Signing & Capabilities を開いて登録してください。
+- 分離が保たれていることは、`scripts/test/verify_ios_measurement_separation.sh` で確かめられます。`--static-only` ではビルド設定だけを、Simulator の UDID を渡すと、普段使いのアプリの代わりを入れた Simulator で `flutter drive` を実行し、代わりのアプリとそのデータが残ることを確かめます。実機には触れません。
 
 ## ライブラリの場所
 

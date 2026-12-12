@@ -17,7 +17,8 @@
 //
 // Run with flutter drive (a device needs profile mode, see test_driver/):
 //   device:
-//     fvm flutter drive --profile --driver=test_driver/integration_test.dart \
+//     fvm flutter drive --profile --keep-app-running \
+//       --driver=test_driver/integration_test.dart \
 //       --target=integration_test/speech_cpp_ios_test.dart \
 //       --dart-define=SPEECH_CPP_VARIANT=q4_k -d <device UDID>
 //   simulator (opens the framework only):
@@ -26,9 +27,9 @@
 //
 // Result: build/integration_response_data.json on the host, and on the device
 // Documents/benchmarks/speech_cpp_ios_<variant>_<timestamp>.json with a WAV
-// of the reference voice and of each sentence beside it. flutter drive
-// uninstalls the app when a run ends, so the device copy survives only a run
-// that jetsam killed; back up the app's data first (test_driver/).
+// of the reference voice and of each sentence beside it. The run installs the
+// measurement app, never the reader's (test_driver/); with --keep-app-running
+// the app, the model and these files stay on the device for the next run.
 
 import 'dart:async';
 import 'dart:convert';
