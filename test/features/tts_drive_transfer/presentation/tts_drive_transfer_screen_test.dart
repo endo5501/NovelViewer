@@ -179,6 +179,26 @@ void main() {
       expect(find.textContaining('voice_a.wav'), findsOneWidget);
     });
 
+    testWidgets('an episode not downloaded here says to update the novel', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        _FakeTransfers({
+          30: _row(
+            30,
+            EpisodeTransferState.driveOnly,
+            pushBlock: PushBlock.noLocalAudio,
+            pullBlock: PullBlock.noLocalText,
+            remote: true,
+          ),
+        }),
+      );
+
+      expect(find.textContaining('本文がない'), findsOneWidget);
+      expect(find.textContaining('小説を更新'), findsOneWidget);
+    });
+
     testWidgets('an episode nothing can be done to cannot be chosen', (
       tester,
     ) async {
