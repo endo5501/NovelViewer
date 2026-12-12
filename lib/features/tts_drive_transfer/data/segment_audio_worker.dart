@@ -4,6 +4,17 @@ import 'dart:typed_data';
 
 import 'segment_mp3_codec.dart';
 
+/// The codec could not be made: the LAME library is missing or out of date
+/// (iOS keeps lame_enc_ffi.xcframework out of Git, so a build can lack it).
+class SegmentAudioUnavailableException implements Exception {
+  final String message;
+
+  const SegmentAudioUnavailableException(this.message);
+
+  @override
+  String toString() => 'SegmentAudioUnavailableException: $message';
+}
+
 /// Turns segment WAVs into Drive MP3s and back, off the UI isolate.
 abstract interface class SegmentAudioCodec {
   Future<EncodedSegmentAudio> encode(Uint8List wav, {required int sampleRate});
@@ -40,16 +51,17 @@ class SegmentAudioWorker implements SegmentAudioCodec {
       responses.sendPort,
       createCodec,
     ), debugName: 'SegmentAudioWorker');
-    // The worker's first message is its request port; nothing else arrives
-    // before a request is sent, so the broadcast stream loses nothing.
+    // The worker's first message is its request port, or why it could not
+    // make its codec; nothing else arrives before a request is sent, so the
+    // broadcast stream loses nothing.
     final broadcast = responses.asBroadcastStream();
-    final requests = await broadcast.firstWhere((m) => m is SendPort);
-    return SegmentAudioWorker._(
-      isolate,
-      requests as SendPort,
-      responses,
-      broadcast,
-    );
+    final requests = await broadcast.first;
+    if (requests is! SendPort) {
+      isolate.kill(priority: Isolate.immediate);
+      responses.close();
+      throw SegmentAudioUnavailableException('$requests');
+    }
+    return SegmentAudioWorker._(isolate, requests, responses, broadcast);
   }
 
   static SegmentMp3Codec _nativeCodec() => SegmentMp3Codec.native();
@@ -123,7 +135,13 @@ class SegmentAudioWorker implements SegmentAudioCodec {
 
   static void _main((SendPort, SegmentMp3Codec Function()) args) {
     final (replies, createCodec) = args;
-    final codec = createCodec();
+    final SegmentMp3Codec codec;
+    try {
+      codec = createCodec();
+    } catch (e) {
+      replies.send('$e');
+      return;
+    }
     final requests = ReceivePort();
     replies.send(requests.sendPort);
     requests.listen((message) {
