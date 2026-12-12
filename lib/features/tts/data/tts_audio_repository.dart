@@ -6,6 +6,7 @@ import '../domain/tts_drive_baseline.dart';
 import '../domain/tts_episode.dart';
 import '../domain/tts_episode_status.dart';
 import '../domain/tts_segment.dart';
+import '../domain/tts_segment_summary.dart';
 import 'tts_audio_database.dart';
 
 class TtsAudioRepository {
@@ -238,6 +239,141 @@ class TtsAudioRepository {
     where: 'episode_id = ? AND segment_index = ?',
     whereArgs: [episodeId, segmentIndex],
   );
+
+  /// The segments of [episodeId] without their audio bytes: enough to
+  /// compare with a Drive version without loading a whole episode's WAVs.
+  Future<List<TtsSegmentSummary>> getSegmentSummaries(int episodeId) async {
+    final db = await _database.database;
+    final rows = await db.rawQuery(
+      'SELECT segment_index, text, text_offset, text_length, skip, memo, '
+      'ref_wav_path, sample_count, audio_data IS NOT NULL AS has_audio '
+      'FROM tts_segments WHERE episode_id = ? ORDER BY segment_index ASC',
+      [episodeId],
+    );
+    return [
+      for (final row in rows)
+        TtsSegmentSummary(
+          segmentIndex: row['segment_index'] as int,
+          text: row['text'] as String,
+          textOffset: row['text_offset'] as int,
+          textLength: row['text_length'] as int,
+          skip: (row['skip'] as int) != 0,
+          memo: row['memo'] as String?,
+          refWavPath: row['ref_wav_path'] as String?,
+          sampleCount: row['sample_count'] as int?,
+          hasAudio: (row['has_audio'] as int) != 0,
+        ),
+    ];
+  }
+
+  /// Makes the episode of [fileName] the version read from Drive, in one
+  /// transaction: creates or updates the episode, writes every segment of
+  /// [segments], removes segments beyond them, and records the exchange.
+  /// A segment with [DriveSegmentWrite.keepAudio] keeps the audio it has
+  /// here; any other gets [newAudio] for its index (null for none), which is
+  /// awaited inside the transaction so a whole episode's WAVs are never held
+  /// at once.
+  Future<int> applyDriveVersion({
+    required String fileName,
+    required int sampleRate,
+    required TtsEpisodeStatus status,
+    required String textHash,
+    required List<DriveSegmentWrite> segments,
+    required Future<Uint8List?> Function(int segmentIndex) newAudio,
+    required TtsDriveBaseline baseline,
+    required Map<int, String> segmentAudio,
+  }) async {
+    final db = await _database.database;
+    return db.transaction((txn) async {
+      final now = DateTime.now().toUtc().toIso8601String();
+      final existing = await txn.query(
+        'tts_episodes',
+        columns: ['id'],
+        where: 'file_name = ?',
+        whereArgs: [fileName],
+        limit: 1,
+      );
+      final int episodeId;
+      if (existing.isEmpty) {
+        episodeId = await txn.insert('tts_episodes', {
+          'file_name': fileName,
+          'sample_rate': sampleRate,
+          'status': status.toDb(),
+          'text_hash': textHash,
+          'created_at': now,
+          'updated_at': now,
+        });
+      } else {
+        episodeId = existing.first['id'] as int;
+        await txn.update(
+          'tts_episodes',
+          {
+            'sample_rate': sampleRate,
+            'status': status.toDb(),
+            'text_hash': textHash,
+            'updated_at': now,
+          },
+          where: 'id = ?',
+          whereArgs: [episodeId],
+        );
+      }
+      final present = {
+        for (final row in await txn.query(
+          'tts_segments',
+          columns: ['segment_index'],
+          where: 'episode_id = ?',
+          whereArgs: [episodeId],
+        ))
+          row['segment_index'] as int,
+      };
+      for (final segment in segments) {
+        final values = <String, Object?>{
+          'text': segment.text,
+          'text_offset': segment.textOffset,
+          'text_length': segment.textLength,
+          'skip': segment.skip ? 1 : 0,
+          'memo': segment.memo,
+          'ref_wav_path': segment.refWavPath,
+        };
+        final keep = segment.keepAudio && present.contains(segment.index);
+        if (!keep) {
+          final audio = await newAudio(segment.index);
+          values['audio_data'] = audio;
+          values['sample_count'] = audio == null ? null : segment.sampleCount;
+        }
+        if (present.contains(segment.index)) {
+          await txn.update(
+            'tts_segments',
+            values,
+            where: 'episode_id = ? AND segment_index = ?',
+            whereArgs: [episodeId, segment.index],
+          );
+        } else {
+          await txn.insert('tts_segments', {
+            ...values,
+            'episode_id': episodeId,
+            'segment_index': segment.index,
+            'created_at': now,
+          });
+        }
+      }
+      final wanted = {for (final s in segments) s.index};
+      for (final index in present.difference(wanted)) {
+        await txn.delete(
+          'tts_segments',
+          where: 'episode_id = ? AND segment_index = ?',
+          whereArgs: [episodeId, index],
+        );
+      }
+      await writeDriveExchange(
+        txn,
+        episodeId,
+        baseline: baseline,
+        segmentAudio: segmentAudio,
+      );
+      return episodeId;
+    });
+  }
 
   /// The version of episode [episodeId] last exchanged with Drive, or null
   /// when it never was.
