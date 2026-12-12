@@ -66,6 +66,7 @@ class _FakeTransfers implements TtsDriveNovelTransfers {
       '${direction.name} ${episodes.join(',')}',
   ];
   Object? confirmationsError;
+  Completer<void>? holdConfirmations;
   TransferCancelToken? lastCancel;
   TransferProgressCallback? lastProgress;
   Completer<BatchOutcome>? holdBatch;
@@ -79,6 +80,7 @@ class _FakeTransfers implements TtsDriveNovelTransfers {
     TransferDirection direction,
     List<int> episodes,
   ) async {
+    await holdConfirmations?.future;
     if (confirmationsError case final error?) throw error;
     return [
       for (final c in confirmations)
@@ -408,11 +410,13 @@ void main() {
           EpisodeTransferState.localOnly,
           pullBlock: PullBlock.noDriveVersion,
         ),
-      });
+      })..holdConfirmations = Completer();
       await _open(tester, transfers);
 
+      // Both presses land while the overwrite check is still on Drive.
       await tester.tap(find.text('すべて書き込む'));
-      await tester.tap(find.text('すべて書き込む'));
+      await tester.tap(find.text('すべて書き込む'), warnIfMissed: false);
+      transfers.holdConfirmations!.complete();
       await tester.pumpAndSettle();
 
       expect(transfers.batchLog, ['push 1']);
