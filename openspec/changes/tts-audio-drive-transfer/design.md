@@ -50,12 +50,13 @@ tts-audio-<novelId>-<episode>-<sha256>.mp3            文ごとの音声
   "versionId": "<UUID>",
   "novelId": "narou_n1234ab", "episode": 12, "textHash": "<sha256>",
   "status": "completed", "sampleRate": 48000,
-  "audio": { "codec": "mp3", "bitrateKbps": 64, "encoderDelay": 2257 },
+  "audio": { "codec": "mp3", "bitrateKbps": 64 },
   "writtenBy": "iPad (…)", "writtenAt": "2026-12-10T…Z",
   "segments": [
     { "index": 0, "text": "…", "textOffset": 0, "textLength": 20,
       "skip": false, "memo": null, "refWav": "voice_a.wav",
-      "audio": "<sha256>", "sampleCount": 48213, "bytes": 3904 }
+      "audio": "<sha256>", "sampleCount": 48213, "encoderDelay": 2257,
+      "bytes": 3904 }
   ]
 }
 ```
@@ -66,6 +67,7 @@ tts-audio-<novelId>-<episode>-<sha256>.mp3            文ごとの音声
   - 代替案: 小説ごとの索引ファイルを 1 つ置く。複数の端末が同じファイルを書き換えることになり、目録との食い違いが起きうる。appProperties なら、目録と同じファイルに付くので食い違わない。採用しない。
 - **`versionId` は書き込みのたびに新しい UUID**: 「ドライブで変更」の判定は、この端末の基準の `versionId` と、ドライブの目録の `versionId` を比べるだけで済む。時計のずれに影響されない。
 - **`formatVersion`**: この版が読めない `formatVersion` の目録は、「新しい版のアプリで書き込まれています」と表示し、読み出し・書き込みの対象から外す（削除はできる）。
+- **`encoderDelay` は文ごとに持つ**: 手を加えていない文は前の版の MP3 をそのまま使い続けるので、エンコーダの設定を変えた後は、遅延の違う MP3 が 1 つの目録に混ざりうる。
 - **`title` の切り詰め**: appProperties は、キーと値の合計が 124 バイトまでなので、長いタイトルは切り詰める。この端末にある小説は、この端末のタイトルを表示する。
 
 ### D3. 端末側の記録（tts_audio.db v5）
