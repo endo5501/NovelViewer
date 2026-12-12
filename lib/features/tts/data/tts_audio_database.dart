@@ -7,7 +7,7 @@ import '../../../shared/database/db_connection_gate.dart';
 
 class TtsAudioDatabase {
   static const _databaseName = 'tts_audio.db';
-  static const _databaseVersion = 4;
+  static const _databaseVersion = 5;
   static final _log = Logger('tts.audio_db');
 
   final String _folderPath;
@@ -92,6 +92,34 @@ class TtsAudioDatabase {
       CREATE UNIQUE INDEX idx_segments_episode_index
       ON tts_segments(episode_id, segment_index)
     ''');
+
+    await _createDriveRecordTables(db);
+  }
+
+  /// The records of each episode's exchanges with Google Drive (design D3 of
+  /// tts-audio-drive-transfer): the version last exchanged, and the Drive MP3
+  /// each segment's audio came from or went to. Separate tables, so v5 adds
+  /// them without rebuilding `tts_segments`.
+  static Future<void> _createDriveRecordTables(Database db) async {
+    await db.execute('''
+      CREATE TABLE tts_drive_baselines (
+        episode_id INTEGER PRIMARY KEY,
+        version_id TEXT NOT NULL,
+        text_hash TEXT NOT NULL,
+        segments_json TEXT NOT NULL,
+        exchanged_at TEXT NOT NULL,
+        FOREIGN KEY (episode_id) REFERENCES tts_episodes(id) ON DELETE CASCADE
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE tts_segment_drive_audio (
+        episode_id INTEGER NOT NULL,
+        segment_index INTEGER NOT NULL,
+        audio_hash TEXT NOT NULL,
+        PRIMARY KEY (episode_id, segment_index),
+        FOREIGN KEY (episode_id) REFERENCES tts_episodes(id) ON DELETE CASCADE
+      )
+    ''');
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -138,6 +166,9 @@ class TtsAudioDatabase {
       await db.execute(
         'ALTER TABLE tts_segments ADD COLUMN skip INTEGER NOT NULL DEFAULT 0',
       );
+    }
+    if (oldVersion < 5) {
+      await _createDriveRecordTables(db);
     }
   }
 

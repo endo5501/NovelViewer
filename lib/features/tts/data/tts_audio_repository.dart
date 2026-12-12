@@ -1,5 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:sqflite/sqflite.dart';
+
+import '../domain/tts_drive_baseline.dart';
 import '../domain/tts_episode.dart';
 import '../domain/tts_episode_status.dart';
 import '../domain/tts_segment.dart';
@@ -136,12 +139,15 @@ class TtsAudioRepository {
     String newText,
   ) async {
     final db = await _database.database;
-    await db.update(
-      'tts_segments',
-      {'text': newText, 'audio_data': null, 'sample_count': null},
-      where: 'episode_id = ? AND segment_index = ?',
-      whereArgs: [episodeId, segmentIndex],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'tts_segments',
+        {'text': newText, 'audio_data': null, 'sample_count': null},
+        where: 'episode_id = ? AND segment_index = ?',
+        whereArgs: [episodeId, segmentIndex],
+      );
+      await _dropSegmentDriveAudio(txn, episodeId, segmentIndex);
+    });
   }
 
   Future<void> updateSegmentAudio(
@@ -151,12 +157,15 @@ class TtsAudioRepository {
     int sampleCount,
   ) async {
     final db = await _database.database;
-    await db.update(
-      'tts_segments',
-      {'audio_data': audioData, 'sample_count': sampleCount},
-      where: 'episode_id = ? AND segment_index = ?',
-      whereArgs: [episodeId, segmentIndex],
-    );
+    await db.transaction((txn) async {
+      await txn.update(
+        'tts_segments',
+        {'audio_data': audioData, 'sample_count': sampleCount},
+        where: 'episode_id = ? AND segment_index = ?',
+        whereArgs: [episodeId, segmentIndex],
+      );
+      await _dropSegmentDriveAudio(txn, episodeId, segmentIndex);
+    });
   }
 
   Future<void> updateSegmentRefWavPath(
@@ -207,11 +216,109 @@ class TtsAudioRepository {
 
   Future<void> deleteSegment(int episodeId, int segmentIndex) async {
     final db = await _database.database;
-    await db.delete(
-      'tts_segments',
-      where: 'episode_id = ? AND segment_index = ?',
-      whereArgs: [episodeId, segmentIndex],
+    await db.transaction((txn) async {
+      await txn.delete(
+        'tts_segments',
+        where: 'episode_id = ? AND segment_index = ?',
+        whereArgs: [episodeId, segmentIndex],
+      );
+      await _dropSegmentDriveAudio(txn, episodeId, segmentIndex);
+    });
+  }
+
+  /// Forgets which Drive MP3 a segment's audio came from, because the audio
+  /// changed: the segment must be encoded afresh the next time it is written
+  /// to Drive, and counts as changed on this device until then.
+  static Future<void> _dropSegmentDriveAudio(
+    DatabaseExecutor txn,
+    int episodeId,
+    int segmentIndex,
+  ) => txn.delete(
+    'tts_segment_drive_audio',
+    where: 'episode_id = ? AND segment_index = ?',
+    whereArgs: [episodeId, segmentIndex],
+  );
+
+  /// The version of episode [episodeId] last exchanged with Drive, or null
+  /// when it never was.
+  Future<TtsDriveBaseline?> findDriveBaseline(int episodeId) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'tts_drive_baselines',
+      where: 'episode_id = ?',
+      whereArgs: [episodeId],
+      limit: 1,
     );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+    return TtsDriveBaseline(
+      versionId: row['version_id'] as String,
+      textHash: row['text_hash'] as String,
+      segments: TtsDriveBaseline.decodeSegments(row['segments_json'] as String),
+      exchangedAt: DateTime.parse(row['exchanged_at'] as String),
+    );
+  }
+
+  /// The Drive MP3 (its SHA-256) each segment's audio came from or went to,
+  /// by segment index. Segments whose audio changed since are absent.
+  Future<Map<int, String>> getSegmentDriveAudio(int episodeId) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'tts_segment_drive_audio',
+      where: 'episode_id = ?',
+      whereArgs: [episodeId],
+    );
+    return {
+      for (final row in rows)
+        row['segment_index'] as int: row['audio_hash'] as String,
+    };
+  }
+
+  /// Records a finished exchange with Drive: [baseline] becomes the version
+  /// to compare against, and [segmentAudio] the Drive MP3 of each segment,
+  /// replacing what was recorded before.
+  Future<void> saveDriveExchange(
+    int episodeId, {
+    required TtsDriveBaseline baseline,
+    required Map<int, String> segmentAudio,
+  }) async {
+    final db = await _database.database;
+    await db.transaction(
+      (txn) => writeDriveExchange(
+        txn,
+        episodeId,
+        baseline: baseline,
+        segmentAudio: segmentAudio,
+      ),
+    );
+  }
+
+  /// [saveDriveExchange] inside a transaction the caller holds.
+  static Future<void> writeDriveExchange(
+    DatabaseExecutor txn,
+    int episodeId, {
+    required TtsDriveBaseline baseline,
+    required Map<int, String> segmentAudio,
+  }) async {
+    await txn.insert('tts_drive_baselines', {
+      'episode_id': episodeId,
+      'version_id': baseline.versionId,
+      'text_hash': baseline.textHash,
+      'segments_json': TtsDriveBaseline.encodeSegments(baseline.segments),
+      'exchanged_at': baseline.exchangedAt.toUtc().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await txn.delete(
+      'tts_segment_drive_audio',
+      where: 'episode_id = ?',
+      whereArgs: [episodeId],
+    );
+    for (final MapEntry(key: index, value: hash) in segmentAudio.entries) {
+      await txn.insert('tts_segment_drive_audio', {
+        'episode_id': episodeId,
+        'segment_index': index,
+        'audio_hash': hash,
+      });
+    }
   }
 
   /// Number of segments that actually hold a recording.

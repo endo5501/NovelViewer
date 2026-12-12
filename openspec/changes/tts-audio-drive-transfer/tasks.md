@@ -18,10 +18,10 @@
 
 ## 3. 端末側の記録（tts_audio.db v5）
 
-- [ ] 3.1 `tts_audio.db` を v5 に上げ、`tts_drive_baselines` と `tts_segment_drive_audio` を `ON DELETE CASCADE` 付きで作る（design D3）。先にテストを書き、新規作成と v4 からの移行で既存の行が保たれ、表が空で作られることを確認する
-- [ ] 3.2 基準の記録の読み書き（`version_id`、`text_hash`、`segments_json`、`exchanged_at`）と、文の元の MP3 の読み書きを `TtsAudioRepository` に足す。typed DTO を返すことをテストで確認する
-- [ ] 3.3 `updateSegmentAudio`・`updateSegmentText`・`deleteSegment` など、音声を差し替える・消す操作で、その文の元の MP3 の記録を同じトランザクションで消す。スキップ・メモ・参照音声の更新では消さない。先にテストを書いて確認する
-- [ ] 3.4 エピソードを削除すると記録も消え、ファイル名を付け替えると記録が残ることをテストで確認する（新名側を残す場合に、旧名の記録が消えることも含む）
+- [x] 3.1 `tts_audio.db` を v5 に上げ、`tts_drive_baselines` と `tts_segment_drive_audio` を `ON DELETE CASCADE` 付きで作る（design D3）。先にテストを書き、新規作成と v4 からの移行で既存の行が保たれ、表が空で作られることを確認する
+- [x] 3.2 基準の記録の読み書き（`version_id`、`text_hash`、`segments_json`、`exchanged_at`）と、文の元の MP3 の読み書きを `TtsAudioRepository` に足す。typed DTO を返すことをテストで確認する
+- [x] 3.3 `updateSegmentAudio`・`updateSegmentText`・`deleteSegment` など、音声を差し替える・消す操作で、その文の元の MP3 の記録を同じトランザクションで消す。スキップ・メモ・参照音声の更新では消さない。先にテストを書いて確認する
+- [x] 3.4 エピソードを削除すると記録も消え、ファイル名を付け替えると記録が残ることをテストで確認する（新名側を残す場合に、旧名の記録が消えることも含む）
 
 ## 4. 目録・名前・状態の判定（domain）
 
