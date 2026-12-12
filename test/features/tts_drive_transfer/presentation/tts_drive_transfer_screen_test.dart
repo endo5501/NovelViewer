@@ -65,6 +65,7 @@ class _FakeTransfers implements TtsDriveNovelTransfers {
     for (final (direction, episodes) in batches)
       '${direction.name} ${episodes.join(',')}',
   ];
+  Object? confirmationsError;
   TransferCancelToken? lastCancel;
   TransferProgressCallback? lastProgress;
   Completer<BatchOutcome>? holdBatch;
@@ -77,10 +78,13 @@ class _FakeTransfers implements TtsDriveNovelTransfers {
   Future<List<TransferConfirmation>> confirmationsFor(
     TransferDirection direction,
     List<int> episodes,
-  ) async => [
-    for (final c in confirmations)
-      if (episodes.contains(c.episode)) c,
-  ];
+  ) async {
+    if (confirmationsError case final error?) throw error;
+    return [
+      for (final c in confirmations)
+        if (episodes.contains(c.episode)) c,
+    ];
+  }
 
   @override
   Future<BatchOutcome> runBatch(
@@ -391,6 +395,48 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(transfers.deleted, isEmpty);
+    });
+  });
+
+  group('starting an operation', () {
+    testWidgets('a second press before the first starts runs nothing more', (
+      tester,
+    ) async {
+      final transfers = _FakeTransfers({
+        1: _row(
+          1,
+          EpisodeTransferState.localOnly,
+          pullBlock: PullBlock.noDriveVersion,
+        ),
+      });
+      await _open(tester, transfers);
+
+      await tester.tap(find.text('すべて書き込む'));
+      await tester.tap(find.text('すべて書き込む'));
+      await tester.pumpAndSettle();
+
+      expect(transfers.batchLog, ['push 1']);
+    });
+
+    testWidgets('a failure while checking for overwrites is shown', (
+      tester,
+    ) async {
+      final transfers = _FakeTransfers({
+        1: _row(
+          1,
+          EpisodeTransferState.localOnly,
+          pullBlock: PullBlock.noDriveVersion,
+        ),
+      })..confirmationsError = const SyncReauthRequired();
+      await _open(tester, transfers);
+
+      await tester.tap(find.text('すべて書き込む'));
+      await tester.pumpAndSettle();
+
+      expect(transfers.batches, isEmpty);
+      expect(find.textContaining('再ログイン'), findsOneWidget);
+      final pushAll = find.widgetWithText(FilledButton, 'すべて書き込む');
+      expect(tester.widget<FilledButton>(pushAll).onPressed, isNotNull);
     });
   });
 

@@ -109,6 +109,18 @@ class _Device {
     ];
   }
 
+  /// The sample rate in the header of each segment's WAV.
+  Future<List<int?>> rates(int episode) async {
+    final ep = await repository.findEpisodeByFileName(fileOf(episode));
+    if (ep == null) return [];
+    return [
+      for (final s in await repository.getSegments(ep.id))
+        s.audioData == null
+            ? null
+            : ByteData.sublistView(s.audioData!).getUint32(24, Endian.little),
+    ];
+  }
+
   Future<EpisodeTransferState?> stateOf(int episode) async =>
       (await service().loadStatuses())[episode]?.status.state;
 
@@ -558,6 +570,52 @@ void main() {
       await Future.wait([export, push]);
       expect(mac.codec.encoded, [1]);
     });
+  });
+
+  group('segments at their own sample rate', () {
+    // A segment made again with another engine keeps that engine's rate in
+    // its WAV, while the episode keeps the rate it was created with.
+    test('each segment goes and comes back at its own rate', () async {
+      final id = await mac.generate(12, [10, 11]);
+      await mac.repository.updateSegmentAudio(
+        id,
+        1,
+        wavOf(11, sampleRate: 22050),
+        1,
+      );
+
+      await mac.service().push(12);
+      await ipad.service().pull(12);
+
+      expect(mac.codec.encodedRates, [24000, 22050]);
+      expect(await ipad.rates(12), [24000, 22050]);
+      expect(await ipad.samples(12), [10, 11]);
+    });
+  });
+
+  group('after the version on Drive is replaced', () {
+    test(
+      'failing to clear a duplicate still counts the write and records it',
+      () async {
+        final id = await mac.generate(12, [10]);
+        await mac.service().push(12);
+        final manifest = drive.files.values.firstWhere(
+          (f) => f.name == TtsDriveNames.manifest(_novel, 12),
+        );
+        drive.files['dup'] = manifest;
+        await mac.repository.updateSegmentAudio(id, 0, wavOf(50), 1);
+        drive.failDelete = (_) => true;
+        mac.clock = mac.clock.add(const Duration(hours: 1));
+
+        final outcome = await mac.service().runBatch(TransferDirection.push, [
+          12,
+        ]);
+
+        expect(outcome.done, [12]);
+        expect(outcome.error, isNull);
+        expect(await mac.stateOf(12), EpisodeTransferState.same);
+      },
+    );
   });
 
   group('deleting from Drive (5.6)', () {

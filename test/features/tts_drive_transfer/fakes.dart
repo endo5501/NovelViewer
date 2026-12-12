@@ -23,6 +23,9 @@ class FakeDrive implements DriveFiles {
   /// Called before each upload; may throw or cancel.
   void Function(String name)? beforeCreate;
 
+  /// Makes deleting a file of that name fail, as a 5xx after retries does.
+  bool Function(String name)? failDelete;
+
   static final _clause = RegExp(
     r"appProperties has \{ key='([^']*)' and value='([^']*)' \}",
   );
@@ -95,6 +98,10 @@ class FakeDrive implements DriveFiles {
 
   @override
   Future<void> delete(String id) async {
+    final name = files[id]?.name;
+    if (name != null && (failDelete?.call(name) ?? false)) {
+      throw const DriveHttpException(500, 'backend error');
+    }
     final file = files.remove(id);
     if (file != null) log.add('delete ${file.name}');
   }
@@ -107,6 +114,7 @@ class FakeDrive implements DriveFiles {
 /// can see which segments were encoded and get exact audio back.
 class FakeCodec implements SegmentAudioCodec {
   final encoded = <int>[];
+  final encodedRates = <int>[];
   final decoded = <int>[];
 
   /// Called as each segment is decoded, so a test can act mid-read.
@@ -119,6 +127,7 @@ class FakeCodec implements SegmentAudioCodec {
   }) async {
     final pcm = wav.sublist(44);
     encoded.add(pcm.isEmpty ? -1 : pcm.first);
+    encodedRates.add(sampleRate);
     final bytes = Uint8List.fromList([0x4D, 0x50, ...pcm]);
     return EncodedSegmentAudio(
       bytes: bytes,
