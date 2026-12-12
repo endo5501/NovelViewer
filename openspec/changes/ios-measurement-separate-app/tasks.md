@@ -1,7 +1,7 @@
 ## 1. 分離を確かめるスクリプト（テストを先に）
 
-- [ ] 1.1 `scripts/test/verify_ios_measurement_separation.sh` を作る（design D4）。手順は次の2つ。(a) `xcodebuild -showBuildSettings` で、Runner の Release / Profile / Debug の `PRODUCT_BUNDLE_IDENTIFIER`・`APP_DISPLAY_NAME`・`APP_URL_SCHEME` を design D2 の表と照合する。(b) 起動済みの Simulator（UDID を引数で受け取る）に、ID を `com.endo5501.novelViewer` に書き換えて ad-hoc 署名した代わりのアプリを入れ、データコンテナに目印のファイルを置く。そのうえで `--keep-app-running` を付けない `flutter drive` で `integration_test/ios_device_kind_test.dart` を実行し、代わりのアプリが残っていること、コンテナのパスが同じこと、目印のファイルがあることを確かめる。(b) は `--static-only` で省けるようにする。実機には触れない。
-- [ ] 1.2 変更前の構成でスクリプトを実行し、(a) が失敗することと、(b) で代わりのアプリが消えて失敗することを確かめる（ID が同じなので `flutter drive` に削除される）。失敗の出力を確認したら、スクリプトをコミットする。
+- [x] 1.1 `scripts/test/verify_ios_measurement_separation.sh` を作る（design D4）。手順は次の2つ。(a) `xcodebuild -showBuildSettings` で、Runner の Release / Profile / Debug の `PRODUCT_BUNDLE_IDENTIFIER`・`APP_DISPLAY_NAME`・`APP_URL_SCHEME` を design D2 の表と照合する。(b) 起動済みの Simulator（UDID を引数で受け取る）に、ID を `com.endo5501.novelViewer` に書き換えて ad-hoc 署名した代わりのアプリを入れ、データコンテナに目印のファイルを置く。そのうえで `--keep-app-running` を付けない `flutter drive` で `integration_test/ios_device_kind_test.dart` を実行し、代わりのアプリが残っていること、コンテナのパスが同じこと、目印のファイルがあることを確かめる。(b) は `--static-only` で省けるようにする。実機には触れない。
+- [x] 1.2 変更前の構成でスクリプトを実行し、(a) が失敗することと、(b) で代わりのアプリが消えて失敗することを確かめる（ID が同じなので `flutter drive` に削除される）。失敗の出力を確認したら、スクリプトをコミットする。
 
 ## 2. 構成ごとのバンドル ID・表示名・URL スキーム
 
