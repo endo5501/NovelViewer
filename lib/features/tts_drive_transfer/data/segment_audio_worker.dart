@@ -4,11 +4,23 @@ import 'dart:typed_data';
 
 import 'segment_mp3_codec.dart';
 
+/// Turns segment WAVs into Drive MP3s and back, off the UI isolate.
+abstract interface class SegmentAudioCodec {
+  Future<EncodedSegmentAudio> encode(Uint8List wav, {required int sampleRate});
+
+  Future<Uint8List> decodeToWav(
+    Uint8List mp3, {
+    required int sampleRate,
+    required int sampleCount,
+    required int encoderDelay,
+  });
+}
+
 /// Runs [SegmentMp3Codec] in one background isolate, one request at a time:
 /// the LAME encoder holds process-wide state, so encodes must never overlap
 /// (design D5), and the UI isolate stays free while they run. Network
 /// transfers run concurrently elsewhere.
-class SegmentAudioWorker {
+class SegmentAudioWorker implements SegmentAudioCodec {
   SegmentAudioWorker._(
     this._isolate,
     this._requests,
@@ -49,6 +61,7 @@ class SegmentAudioWorker {
   var _nextId = 0;
   var _disposed = false;
 
+  @override
   Future<EncodedSegmentAudio> encode(
     Uint8List wav, {
     required int sampleRate,
@@ -57,6 +70,7 @@ class SegmentAudioWorker {
     return result as EncodedSegmentAudio;
   }
 
+  @override
   Future<Uint8List> decodeToWav(
     Uint8List mp3, {
     required int sampleRate,

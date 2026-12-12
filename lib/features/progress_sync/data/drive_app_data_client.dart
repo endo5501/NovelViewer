@@ -74,10 +74,30 @@ class DriveRetryPolicy {
   }
 }
 
+/// The appDataFolder operations the TTS audio transfer needs, so tests can
+/// stand in an in-memory Drive.
+abstract interface class DriveFiles {
+  Future<List<DriveFile>> list(String query);
+  Future<Uint8List> download(String id);
+  Future<String> create(
+    String name,
+    Uint8List bytes, {
+    required String mimeType,
+    Map<String, String>? appProperties,
+  });
+  Future<void> update(
+    String id,
+    Uint8List bytes, {
+    required String mimeType,
+    Map<String, String>? appProperties,
+  });
+  Future<void> delete(String id);
+}
+
 /// appDataFolder over the Drive v3 REST API: the space only this app's Cloud
 /// project can see, reached with the `drive.appdata` scope. Shared by progress
 /// sync and the TTS audio transfer (design D7 of tts-audio-drive-transfer).
-class DriveAppDataClient {
+class DriveAppDataClient implements DriveFiles {
   static final _api = Uri.parse('https://www.googleapis.com/drive/v3/files');
   static final _upload = Uri.parse(
     'https://www.googleapis.com/upload/drive/v3/files',
@@ -102,6 +122,7 @@ class DriveAppDataClient {
 
   /// Every file in appDataFolder matching [query] (a Drive `q` expression;
   /// trashed files are left out).
+  @override
   Future<List<DriveFile>> list(String query) async {
     final files = <DriveFile>[];
     String? pageToken;
@@ -143,6 +164,7 @@ class DriveAppDataClient {
   }
 
   /// The contents of file [id].
+  @override
   Future<Uint8List> download(String id) async {
     final response = await _send(
       () => http.Request(
@@ -157,6 +179,7 @@ class DriveAppDataClient {
   }
 
   /// Creates [name] in appDataFolder holding [bytes]; returns its id.
+  @override
   Future<String> create(
     String name,
     Uint8List bytes, {
@@ -183,6 +206,7 @@ class DriveAppDataClient {
   /// Replaces the contents of file [id] with [bytes], and its properties with
   /// [appProperties] when given. A file that no longer exists throws
   /// [DriveHttpException] with status 404.
+  @override
   Future<void> update(
     String id,
     Uint8List bytes, {
@@ -212,6 +236,7 @@ class DriveAppDataClient {
   }
 
   /// Deletes file [id]; one already gone counts as deleted.
+  @override
   Future<void> delete(String id) async {
     try {
       await _send(
