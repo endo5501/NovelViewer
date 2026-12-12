@@ -255,6 +255,7 @@ debug と profile のビルドは、普段使いのアプリとは別の **計�
 
 - 計測用のアプリでは、読書進捗の同期は使えません。iOS の OAuth クライアントは普段使いのバンドル ID に結びついているためです。
 - 新しい端末で初めて計測用のアプリをビルドすると、Xcode の自動署名が `com.endo5501.novelViewer.measure` の App ID とプロファイルを作ります。失敗したら、Xcode で Runner ターゲットの Signing & Capabilities を開いて登録してください。
+- `flutter drive` が途中で止まった（または止めた）あとは、次の実行の前に `fvm flutter clean` を実行してください。止まった実行が `ios/Flutter/Generated.xcconfig` に `CONFIGURATION_BUILD_DIR=build/ios/iphoneos` を残すと、次の drive はビルドした計測用のアプリではなく、`build/ios/iphoneos/Runner.app` に残っている古いビルド（release ビルドのこともある）を Xcode に起動させます。そのアプリは起動できないことが多く、`Installing and launching...` のあと `The Dart VM Service was not discovered` のまま進みません。起動できた場合でも、前のビルドのコードやビルドの設定（`--dart-define`）で計測が動きます（2026-12-12、Flutter 3.50.1 で確認）。
 - 分離が保たれていることは、`scripts/test/verify_ios_measurement_separation.sh` で確かめられます。`--static-only` ではビルド設定だけを、Simulator の UDID を渡すと、普段使いのアプリの代わりを入れた Simulator で `flutter drive` を実行し、代わりのアプリとそのデータが残ることを確かめます。実機には触れません。
 
 ## ライブラリの場所

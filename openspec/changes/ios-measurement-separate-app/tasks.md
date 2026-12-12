@@ -18,8 +18,8 @@
 
 ## 4. 実機での確認（手作業）
 
-- [ ] 4.1 ユーザーに確認してから進める。実機に release ビルドの普段使いのアプリが入っていることを `xcrun devicectl device info apps --bundle-id com.endo5501.novelViewer` で確かめる。入っていなければ `scripts/install_ios.sh` で入れる。念のため `scripts/install_ios.sh --backup --no-build` でデータを取り出しておく。
-- [ ] 4.2 実機で `integration_test/ios_device_kind_test.dart` を `flutter drive --profile --keep-app-running` で実行する。最初のビルドで、自動署名が `com.endo5501.novelViewer.measure` の App ID を登録することを確かめる（失敗したら Xcode でターゲットの Signing を開いて登録する）。
+- [x] 4.1 ユーザーに確認してから進める。実機に release ビルドの普段使いのアプリが入っていることを `xcrun devicectl device info apps --bundle-id com.endo5501.novelViewer` で確かめる。入っていなければ `scripts/install_ios.sh` で入れる。念のため `scripts/install_ios.sh --backup --no-build` でデータを取り出しておく。
+- [x] 4.2 実機で `integration_test/ios_device_kind_test.dart` を `flutter drive --profile --keep-app-running` で実行する。最初のビルドで、自動署名が `com.endo5501.novelViewer.measure` の App ID を登録することを確かめる（失敗したら Xcode でターゲットの Signing を開いて登録する）。
 - [ ] 4.3 実行のあと、ホーム画面に `Novel Viewer` と `NV Measure` の2つがあること、`Novel Viewer` を開くと小説が残っていることを、ユーザーに確かめてもらう。`devicectl device info apps` で両方の ID が入っていることも確かめる。
 
 ## 5. 最終確認
