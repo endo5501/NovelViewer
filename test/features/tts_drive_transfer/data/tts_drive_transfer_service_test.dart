@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_viewer/features/tts/data/lame_encoder_lock.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
@@ -42,6 +44,7 @@ class _Device {
   late final TtsAudioRepository repository;
   final activity = <String, LocalAudioActivity>{};
   final pulled = <String>[];
+  final encoderLock = LameEncoderLock();
   var clock = DateTime.utc(2026, 12, 10, 9);
   var nextVersion = 0;
 
@@ -56,6 +59,7 @@ class _Device {
     activityOf: (fileName) => activity[fileName] ?? LocalAudioActivity.idle,
     voiceExists: (voice) => voice == 'voice_a.wav',
     onEpisodePulled: pulled.add,
+    encoderLock: encoderLock,
     now: () => clock,
     newVersionId: () => '$name-v${nextVersion++}',
   );
@@ -514,6 +518,24 @@ void main() {
         throwsA(isA<TransferBlockedException>()),
       );
       expect(audioOnDrive(1), isEmpty);
+    });
+  });
+
+  group('sharing the LAME encoder with MP3 export', () {
+    // The encoder keeps process-wide state, and an export encodes in its own
+    // isolate, so a write must not encode while an export holds the encoder.
+    test('a write waits for an export to let go of the encoder', () async {
+      await mac.generate(1, [1]);
+      final exportDone = Completer<void>();
+      final export = mac.encoderLock.run(() => exportDone.future);
+
+      final push = mac.service().push(1);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(mac.codec.encoded, isEmpty);
+
+      exportDone.complete();
+      await Future.wait([export, push]);
+      expect(mac.codec.encoded, [1]);
     });
   });
 
