@@ -22,6 +22,11 @@ SegmentMp3Codec _fakeCodec() => SegmentMp3Codec(
   ),
 );
 
+/// Stands in for a build whose LAME library is missing (iOS keeps the
+/// framework out of Git, so a build without it is a real case).
+SegmentMp3Codec _missingLibrary() =>
+    throw ArgumentError('Failed to load dynamic library lame_enc_ffi');
+
 Uint8List _wav(int firstSample) => WavWriter.pcm16ToBytes(
   samples: Int16List.fromList([firstSample, 0, 0]),
   sampleRate: 24000,
@@ -90,4 +95,22 @@ void main() {
       throwsA(isA<StateError>()),
     );
   });
+
+  test(
+    'a codec that cannot be made fails the spawn instead of hanging',
+    () async {
+      await expectLater(
+        SegmentAudioWorker.spawn(
+          createCodec: _missingLibrary,
+        ).timeout(const Duration(seconds: 5)),
+        throwsA(
+          isA<SegmentAudioUnavailableException>().having(
+            (e) => e.toString(),
+            'message',
+            contains('lame_enc_ffi'),
+          ),
+        ),
+      );
+    },
+  );
 }
