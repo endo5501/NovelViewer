@@ -168,6 +168,13 @@ class TtsAudioDatabase {
       );
     }
     if (oldVersion < 5) {
+      // The tables are already there when this file was v5 before an older
+      // build wrote version 4 back over it (it has no onDowngrade). Whatever
+      // they hold may be stale: that build changed audio without forgetting
+      // the Drive MP3 behind it. Start them afresh; the episodes then count
+      // as never exchanged, which only costs a confirmation.
+      await db.execute('DROP TABLE IF EXISTS tts_drive_baselines');
+      await db.execute('DROP TABLE IF EXISTS tts_segment_drive_audio');
       await _createDriveRecordTables(db);
     }
   }
