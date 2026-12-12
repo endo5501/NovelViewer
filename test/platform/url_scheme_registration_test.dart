@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/text_download/domain/download_request.dart';
 
+import 'ios_runner_build_settings.dart';
+
 /// Drift guard for the `novelviewer` URL scheme registration.
 ///
 /// The registration lives in platform configuration rather than Dart, so
@@ -40,11 +42,39 @@ void main() {
     // The registration and the parser have to name the same scheme, and the
     // share extension planned for later will name it a third time. A rename
     // that reaches only one of them is silent.
-    test('iOS registers the scheme the parser accepts', () {
-      expect(
-        registeredSchemes(read('ios/Runner/Info.plist')),
-        contains(downloadRequestScheme),
+    // On iOS the scheme comes from a build setting: only the reader's app, the
+    // Release build, answers to it. The measurement app that debug and profile
+    // builds install as registers a scheme of its own, so a shared link never
+    // lands there (openspec change ios-measurement-separate-app).
+    Map<String, Map<String, String>> iosConfigs() =>
+        runnerBuildSettings(read('ios/Runner.xcodeproj/project.pbxproj'));
+
+    List<String> iosSchemes(String configuration) {
+      final settings = iosConfigs()[configuration];
+      expect(settings, isNotNull, reason: 'Runner has no $configuration');
+      return registeredSchemes(
+        resolveBuildSettings(read('ios/Runner/Info.plist'), settings!),
       );
+    }
+
+    test('iOS registers the scheme the parser accepts', () {
+      expect(iosSchemes('Release'), contains(downloadRequestScheme));
+    });
+
+    test('the iOS measurement app registers its own scheme instead', () {
+      for (final configuration in ['Debug', 'Profile']) {
+        final schemes = iosSchemes(configuration);
+        expect(
+          schemes,
+          contains('$downloadRequestScheme-measure'),
+          reason: configuration,
+        );
+        expect(
+          schemes,
+          isNot(contains(downloadRequestScheme)),
+          reason: configuration,
+        );
+      }
     });
 
     test('macOS registers the scheme the parser accepts', () {

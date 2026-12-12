@@ -11,15 +11,16 @@
 // through the app's own providers) and downloaded there with the app's own
 // downloader when missing.
 //
-// Run with flutter drive. Neither a device nor the simulator keeps the app's
-// data after a run (see test_driver/), so the model is downloaded each time,
-// and on a device the reader's own data goes too:
+// Run with flutter drive. It installs the measurement app, never the reader's
+// (see test_driver/). On a device, scripts/measure_ios.sh runs a profile drive
+// with --keep-app-running, which keeps the measurement app and the model for
+// the next run:
 //   simulator:
 //     fvm flutter drive --driver=test_driver/integration_test.dart \
 //       --target=integration_test/piper_ios_synthesis_test.dart -d <simulator>
-//   device (needs profile mode, see test_driver/):
-//     fvm flutter drive --profile --driver=test_driver/integration_test.dart \
-//       --target=integration_test/piper_ios_synthesis_test.dart -d <device UDID>
+//   device:
+//     scripts/measure_ios.sh integration_test/piper_ios_synthesis_test.dart \
+//       -d <device UDID>
 //
 // Result: build/integration_response_data.json on the host, and
 // Documents/benchmarks/piper_ios_<timestamp>.json on the device.
