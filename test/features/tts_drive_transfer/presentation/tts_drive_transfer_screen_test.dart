@@ -575,6 +575,13 @@ void main() {
       return transfers;
     }
 
+    /// What the barrier, Escape and the system back gesture do.
+    Future<void> back(WidgetTester tester) async {
+      await Navigator.of(
+        tester.element(find.byType(TtsDriveTransferView)),
+      ).maybePop();
+    }
+
     Future<void> finish(WidgetTester tester, _FakeTransfers transfers) async {
       transfers.holdBatch!.complete(
         const BatchOutcome(
@@ -606,12 +613,13 @@ void main() {
         isNull,
       );
       await tester.tap(close, warnIfMissed: false);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      await back(tester);
+      // The progress bar animates while the transfer runs: no settling.
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(TtsDriveTransferView), findsOneWidget);
 
       await finish(tester, transfers);
-      await tester.binding.handlePopRoute();
+      await back(tester);
       await tester.pumpAndSettle();
       expect(find.byType(TtsDriveTransferView), findsNothing);
     });
@@ -621,12 +629,12 @@ void main() {
     ) async {
       final transfers = await openThroughEntry(tester, width: 400);
 
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      await back(tester);
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(TtsDriveTransferView), findsOneWidget);
 
       await finish(tester, transfers);
-      await tester.binding.handlePopRoute();
+      await back(tester);
       await tester.pumpAndSettle();
       expect(find.byType(TtsDriveTransferView), findsNothing);
     });
