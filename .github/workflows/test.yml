@@ -31,6 +31,14 @@ jobs:
         with:
           submodules: recursive
 
+      # windows-2025-vs2026 20261207.335 dropped unzip (Git for Windows stopped
+      # shipping it; actions/runner-images#15504), and subosito/flutter-action's
+      # setup.sh needs it to extract the SDK on a cache miss. Remove once
+      # subosito/flutter-action#409 (tar.exe fallback) ships in v2.
+      - name: Install unzip
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
