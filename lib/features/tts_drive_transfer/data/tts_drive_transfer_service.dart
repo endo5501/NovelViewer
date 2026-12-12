@@ -464,6 +464,7 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
       int? sampleCount;
       int? encoderDelay;
       int? bytes;
+      int? sampleRate;
       if (s.hasAudio) {
         final known = local.driveAudio[s.segmentIndex];
         final reuse = known == null ? null : onDrive[known];
@@ -472,15 +473,18 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
           sampleCount = reuse.sampleCount;
           encoderDelay = reuse.encoderDelay;
           bytes = reuse.bytes;
+          sampleRate = reuse.sampleRate ?? current!.sampleRate;
         } else {
           final wav = (await _repository.getSegmentByIndex(
             local.episodeId,
             s.segmentIndex,
           )).audioData!;
-          final sampleRate = await _sampleRateOf(fileName);
+          // The segment's own rate: one made again with another engine
+          // keeps that engine's rate, not the episode's.
+          final rate = sampleRate = wavSampleRate(wav);
           // Per segment, so an export waits for one segment at most.
           final encoded = await _encoderLock.run(
-            () => _codec.encode(wav, sampleRate: sampleRate),
+            () => _codec.encode(wav, sampleRate: rate),
           );
           audio = encoded.sha256;
           sampleCount = encoded.sampleCount;
@@ -502,6 +506,7 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
           sampleCount: sampleCount,
           encoderDelay: encoderDelay,
           bytes: bytes,
+          sampleRate: sampleRate,
         ),
       );
     }
@@ -542,19 +547,27 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
     );
     await _writeManifest(episode, manifestFiles, manifest);
 
-    // The write is final from here on.
+    // The write is final from here on: record it before any cleanup, which
+    // is best-effort and must not turn a replaced version into a failure.
     await _repository.saveDriveExchange(
       local.episodeId,
       baseline: _baselineOf(manifest),
       segmentAudio: _segmentAudioOf(manifest),
     );
-    final referenced = {for (final s in segments) ?s.audio};
-    final keep = {...newIds};
-    for (final file in audioFiles) {
-      final hash = TtsDriveNames.parseAudio(file.name)!.hash;
-      if (!referenced.contains(hash) && !keep.contains(file.id)) {
-        await _drive.delete(file.id);
+    try {
+      for (final duplicate in manifestFiles.skip(1)) {
+        await _drive.delete(duplicate.id);
       }
+      final referenced = {for (final s in segments) ?s.audio};
+      final keep = {...newIds};
+      for (final file in audioFiles) {
+        final hash = TtsDriveNames.parseAudio(file.name)!.hash;
+        if (!referenced.contains(hash) && !keep.contains(file.id)) {
+          await _drive.delete(file.id);
+        }
+      }
+    } catch (e, st) {
+      _log.warning('Cleanup after writing episode $episode failed', e, st);
     }
   }
 
@@ -571,8 +584,8 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
           .where((f) => TtsDriveNames.parseManifest(f.name)!.episode == episode)
           .toList();
 
-  /// Writes [manifest] over the episode's manifest, and removes any
-  /// duplicate a retried create left behind.
+  /// Writes [manifest] over the episode's manifest, or creates it. A
+  /// duplicate a retried create left behind is removed by the caller.
   Future<void> _writeManifest(
     int episode,
     List<DriveFile> existing,
@@ -595,9 +608,6 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
       mimeType: _manifestMime,
       appProperties: properties,
     );
-    for (final duplicate in existing.skip(1)) {
-      await _drive.delete(duplicate.id);
-    }
   }
 
   // --- read -----------------------------------------------------------------
@@ -695,7 +705,7 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
         final s = byIndex[index]!;
         return _codec.decodeToWav(
           mp3,
-          sampleRate: manifest.sampleRate,
+          sampleRate: s.sampleRate ?? manifest.sampleRate,
           sampleCount: s.sampleCount!,
           encoderDelay: s.encoderDelay!,
         );

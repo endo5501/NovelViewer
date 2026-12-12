@@ -16,6 +16,10 @@ typedef Mp3PcmEncoder =
       required int bitrateKbps,
     });
 
+/// The sample rate in a 44-byte-header PCM WAV, as `WavWriter` writes it.
+int wavSampleRate(Uint8List wav) =>
+    ByteData.sublistView(wav).getUint32(24, Endian.little);
+
 /// Decodes a complete MP3 file held in memory.
 typedef Mp3BytesDecoder = DecodedMp3 Function(Uint8List mp3);
 

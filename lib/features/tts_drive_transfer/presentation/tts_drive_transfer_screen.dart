@@ -84,6 +84,10 @@ class _TtsDriveTransferViewState extends ConsumerState<TtsDriveTransferView> {
   final _selected = <int>{};
 
   bool _running = false;
+
+  /// Between a press and the transfer starting (the overwrite check and its
+  /// dialog): a second press must not start a second batch alongside.
+  bool _starting = false;
   TransferProgress? _progress;
   TransferCancelToken? _cancel;
   List<String> _messages = const [];
@@ -128,6 +132,7 @@ class _TtsDriveTransferViewState extends ConsumerState<TtsDriveTransferView> {
 
   bool get _canOperate =>
       !_running &&
+      !_starting &&
       _transfers != null &&
       ref.watch(ttsDriveAccessProvider) == TtsDriveAccess.signedIn;
 
@@ -137,34 +142,25 @@ class _TtsDriveTransferViewState extends ConsumerState<TtsDriveTransferView> {
     TransferDirection direction,
     List<int> episodes,
   ) async {
+    if (_starting || _running) return;
     final transfers = _transfers!;
-    var targets = episodes;
-    final confirmations = await transfers.confirmationsFor(direction, episodes);
-    if (!mounted) return;
-    if (confirmations.isNotEmpty) {
-      final choice = await showDialog<_ConfirmChoice>(
-        context: context,
-        builder: (_) => _OverwriteDialog(
-          direction: direction,
-          confirmations: confirmations,
-          formatTime: _formatTime,
-        ),
-      );
-      if (!mounted) return;
-      switch (choice) {
-        case _ConfirmChoice.overwrite:
-          break;
-        case _ConfirmChoice.skip:
-          final asked = {for (final c in confirmations) c.episode};
-          targets = [
-            for (final e in episodes)
-              if (!asked.contains(e)) e,
-          ];
-        case null:
-          return;
+    setState(() => _starting = true);
+    final List<int> targets;
+    try {
+      final chosen = await _confirmTargets(transfers, direction, episodes);
+      if (chosen == null || chosen.isEmpty || !mounted) return;
+      targets = chosen;
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _messages = [_reason(AppLocalizations.of(context)!, e)];
+          _messageIsError = true;
+        });
       }
+      return;
+    } finally {
+      if (mounted) setState(() => _starting = false);
     }
-    if (targets.isEmpty) return;
 
     final cancel = TransferCancelToken();
     setState(() {
@@ -190,6 +186,42 @@ class _TtsDriveTransferViewState extends ConsumerState<TtsDriveTransferView> {
       _selected.removeAll(outcome.done);
     });
     await _load();
+  }
+
+  /// [episodes] less those the reader chose to leave out after the overwrite
+  /// check, or null when they called it off.
+  Future<List<int>?> _confirmTargets(
+    TtsDriveNovelTransfers transfers,
+    TransferDirection direction,
+    List<int> episodes,
+  ) async {
+    var targets = episodes;
+    final confirmations = await transfers.confirmationsFor(direction, episodes);
+    if (!mounted) return null;
+    if (confirmations.isNotEmpty) {
+      final choice = await showDialog<_ConfirmChoice>(
+        context: context,
+        builder: (_) => _OverwriteDialog(
+          direction: direction,
+          confirmations: confirmations,
+          formatTime: _formatTime,
+        ),
+      );
+      if (!mounted) return null;
+      switch (choice) {
+        case _ConfirmChoice.overwrite:
+          break;
+        case _ConfirmChoice.skip:
+          final asked = {for (final c in confirmations) c.episode};
+          targets = [
+            for (final e in episodes)
+              if (!asked.contains(e)) e,
+          ];
+        case null:
+          return null;
+      }
+    }
+    return targets;
   }
 
   Future<void> _deleteSelected(List<int> episodes) async {

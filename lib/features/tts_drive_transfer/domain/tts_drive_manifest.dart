@@ -37,6 +37,11 @@ class TtsDriveManifestSegment {
   /// Size of the MP3.
   final int? bytes;
 
+  /// The rate of this segment's audio, when it has audio. A segment made
+  /// again with another engine keeps that engine's rate, so it can differ
+  /// from the episode's [TtsDriveManifest.sampleRate].
+  final int? sampleRate;
+
   const TtsDriveManifestSegment({
     required this.index,
     required this.text,
@@ -49,6 +54,7 @@ class TtsDriveManifestSegment {
     required this.sampleCount,
     required this.encoderDelay,
     required this.bytes,
+    this.sampleRate,
   });
 
   Map<String, Object?> toJson() => {
@@ -63,6 +69,7 @@ class TtsDriveManifestSegment {
     'sampleCount': sampleCount,
     'encoderDelay': encoderDelay,
     'bytes': bytes,
+    'sampleRate': sampleRate,
   };
 
   factory TtsDriveManifestSegment.fromJson(Map<String, Object?> json) =>
@@ -78,6 +85,7 @@ class TtsDriveManifestSegment {
         sampleCount: json['sampleCount'] as int?,
         encoderDelay: json['encoderDelay'] as int?,
         bytes: json['bytes'] as int?,
+        sampleRate: json['sampleRate'] as int?,
       );
 
   @override
@@ -93,7 +101,8 @@ class TtsDriveManifestSegment {
       other.audio == audio &&
       other.sampleCount == sampleCount &&
       other.encoderDelay == encoderDelay &&
-      other.bytes == bytes;
+      other.bytes == bytes &&
+      other.sampleRate == sampleRate;
 
   @override
   int get hashCode => Object.hash(
@@ -108,6 +117,7 @@ class TtsDriveManifestSegment {
     sampleCount,
     encoderDelay,
     bytes,
+    sampleRate,
   );
 }
 
