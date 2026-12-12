@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:novel_viewer/features/novel_metadata_db/domain/novel_metadata.dart';
@@ -92,10 +93,13 @@ NovelMetadata _local(String folderName, String title) => NovelMetadata(
 
 late List<String> _opened;
 
-List<Override> _overrides(_FakeLibrary library) {
+List<Override> _overrides(
+  _FakeLibrary library, {
+  TtsDriveAccess access = TtsDriveAccess.signedIn,
+}) {
   _opened = [];
   return [
-    ttsDriveAccessProvider.overrideWithValue(TtsDriveAccess.signedIn),
+    ttsDriveAccessProvider.overrideWithValue(access),
     ttsDriveLibraryProvider.overrideWithValue(library),
     allNovelsProvider.overrideWith((ref) => [_local('narou_a', '手元の小説')]),
     ttsDriveNovelFolderProvider.overrideWithValue(
@@ -203,8 +207,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            ..._overrides(library),
-            ttsDriveAccessProvider.overrideWithValue(access),
+            ..._overrides(library, access: access),
             syncAccountStateProvider.overrideWithValue(account),
             syncRunStatusProvider.overrideWithValue(const SyncRunStatus()),
             syncAccountActionsProvider.overrideWithValue(_NoActions()),
