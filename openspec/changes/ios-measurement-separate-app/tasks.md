@@ -27,7 +27,7 @@
 - [x] 5.1 `scripts/test/measure_ios_test.sh` を先に書く。`scripts/measure_ios.sh` を一時ディレクトリの偽のプロジェクトにコピーし、スタブの `fvm` で実行する。確かめるのは次のこと。`Generated.xcconfig` の `CONFIGURATION_BUILD_DIR` の行だけが消え、ほかの行は残る。`build/ios/iphoneos/Runner.app` が消える。fvm に `flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart --target=<テスト>` と、残りの引数（`-d`・`--dart-define`）がそのまま渡る。`--release`・`--debug`・`--no-keep-app-running` を渡すと、片付けもせず fvm も呼ばずに失敗する。引数が無ければ使い方を出して失敗する。スクリプトが無い状態でテストが失敗することを確かめ、コミットする。
 - [x] 5.2 `scripts/measure_ios.sh` を実装し、5.1 のテストが通ることを確かめる。
 - [x] 5.3 `docs/ios.md`・各計測テストの冒頭コメント・`test_driver/integration_test.dart`・`.claude/CLAUDE.md` の実機の計測コマンドを `scripts/measure_ios.sh` に置き換える。「止まったあとは `fvm flutter clean`」の説明は、スクリプトが毎回片付けることに改める。`grep -rn "flutter drive --profile" docs integration_test test_driver .claude/CLAUDE.md` で、実機の直接のコマンドが残っていないことを確かめる。
-- [ ] 5.4 ユーザーに確認してから、iPad で `scripts/measure_ios.sh integration_test/ios_device_kind_test.dart -d <UDID> --dart-define=EXPECTED_IOS_DEVICE_KIND=pad` を実行し、通ることを確かめる。
+- [x] 5.4 ユーザーに確認してから、iPad で `scripts/measure_ios.sh integration_test/ios_device_kind_test.dart -d <UDID> --dart-define=EXPECTED_IOS_DEVICE_KIND=pad` を実行し、通ることを確かめる。
 
 ## 6. 最終確認
 
