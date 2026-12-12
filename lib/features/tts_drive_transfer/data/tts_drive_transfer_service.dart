@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../progress_sync/data/drive_app_data_client.dart';
+import '../../tts/data/lame_encoder_lock.dart';
 import '../../tts/data/tts_audio_repository.dart';
 import '../../tts/domain/tts_drive_baseline.dart';
 import '../../tts/domain/tts_episode_status.dart';
@@ -138,8 +139,10 @@ class TtsDriveTransferService {
     void Function(String fileName)? onEpisodePulled,
     DateTime Function()? now,
     String Function()? newVersionId,
+    LameEncoderLock? encoderLock,
     this.bitrateKbps = defaultSegmentBitrateKbps,
   }) : _drive = drive,
+       _encoderLock = encoderLock ?? lameEncoderLock,
        _codec = codec,
        _repository = repository,
        _index = index,
@@ -162,6 +165,7 @@ class TtsDriveTransferService {
   final void Function(String fileName)? _onEpisodePulled;
   final DateTime Function() _now;
   final String Function() _newVersionId;
+  final LameEncoderLock _encoderLock;
 
   static const _manifestMime = 'application/json';
   static const _audioMime = 'audio/mpeg';
@@ -339,7 +343,7 @@ class TtsDriveTransferService {
         return _outcome(done, skipped, cancelled: true);
       }
       try {
-        final progress = (int filesDone, int filesTotal) =>
+        void progress(int filesDone, int filesTotal) =>
             report(episode, filesDone, filesTotal);
         switch (direction) {
           case TransferDirection.push:
@@ -445,9 +449,10 @@ class TtsDriveTransferService {
             local.episodeId,
             s.segmentIndex,
           )).audioData!;
-          final encoded = await _codec.encode(
-            wav,
-            sampleRate: await _sampleRateOf(fileName),
+          final sampleRate = await _sampleRateOf(fileName);
+          // Per segment, so an export waits for one segment at most.
+          final encoded = await _encoderLock.run(
+            () => _codec.encode(wav, sampleRate: sampleRate),
           );
           audio = encoded.sha256;
           sampleCount = encoded.sampleCount;
