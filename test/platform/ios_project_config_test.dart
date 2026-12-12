@@ -28,7 +28,9 @@ void main() {
   String read(String path) {
     final file = File(path);
     expect(file.existsSync(), isTrue, reason: '$path must exist');
-    return file.readAsStringSync();
+    // A Windows checkout (core.autocrlf=true, as on the CI runner) has CRLF
+    // endings; the expectations below are written with LF.
+    return file.readAsStringSync().replaceAll('\r\n', '\n');
   }
 
   /// Runs `git` with [args], or returns null when git is unavailable — a
