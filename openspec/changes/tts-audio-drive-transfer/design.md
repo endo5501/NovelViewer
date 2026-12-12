@@ -56,10 +56,12 @@ tts-audio-<novelId>-<episode>-<sha256>.mp3            文ごとの音声
     { "index": 0, "text": "…", "textOffset": 0, "textLength": 20,
       "skip": false, "memo": null, "refWav": "voice_a.wav",
       "audio": "<sha256>", "sampleCount": 48213, "encoderDelay": 2257,
-      "bytes": 3904 }
+      "bytes": 3904, "sampleRate": 48000 }
   ]
 }
 ```
+
+文ごとの `sampleRate` は、その文の WAV のヘッダーにあるレートである。文を作り直したときの WAV は、そのときのエンジンのレートで保存されるので、1 話の中で文ごとにレートが違うことがある（話の `sampleRate` は話を作ったときの値）。書き込みでは文ごとのレートで MP3 にし、読み出しでは文ごとのレートで WAV に戻す。
 
 目録ファイルの `appProperties` には、検索のための `ttsKind`・`ttsNovel`・`ttsEpisode` に加えて、一覧の表示と状態の判定に要る値を置く: `textHash`、`versionId`、`writtenBy`、`writtenAt`、`totalBytes`、`segments`、`title`（UTF-8 で収まる長さに切り詰める）。
 
