@@ -25,50 +25,29 @@ Future<void> showTtsDriveTransferScreen(
     width: MediaQuery.sizeOf(context).width,
     breakpoint: ref.read(shellBreakpointProvider),
   );
-  final view = TtsDriveTransferView(folderPath: folderPath, title: title);
   if (layout == ShellLayout.narrow) {
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => Scaffold(
           appBar: AppBar(title: Text(title ?? l10n.ttsDrive_screenTitle)),
-          body: SafeArea(child: view),
+          body: SafeArea(
+            child: TtsDriveTransferView(folderPath: folderPath, title: title),
+          ),
         ),
       ),
     );
   }
   return showDialog<void>(
     context: context,
-    builder: (dialogContext) => Dialog(
+    builder: (_) => Dialog(
       child: SizedBox(
         width: 680,
         height: 620,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title == null
-                          ? l10n.ttsDrive_screenTitle
-                          : '${l10n.ttsDrive_screenTitle}: $title',
-                      style: Theme.of(dialogContext).textTheme.titleMedium,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: l10n.ttsDrive_close,
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(child: view),
-          ],
+        child: TtsDriveTransferView(
+          folderPath: folderPath,
+          title: title,
+          showHeader: true,
         ),
       ),
     ),
@@ -84,10 +63,14 @@ class TtsDriveTransferView extends ConsumerStatefulWidget {
     super.key,
     required this.folderPath,
     required this.title,
+    this.showHeader = false,
   });
 
   final String folderPath;
   final String? title;
+
+  /// Draws the title and a close button, for the dialog form.
+  final bool showHeader;
 
   @override
   ConsumerState<TtsDriveTransferView> createState() =>
@@ -324,40 +307,69 @@ class _TtsDriveTransferViewState extends ConsumerState<TtsDriveTransferView> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (access == TtsDriveAccess.needsReauth)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                l10n.ttsDrive_needsReauth,
-                style: TextStyle(color: theme.colorScheme.error),
+    // A transfer left running behind a closed screen would record Drive
+    // hashes from its starting snapshot over audio regenerated meanwhile, so
+    // the screen stays until it ends (cancel is the way out).
+    return PopScope(
+      canPop: !_running,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.showHeader) _header(l10n, theme),
+            if (access == TtsDriveAccess.needsReauth)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  l10n.ttsDrive_needsReauth,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
               ),
-            ),
-          if (_messages.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final message in _messages)
-                    Text(
-                      message,
-                      style: _messageIsError
-                          ? TextStyle(color: theme.colorScheme.error)
-                          : null,
-                    ),
-                ],
+            if (_messages.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final message in _messages)
+                      Text(
+                        message,
+                        style: _messageIsError
+                            ? TextStyle(color: theme.colorScheme.error)
+                            : null,
+                      ),
+                  ],
+                ),
               ),
-            ),
-          Expanded(child: body),
-          const Divider(),
-          if (_running) _progressPanel(l10n) else _actions(l10n),
-        ],
+            Expanded(child: body),
+            const Divider(),
+            if (_running) _progressPanel(l10n) else _actions(l10n),
+          ],
+        ),
       ),
+    );
+  }
+
+  Widget _header(AppLocalizations l10n, ThemeData theme) {
+    final title = widget.title;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title == null
+                ? l10n.ttsDrive_screenTitle
+                : '${l10n.ttsDrive_screenTitle}: $title',
+            style: theme.textTheme.titleMedium,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        IconButton(
+          tooltip: l10n.ttsDrive_close,
+          icon: const Icon(Icons.close),
+          onPressed: _running ? null : () => Navigator.of(context).pop(),
+        ),
+      ],
     );
   }
 

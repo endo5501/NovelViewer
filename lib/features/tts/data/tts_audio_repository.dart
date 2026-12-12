@@ -272,7 +272,8 @@ class TtsAudioRepository {
   /// A segment with [DriveSegmentWrite.keepAudio] keeps the audio it has
   /// here; any other gets [newAudio] for its index (null for none), which is
   /// awaited inside the transaction so a whole episode's WAVs are never held
-  /// at once.
+  /// at once. [beforeCommit] runs last inside the transaction; throwing from
+  /// it rolls the whole version back (a cancel during decoding).
   Future<int> applyDriveVersion({
     required String fileName,
     required int sampleRate,
@@ -282,6 +283,7 @@ class TtsAudioRepository {
     required Future<Uint8List?> Function(int segmentIndex) newAudio,
     required TtsDriveBaseline baseline,
     required Map<int, String> segmentAudio,
+    void Function()? beforeCommit,
   }) async {
     final db = await _database.database;
     return db.transaction((txn) async {
@@ -371,6 +373,7 @@ class TtsAudioRepository {
         baseline: baseline,
         segmentAudio: segmentAudio,
       );
+      beforeCommit?.call();
       return episodeId;
     });
   }

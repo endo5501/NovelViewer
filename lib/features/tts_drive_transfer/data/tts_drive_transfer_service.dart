@@ -689,6 +689,7 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
           ),
       ],
       newAudio: (index) async {
+        cancel?.throwIfCancelled();
         final mp3 = mp3s[index];
         if (mp3 == null) return null;
         final s = byIndex[index]!;
@@ -701,6 +702,9 @@ class TtsDriveTransferService implements TtsDriveNovelTransfers {
       },
       baseline: _baselineOf(manifest),
       segmentAudio: _segmentAudioOf(manifest),
+      // Decoding takes a while on a long episode; a cancel during it must
+      // leave this device as it was.
+      beforeCommit: cancel?.throwIfCancelled,
     );
     _onEpisodePulled?.call(fileName);
   }
