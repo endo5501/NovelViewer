@@ -45,9 +45,8 @@ iPhone では縦向きだけで動きます。端末を横に倒しても画面�
 **オンデバイスモデルの計測テスト:** iPhone 16（iOS 27.0.1）のモデルは、スキーマ制約付きで答えるとき、要約を書いたあと文字列を `」}` で閉じたつもりになり、そのまま応答上限まで書き続けることがあります（macOS 27.0.1 と iPadOS 26.6.2 では起きません）。`integration_test/on_device_llm_runaway_test.dart` は、この不具合が出た最終要約のプロンプトを、アプリと同じプラグイン経由で端末のモデルに渡します。そして、制約付き（5回）・スキーマなし（greedy / 既定のサンプリング）・アプリのクライアント経由のそれぞれについて、回答の先頭と末尾、長さ、暴走したかどうか、所要時間を記録します。Apple Intelligence が有効な端末が必要です。実機の前提（Rosetta、ローカルネットワークの許可、profile ビルド）は、Piper の合成テスト（[5. 読み上げ（TTS）のネイティブライブラリ](#5-読み上げttsのネイティブライブラリ)）と同じです。
 
 ```bash
-# 実機（profile ビルドが必須）
-fvm flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart \
-  --target=integration_test/on_device_llm_runaway_test.dart -d <デバイス ID>
+# 実機（profile ビルドの drive を scripts/measure_ios.sh が実行する）
+scripts/measure_ios.sh integration_test/on_device_llm_runaway_test.dart -d <デバイス ID>
 
 # macOS（比較用）
 fvm flutter drive --driver=test_driver/integration_test.dart \
@@ -172,15 +171,14 @@ scripts/test/verify_piper_ios.sh     # 成果物の検証
 fvm flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/piper_ios_synthesis_test.dart -d <Simulator の UDID>
 
-# 実機（profile ビルドが必須。`fvm flutter devices` が表示する ID を指定）
-fvm flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart \
-  --target=integration_test/piper_ios_synthesis_test.dart -d <デバイス ID>
+# 実機（profile ビルドの drive を scripts/measure_ios.sh が実行する。`fvm flutter devices` が表示する ID を指定）
+scripts/measure_ios.sh integration_test/piper_ios_synthesis_test.dart -d <デバイス ID>
 ```
 
 - 実機で実行するには、Mac に Rosetta（`sudo softwareupdate --install-rosetta --agree-to-license`）と、ターミナルへのローカルネットワークの許可（システム設定 > プライバシーとセキュリティ > ローカルネットワーク）が必要です。Flutter が USB 接続に使う `iproxy` が Intel 用のバイナリのためです。
 - 実機では `flutter test` は使えません。debug ビルド（JIT）は、iPadOS 26 ではデバッガ無しだと起動直後に終了します。
 - 計測結果はホストの `build/integration_response_data.json` と、端末の `Documents/benchmarks/piper_ios_<日時>.json` に出力されます。
-- テストは計測用のアプリ（NV Measure）として入るので、普段使いのアプリとそのデータには触れません。実機では `--keep-app-running` を付けて、計測用のアプリとモデルを次の計測のために残します。付けないと、実行が終わったときに `flutter drive` が計測用のアプリを削除し、次はモデルを取得し直します（[8. 計測用のアプリ](#8-計測用のアプリ)）。
+- テストは計測用のアプリ（NV Measure）として入るので、普段使いのアプリとそのデータには触れません。実機では `scripts/measure_ios.sh` が `--keep-app-running` を付けるので、計測用のアプリとモデルは次の計測のために残ります（[8. 計測用のアプリ](#8-計測用のアプリ)）。
 
 ### 6. speech.cpp による Irodori-TTS
 
@@ -199,9 +197,8 @@ scripts/test/verify_speech_ios.sh    # 成果物の検証
 量子化は `--dart-define=SPEECH_CPP_VARIANT=` で1つずつ選び、`q4_k` → `q8_0` → `f16` の順に実行します。1回の実行で1つだけ計測するのは、ピークメモリがプロセスの中で前の計測に引きずられないようにするためです。小さいものから実行すれば、大きいものがメモリ不足で強制終了されても、それまでの結果は残ります。
 
 ```bash
-fvm flutter drive --profile --keep-app-running --driver=test_driver/integration_test.dart \
-  --target=integration_test/speech_cpp_ios_test.dart \
-  --dart-define=SPEECH_CPP_VARIANT=q4_k -d <デバイス ID>
+scripts/measure_ios.sh integration_test/speech_cpp_ios_test.dart \
+  -d <デバイス ID> --dart-define=SPEECH_CPP_VARIANT=q4_k
 ```
 
 - 実機の前提（Rosetta、ローカルネットワークの許可、profile ビルド）は Piper の合成テストと同じです。
@@ -245,7 +242,7 @@ debug と profile のビルドは、普段使いのアプリとは別の **計�
 
 - `flutter drive` は、実行が終わると自分が入れたアプリを削除します。debug / profile で実行すれば、削除されるのは計測用のアプリなので、普段使いのアプリの小説・設定・データベースは残ります。計測の前にバックアップを取る必要はありません。
 - **実機で `flutter drive --release`（や `flutter run --release`）は使わないでください。** release ビルドは普段使いのアプリと同じ ID なので、普段使いのアプリが置き換わり、drive の終了時にはデータごと削除されます。実機の計測は profile ビルドで行います。
-- 実機での計測には `--keep-app-running` を付けます。計測用のアプリと、そのアプリが取得したモデル、`Documents/benchmarks/` のレポートが端末に残るので、次の計測でモデルを取得し直さずに済みます。
+- 実機での計測は `scripts/measure_ios.sh <テスト> -d <デバイス ID> [--dart-define=...]` で実行します。中身は `fvm flutter drive --profile --keep-app-running` で、`--release`・`--debug`・`--no-keep-app-running` は受け付けません。`--keep-app-running` を付けるのは、計測用のアプリと、そのアプリが取得したモデル、`Documents/benchmarks/` のレポートを端末に残して、次の計測でモデルを取得し直さずに済むようにするためです。
 - 計測用のアプリは、Files アプリでも「NV Measure」として、普段使いのアプリとは別のフォルダに見えます。レポートや WAV はそこから取り出せます。
 - 端末の容量を空けるときは、計測用のアプリを削除します。モデルを残していると、数 GB になることがあります。
 
@@ -256,7 +253,7 @@ debug と profile のビルドは、普段使いのアプリとは別の **計�
 
 - 計測用のアプリでは、読書進捗の同期は使えません。iOS の OAuth クライアントは普段使いのバンドル ID に結びついているためです。
 - 新しい端末で初めて計測用のアプリをビルドすると、Xcode の自動署名が `com.endo5501.novelViewer.measure` の App ID とプロファイルを作ります。失敗したら、Xcode で Runner ターゲットの Signing & Capabilities を開いて登録してください。
-- `flutter drive` が途中で止まった（または止めた）あとは、次の実行の前に `fvm flutter clean` を実行してください。止まった実行が `ios/Flutter/Generated.xcconfig` に `CONFIGURATION_BUILD_DIR=build/ios/iphoneos` を残すと、次の drive はビルドした計測用のアプリではなく、`build/ios/iphoneos/Runner.app` に残っている古いビルド（release ビルドのこともある）を Xcode に起動させます。そのアプリは起動できないことが多く、`Installing and launching...` のあと `The Dart VM Service was not discovered` のまま進みません。起動できた場合でも、前のビルドのコードやビルドの設定（`--dart-define`）で計測が動きます（2026-12-12、Flutter 3.50.1 で確認）。
+- `scripts/measure_ios.sh` は、毎回 drive の前に、途中で止まった drive の残りを片付けます。止まった drive は `ios/Flutter/Generated.xcconfig` に `CONFIGURATION_BUILD_DIR=build/ios/iphoneos` を残します。すると次の drive は、ビルドした計測用のアプリではなく、`build/ios/iphoneos/Runner.app` に残っている古いビルドを Xcode に起動させます。それが `install_ios.sh` の release ビルドなら、普段使いのアプリに上書きでインストールされます。起動できないビルドなら、`Installing and launching...` のあと `The Dart VM Service was not discovered` のまま進みません（2026-12-12、Flutter 3.50.1 で確認）。スクリプトはこの行と `build/ios/iphoneos/Runner.app` を消してから drive を実行します。`flutter drive` を直接実行して止まったときは、次の前に `fvm flutter clean` を実行してください。
 - 分離が保たれていることは、`scripts/test/verify_ios_measurement_separation.sh` で確かめられます。`--static-only` ではビルド設定だけを、Simulator の UDID を渡すと、普段使いのアプリの代わりを入れた Simulator で `flutter drive` を実行し、代わりのアプリとそのデータが残ることを確かめます。実機には触れません。
 
 ## ライブラリの場所
