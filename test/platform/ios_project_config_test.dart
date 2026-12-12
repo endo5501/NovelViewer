@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'ios_runner_build_settings.dart';
+
 /// Drift guard for the iOS build configuration.
 ///
 /// Almost everything that makes the app run on an iPad and an iPhone lives in Xcode
@@ -55,6 +57,64 @@ void main() {
     ).firstMatch(plist);
     return match?.group(1);
   }
+
+  group('measurement app', () {
+    // `flutter drive` uninstalls the app it installed when a run ends. Debug
+    // and profile builds therefore carry a bundle ID of their own, so an
+    // on-device measurement removes the measurement app and never the reader's
+    // app and its novels (openspec change ios-measurement-separate-app).
+    const readerId = 'com.endo5501.novelViewer';
+    const measureId = 'com.endo5501.novelViewer.measure';
+
+    test(
+      'Runner has exactly the Debug, Profile and Release configurations',
+      () {
+        expect(runnerBuildSettings(pbxproj).keys.toSet(), {
+          'Debug',
+          'Profile',
+          'Release',
+        });
+      },
+    );
+
+    test('Release keeps the reader\'s bundle ID and name', () {
+      final release = runnerBuildSettings(pbxproj)['Release']!;
+      expect(release['PRODUCT_BUNDLE_IDENTIFIER'], readerId);
+      expect(
+        resolveBuildSettings(infoPlist, release),
+        contains(
+          '<key>CFBundleDisplayName</key>\n\t<string>Novel Viewer</string>',
+        ),
+      );
+    });
+
+    test('debug and profile builds are the measurement app', () {
+      for (final configuration in ['Debug', 'Profile']) {
+        final settings = runnerBuildSettings(pbxproj)[configuration]!;
+        expect(
+          settings['PRODUCT_BUNDLE_IDENTIFIER'],
+          measureId,
+          reason: configuration,
+        );
+        expect(
+          resolveBuildSettings(infoPlist, settings),
+          contains(
+            '<key>CFBundleDisplayName</key>\n\t<string>NV Measure</string>',
+          ),
+          reason: configuration,
+        );
+      }
+    });
+
+    test('Info.plist takes the bundle ID from the build configuration', () {
+      expect(
+        infoPlist,
+        contains(
+          '<key>CFBundleIdentifier</key>\n\t<string>\$(PRODUCT_BUNDLE_IDENTIFIER)</string>',
+        ),
+      );
+    });
+  });
 
   group('Files app exposure', () {
     // Without these two keys the library is sealed inside the sandbox: the
