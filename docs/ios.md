@@ -243,7 +243,8 @@ debug と profile のビルドは、普段使いのアプリとは別の **計�
 | release（`scripts/build_app.sh ios`、`scripts/install_ios.sh`） | `com.endo5501.novelViewer` | Novel Viewer | `novelviewer` |
 | debug / profile（`flutter drive`、`flutter run`） | `com.endo5501.novelViewer.measure` | NV Measure | `novelviewer-measure` |
 
-- `flutter drive` は、実行が終わると自分が入れたアプリを削除します。削除されるのは計測用のアプリなので、普段使いのアプリの小説・設定・データベースは残ります。計測の前にバックアップを取る必要はありません。
+- `flutter drive` は、実行が終わると自分が入れたアプリを削除します。debug / profile で実行すれば、削除されるのは計測用のアプリなので、普段使いのアプリの小説・設定・データベースは残ります。計測の前にバックアップを取る必要はありません。
+- **実機で `flutter drive --release`（や `flutter run --release`）は使わないでください。** release ビルドは普段使いのアプリと同じ ID なので、普段使いのアプリが置き換わり、drive の終了時にはデータごと削除されます。実機の計測は profile ビルドで行います。
 - 実機での計測には `--keep-app-running` を付けます。計測用のアプリと、そのアプリが取得したモデル、`Documents/benchmarks/` のレポートが端末に残るので、次の計測でモデルを取得し直さずに済みます。
 - 計測用のアプリは、Files アプリでも「NV Measure」として、普段使いのアプリとは別のフォルダに見えます。レポートや WAV はそこから取り出せます。
 - 端末の容量を空けるときは、計測用のアプリを削除します。モデルを残していると、数 GB になることがあります。

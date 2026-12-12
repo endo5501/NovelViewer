@@ -24,11 +24,18 @@ The measurement app SHALL show a display name different from the reader's app (`
 - **THEN** `CFBundleDisplayName` is `Novel Viewer` in the Release build and a different, non-empty name in the Profile build
 
 ### Requirement: The measurement app is documented
-The iOS documentation SHALL say that debug and profile builds, and so every `flutter drive` and `flutter run` on a device or simulator, install as the measurement app (`com.endo5501.novelViewer.measure`), so a measurement run needs no backup of the reader's data. It SHALL say that a device run is given `--keep-app-running` to keep the app and its models between runs, give the command that removes the app, and say that reading-progress sync is unavailable in it.
+The iOS documentation SHALL say that debug and profile builds, and so every debug or profile `flutter drive` and `flutter run`, install as the measurement app (`com.endo5501.novelViewer.measure`), so such a run needs no backup of the reader's data. It SHALL say that a device run is given `--keep-app-running` to keep the app and its models between runs, give the command that removes the app, and say that reading-progress sync is unavailable in it.
 
 #### Scenario: The measurement app is documented as separate
 - **WHEN** a developer reads the project's iOS build documentation
-- **THEN** it states that debug and profile builds install as the measurement app with its own bundle ID, that a measurement run leaves the reader's app and data untouched, how to remove the measurement app, and that reading-progress sync is unavailable in it
+- **THEN** it states that debug and profile builds install as the measurement app with its own bundle ID, that a debug or profile measurement run leaves the reader's app and data untouched, how to remove the measurement app, and that reading-progress sync is unavailable in it
+
+### Requirement: A release drive on a device is warned against
+A release build carries the reader's bundle ID, so `flutter drive --release` on a device installs over the reader's app and removes it, with its data, when the run ends. The iOS documentation SHALL warn against running `flutter drive` or `flutter run` with `--release` on a device, and SHALL say that device measurements run as profile builds.
+
+#### Scenario: The release-drive warning is discoverable
+- **WHEN** a developer reads the iOS documentation on the measurement app
+- **THEN** it warns that a `--release` drive on a device replaces and then removes the reader's app, and says to measure with profile builds
 
 ## MODIFIED Requirements
 
