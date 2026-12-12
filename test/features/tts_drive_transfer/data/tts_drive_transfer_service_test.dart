@@ -539,6 +539,24 @@ void main() {
     });
   });
 
+  group('deleting from Drive (5.6)', () {
+    test('chosen episodes leave Drive; audio here stays', () async {
+      await mac.generate(1, [1]);
+      await mac.generate(2, [2]);
+      await mac.service().runBatch(TransferDirection.push, [1, 2]);
+
+      await mac.service().deleteFromDrive([1]);
+
+      final rows = await mac.service().loadStatuses();
+      expect(rows[1]!.status.state, EpisodeTransferState.localOnly);
+      expect(rows[2]!.status.state, EpisodeTransferState.same);
+      expect(
+        drive.namesWhere((n) => n.contains('-1-') || n.endsWith('-1.json')),
+        isEmpty,
+      );
+    });
+  });
+
   group('statuses', () {
     test('every episode on either side is listed by number', () async {
       await mac.generate(1, [1]);
