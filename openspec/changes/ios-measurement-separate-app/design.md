@@ -45,7 +45,7 @@ Runner ターゲットの各構成の buildSettings に、`APP_DISPLAY_NAME` と
 
 ### D3: 実機の計測コマンドには `--keep-app-running` を付ける
 
-docs と各計測テストの冒頭コメントのコマンドに `--keep-app-running` を付ける。計測用のアプリと、その `Documents/models/` のモデル、`Documents/benchmarks/` のレポートが端末に残る。speech.cpp の計測テストは、モデルのファイルがすでにあってサイズが一致すれば取得せず、SHA-256 の照合だけを行う（`integration_test/speech_cpp_ios_test.dart`）。そのため、2回目以降は取得を省ける。Piper のテストも、モデルが揃っていればモデルの取得を省く（`integration_test/piper_ios_synthesis_test.dart`）。
+実機の計測では `flutter drive` に `--keep-app-running` を付ける。この flag は、計測の入口 `scripts/measure_ios.sh` が付ける（D6）。docs と各計測テストの冒頭コメントは、このスクリプトのコマンドを示す。計測用のアプリと、その `Documents/models/` のモデル、`Documents/benchmarks/` のレポートが端末に残る。speech.cpp の計測テストは、モデルのファイルがすでにあってサイズが一致すれば取得せず、SHA-256 の照合だけを行う（`integration_test/speech_cpp_ios_test.dart`）。そのため、2回目以降は取得を省ける。Piper のテストも、モデルが揃っていればモデルの取得を省く（`integration_test/piper_ios_synthesis_test.dart`）。
 
 - 容量を空けるときは `xcrun devicectl device uninstall app --device <UDID> com.endo5501.novelViewer.measure` を使う（Simulator では `xcrun simctl uninstall <UDID> com.endo5501.novelViewer.measure`）。docs に載せる。
 - flag を付け忘れても、消えるのは計測用のアプリだけである（D1）。この flag は利便のためのもので、安全のためのものではない。
@@ -90,5 +90,5 @@ docs と各計測テストの冒頭コメントのコマンドに `--keep-app-ru
 ## Migration Plan
 
 1. この変更の後、実機で最初に計測を実行する前に、release ビルドの普段使いのアプリが入っていることを確かめる（`devicectl device info apps --bundle-id com.endo5501.novelViewer`）。
-2. 最初の実機での計測は、念のため `install_ios.sh --backup` でバックアップを取ってから実行する。普段使いのアプリが残っていれば、以後はバックアップを省ける。
+2. 最初の実機での計測は、念のため普段使いのアプリのデータを Mac に取り出してから実行する。`xcrun devicectl device copy from --device <UDID> --domain-type appDataContainer --domain-identifier com.endo5501.novelViewer --source <Documents か Library> --destination <Mac のフォルダ>` を使う。`install_ios.sh --backup` はバックアップのあとにインストールまで行うので、バックアップだけを取る目的には使わない（`--no-build` と組み合わせると、`build/ios/iphoneos/Runner.app` をインストールしようとする）。普段使いのアプリが残っていれば、以後はバックアップを省ける。
 3. 戻すときは、pbxproj と `Info.plist` の変更を元に戻すだけでよい。端末に残った計測用のアプリは、D3 のコマンドで削除する。
