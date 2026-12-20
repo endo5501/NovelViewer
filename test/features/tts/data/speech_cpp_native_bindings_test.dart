@@ -143,12 +143,12 @@ void main() {
     final dylib = File(p.join('macos', 'Frameworks', 'libspeech_cpp.dylib'));
 
     test(
-      'is speech.cpp v0.15.0',
+      'is speech.cpp v0.20.0',
       () {
         final bindings = SpeechCppNativeBindings(
           DynamicLibrary.open(dylib.absolute.path),
         );
-        expect(bindings.version().toDartString(), '0.15.0');
+        expect(bindings.version().toDartString(), '0.20.0');
       },
       skip: Platform.isMacOS && dylib.existsSync()
           ? null
