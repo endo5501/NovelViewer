@@ -502,6 +502,144 @@ abstract class AppLocalizations {
   /// **'voicesフォルダを開く'**
   String get settings_openVoicesFolderTooltip;
 
+  /// No description provided for @settings_cleanVoiceTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'参照音声を整音'**
+  String get settings_cleanVoiceTooltip;
+
+  /// No description provided for @voiceCleanup_title.
+  ///
+  /// In ja, this message translates to:
+  /// **'参照音声の整音: {fileName}'**
+  String voiceCleanup_title(String fileName);
+
+  /// No description provided for @voiceCleanup_reduceNoise.
+  ///
+  /// In ja, this message translates to:
+  /// **'定常ノイズを除去'**
+  String get voiceCleanup_reduceNoise;
+
+  /// No description provided for @voiceCleanup_strengthLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'強さ'**
+  String get voiceCleanup_strengthLabel;
+
+  /// No description provided for @voiceCleanup_strengthWeak.
+  ///
+  /// In ja, this message translates to:
+  /// **'弱'**
+  String get voiceCleanup_strengthWeak;
+
+  /// No description provided for @voiceCleanup_strengthMedium.
+  ///
+  /// In ja, this message translates to:
+  /// **'中'**
+  String get voiceCleanup_strengthMedium;
+
+  /// No description provided for @voiceCleanup_strengthStrong.
+  ///
+  /// In ja, this message translates to:
+  /// **'強'**
+  String get voiceCleanup_strengthStrong;
+
+  /// No description provided for @voiceCleanup_removeClicks.
+  ///
+  /// In ja, this message translates to:
+  /// **'口の音（クリック）を除去'**
+  String get voiceCleanup_removeClicks;
+
+  /// No description provided for @voiceCleanup_trimSilence.
+  ///
+  /// In ja, this message translates to:
+  /// **'前後の無音をトリム'**
+  String get voiceCleanup_trimSilence;
+
+  /// No description provided for @voiceCleanup_processButton.
+  ///
+  /// In ja, this message translates to:
+  /// **'整音する'**
+  String get voiceCleanup_processButton;
+
+  /// No description provided for @voiceCleanup_processing.
+  ///
+  /// In ja, this message translates to:
+  /// **'整音中...'**
+  String get voiceCleanup_processing;
+
+  /// No description provided for @voiceCleanup_pauseNoise.
+  ///
+  /// In ja, this message translates to:
+  /// **'間のノイズ: {before} dB → {after} dB'**
+  String voiceCleanup_pauseNoise(String before, String after);
+
+  /// No description provided for @voiceCleanup_noiseNotEstimated.
+  ///
+  /// In ja, this message translates to:
+  /// **'間のノイズ: 推定できませんでした（静かな部分が見つからないため、ノイズ除去は行っていません）'**
+  String get voiceCleanup_noiseNotEstimated;
+
+  /// No description provided for @voiceCleanup_clicksRemoved.
+  ///
+  /// In ja, this message translates to:
+  /// **'除去したクリック: {count} 個'**
+  String voiceCleanup_clicksRemoved(int count);
+
+  /// No description provided for @voiceCleanup_length.
+  ///
+  /// In ja, this message translates to:
+  /// **'長さ: {before} 秒 → {after} 秒'**
+  String voiceCleanup_length(String before, String after);
+
+  /// No description provided for @voiceCleanup_playOriginal.
+  ///
+  /// In ja, this message translates to:
+  /// **'元の音声'**
+  String get voiceCleanup_playOriginal;
+
+  /// No description provided for @voiceCleanup_playProcessed.
+  ///
+  /// In ja, this message translates to:
+  /// **'整音後'**
+  String get voiceCleanup_playProcessed;
+
+  /// No description provided for @voiceCleanup_stopPlayback.
+  ///
+  /// In ja, this message translates to:
+  /// **'停止'**
+  String get voiceCleanup_stopPlayback;
+
+  /// No description provided for @voiceCleanup_optionsChanged.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定が変わりました。もう一度「整音する」を押してください'**
+  String get voiceCleanup_optionsChanged;
+
+  /// No description provided for @voiceCleanup_saveNameLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存名'**
+  String get voiceCleanup_saveNameLabel;
+
+  /// No description provided for @voiceCleanup_errorUnsupported.
+  ///
+  /// In ja, this message translates to:
+  /// **'{fileName} は整音できません: {reason}'**
+  String voiceCleanup_errorUnsupported(String fileName, String reason);
+
+  /// No description provided for @voiceCleanup_errorMp3Unavailable.
+  ///
+  /// In ja, this message translates to:
+  /// **'このビルドでは MP3 をデコードできないため、{fileName} は整音できません'**
+  String voiceCleanup_errorMp3Unavailable(String fileName);
+
+  /// No description provided for @voiceCleanup_errorUnreadable.
+  ///
+  /// In ja, this message translates to:
+  /// **'{fileName} を読み込めませんでした: {reason}'**
+  String voiceCleanup_errorUnreadable(String fileName, String reason);
+
   /// No description provided for @settings_dragAudioFilesHere.
   ///
   /// In ja, this message translates to:

@@ -226,6 +226,91 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_openVoicesFolderTooltip => 'Open voices folder';
 
   @override
+  String get settings_cleanVoiceTooltip => 'Clean up the reference voice';
+
+  @override
+  String voiceCleanup_title(String fileName) {
+    return 'Clean up reference voice: $fileName';
+  }
+
+  @override
+  String get voiceCleanup_reduceNoise => 'Reduce steady noise';
+
+  @override
+  String get voiceCleanup_strengthLabel => 'Strength';
+
+  @override
+  String get voiceCleanup_strengthWeak => 'Weak';
+
+  @override
+  String get voiceCleanup_strengthMedium => 'Medium';
+
+  @override
+  String get voiceCleanup_strengthStrong => 'Strong';
+
+  @override
+  String get voiceCleanup_removeClicks => 'Remove mouth clicks';
+
+  @override
+  String get voiceCleanup_trimSilence => 'Trim leading and trailing silence';
+
+  @override
+  String get voiceCleanup_processButton => 'Clean up';
+
+  @override
+  String get voiceCleanup_processing => 'Cleaning up...';
+
+  @override
+  String voiceCleanup_pauseNoise(String before, String after) {
+    return 'Noise in pauses: $before dB → $after dB';
+  }
+
+  @override
+  String get voiceCleanup_noiseNotEstimated =>
+      'Noise in pauses: could not be estimated (no quiet part was found, so noise was not reduced)';
+
+  @override
+  String voiceCleanup_clicksRemoved(int count) {
+    return 'Clicks removed: $count';
+  }
+
+  @override
+  String voiceCleanup_length(String before, String after) {
+    return 'Length: $before s → $after s';
+  }
+
+  @override
+  String get voiceCleanup_playOriginal => 'Original';
+
+  @override
+  String get voiceCleanup_playProcessed => 'Cleaned';
+
+  @override
+  String get voiceCleanup_stopPlayback => 'Stop';
+
+  @override
+  String get voiceCleanup_optionsChanged =>
+      'The settings changed. Press \"Clean up\" again.';
+
+  @override
+  String get voiceCleanup_saveNameLabel => 'Save as';
+
+  @override
+  String voiceCleanup_errorUnsupported(String fileName, String reason) {
+    return '$fileName cannot be cleaned up: $reason';
+  }
+
+  @override
+  String voiceCleanup_errorMp3Unavailable(String fileName) {
+    return '$fileName cannot be cleaned up: this build cannot decode MP3';
+  }
+
+  @override
+  String voiceCleanup_errorUnreadable(String fileName, String reason) {
+    return '$fileName could not be read: $reason';
+  }
+
+  @override
   String get settings_dragAudioFilesHere => 'Drop audio files here';
 
   @override

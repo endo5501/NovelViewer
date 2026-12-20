@@ -80,7 +80,7 @@
 
 ## 6. 整音ダイアログ（spec: Cleanup is opened... / Processing runs... / Before and after... / The result is saved...）
 
-- [ ] 6.1 l10n（ja / en / zh の arb）に、ダイアログの文言を足す。ボタン、各オプション、強さ、要約、「推定できませんでした」、保存名、エラーの文言。`fvm flutter gen-l10n` と analyze が通ることを確かめる
+- [x] 6.1 l10n（ja / en / zh の arb）に、ダイアログの文言を足す。ボタン、各オプション、強さ、要約、「推定できませんでした」、保存名、エラーの文言。`fvm flutter gen-l10n` と analyze が通ることを確かめる
 - [ ] 6.2 ダイアログと `VoiceReferenceSection` の widget テストを書く。処理と再生はフェイクを差し込む。テストする内容：
   - 参照を選んでいるときだけ整音ボタンが出ること
   - ダイアログの既定のオプション

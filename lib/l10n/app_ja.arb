@@ -83,6 +83,90 @@
   "settings_recordVoiceTooltip": "音声を録音",
   "settings_refreshFileListTooltip": "ファイル一覧を更新",
   "settings_openVoicesFolderTooltip": "voicesフォルダを開く",
+  "settings_cleanVoiceTooltip": "参照音声を整音",
+  "voiceCleanup_title": "参照音声の整音: {fileName}",
+  "@voiceCleanup_title": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCleanup_reduceNoise": "定常ノイズを除去",
+  "voiceCleanup_strengthLabel": "強さ",
+  "voiceCleanup_strengthWeak": "弱",
+  "voiceCleanup_strengthMedium": "中",
+  "voiceCleanup_strengthStrong": "強",
+  "voiceCleanup_removeClicks": "口の音（クリック）を除去",
+  "voiceCleanup_trimSilence": "前後の無音をトリム",
+  "voiceCleanup_processButton": "整音する",
+  "voiceCleanup_processing": "整音中...",
+  "voiceCleanup_pauseNoise": "間のノイズ: {before} dB → {after} dB",
+  "@voiceCleanup_pauseNoise": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCleanup_noiseNotEstimated": "間のノイズ: 推定できませんでした（静かな部分が見つからないため、ノイズ除去は行っていません）",
+  "voiceCleanup_clicksRemoved": "除去したクリック: {count} 個",
+  "@voiceCleanup_clicksRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceCleanup_length": "長さ: {before} 秒 → {after} 秒",
+  "@voiceCleanup_length": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCleanup_playOriginal": "元の音声",
+  "voiceCleanup_playProcessed": "整音後",
+  "voiceCleanup_stopPlayback": "停止",
+  "voiceCleanup_optionsChanged": "設定が変わりました。もう一度「整音する」を押してください",
+  "voiceCleanup_saveNameLabel": "保存名",
+  "voiceCleanup_errorUnsupported": "{fileName} は整音できません: {reason}",
+  "@voiceCleanup_errorUnsupported": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCleanup_errorMp3Unavailable": "このビルドでは MP3 をデコードできないため、{fileName} は整音できません",
+  "@voiceCleanup_errorMp3Unavailable": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceCleanup_errorUnreadable": "{fileName} を読み込めませんでした: {reason}",
+  "@voiceCleanup_errorUnreadable": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "settings_dragAudioFilesHere": "音声ファイルをここにドロップ",
   "settings_selectLibraryFirst": "先にライブラリを選択してください",
   "settings_fileOperationError": "ファイル操作エラー: {message}",

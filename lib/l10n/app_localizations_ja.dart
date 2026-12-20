@@ -223,6 +223,90 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_openVoicesFolderTooltip => 'voicesフォルダを開く';
 
   @override
+  String get settings_cleanVoiceTooltip => '参照音声を整音';
+
+  @override
+  String voiceCleanup_title(String fileName) {
+    return '参照音声の整音: $fileName';
+  }
+
+  @override
+  String get voiceCleanup_reduceNoise => '定常ノイズを除去';
+
+  @override
+  String get voiceCleanup_strengthLabel => '強さ';
+
+  @override
+  String get voiceCleanup_strengthWeak => '弱';
+
+  @override
+  String get voiceCleanup_strengthMedium => '中';
+
+  @override
+  String get voiceCleanup_strengthStrong => '強';
+
+  @override
+  String get voiceCleanup_removeClicks => '口の音（クリック）を除去';
+
+  @override
+  String get voiceCleanup_trimSilence => '前後の無音をトリム';
+
+  @override
+  String get voiceCleanup_processButton => '整音する';
+
+  @override
+  String get voiceCleanup_processing => '整音中...';
+
+  @override
+  String voiceCleanup_pauseNoise(String before, String after) {
+    return '間のノイズ: $before dB → $after dB';
+  }
+
+  @override
+  String get voiceCleanup_noiseNotEstimated =>
+      '間のノイズ: 推定できませんでした（静かな部分が見つからないため、ノイズ除去は行っていません）';
+
+  @override
+  String voiceCleanup_clicksRemoved(int count) {
+    return '除去したクリック: $count 個';
+  }
+
+  @override
+  String voiceCleanup_length(String before, String after) {
+    return '長さ: $before 秒 → $after 秒';
+  }
+
+  @override
+  String get voiceCleanup_playOriginal => '元の音声';
+
+  @override
+  String get voiceCleanup_playProcessed => '整音後';
+
+  @override
+  String get voiceCleanup_stopPlayback => '停止';
+
+  @override
+  String get voiceCleanup_optionsChanged => '設定が変わりました。もう一度「整音する」を押してください';
+
+  @override
+  String get voiceCleanup_saveNameLabel => '保存名';
+
+  @override
+  String voiceCleanup_errorUnsupported(String fileName, String reason) {
+    return '$fileName は整音できません: $reason';
+  }
+
+  @override
+  String voiceCleanup_errorMp3Unavailable(String fileName) {
+    return 'このビルドでは MP3 をデコードできないため、$fileName は整音できません';
+  }
+
+  @override
+  String voiceCleanup_errorUnreadable(String fileName, String reason) {
+    return '$fileName を読み込めませんでした: $reason';
+  }
+
+  @override
   String get settings_dragAudioFilesHere => '音声ファイルをここにドロップ';
 
   @override
