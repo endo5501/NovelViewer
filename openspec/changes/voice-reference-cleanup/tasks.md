@@ -95,7 +95,7 @@
   - 読めない形式や MP3 デコーダが無いときにメッセージが出ること
 
   テストの失敗を確認してコミットする
-- [ ] 6.3 ダイアログを design D6 のとおり実装し、整音ボタンを `VoiceReferenceSection` に足して、6.2 のテストを通す。既存の `voice_reference_selector_test.dart` と `settings_dialog_*` のテストも通ることを確かめる
+- [x] 6.3 ダイアログを design D6 のとおり実装し、整音ボタンを `VoiceReferenceSection` に足して、6.2 のテストを通す。既存の `voice_reference_selector_test.dart` と `settings_dialog_*` のテストも通ることを確かめる
 
 ## 7. 実機での確認（手動）
 

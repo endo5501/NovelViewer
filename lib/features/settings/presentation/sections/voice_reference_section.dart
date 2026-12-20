@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novel_viewer/features/tts/presentation/voice_cleanup_dialog.dart';
 import 'package:novel_viewer/features/tts/presentation/voice_recording_dialog.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
@@ -103,6 +104,19 @@ class _VoiceReferenceSectionState extends ConsumerState<VoiceReferenceSection> {
       await _loadVoiceFiles();
       ref.read(ttsRefWavPathProvider.notifier).setTtsRefWavPath(savedFileName);
     }
+  }
+
+  /// Opens the cleanup dialog for [fileName]; a saved result joins the list
+  /// and becomes the selected reference, as a recording does.
+  Future<void> _showCleanupDialog(String fileName) async {
+    final saved = await VoiceCleanupDialog.show(
+      context,
+      fileName: fileName,
+      existingFiles: _voiceFiles,
+    );
+    if (saved == null) return;
+    await _loadVoiceFiles();
+    ref.read(ttsRefWavPathProvider.notifier).setTtsRefWavPath(saved);
   }
 
   Future<void> _showRenameDialog(String currentFileName) async {
@@ -206,6 +220,14 @@ class _VoiceReferenceSectionState extends ConsumerState<VoiceReferenceSection> {
                   icon: const Icon(Icons.edit),
                   tooltip: l10n.settings_renameFileTooltip,
                   onPressed: () => _showRenameDialog(effectiveValue),
+                ),
+              if (effectiveValue.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.auto_fix_high),
+                  tooltip: l10n.settings_cleanVoiceTooltip,
+                  onPressed: hasService
+                      ? () => _showCleanupDialog(effectiveValue)
+                      : null,
                 ),
               IconButton(
                 key: const Key('voice_pick_files'),
