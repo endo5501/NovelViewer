@@ -49,7 +49,7 @@
 
 ## 5. 無音のトリムと処理の組み立て（spec: Leading and trailing silence trimming）
 
-- [ ] 5.1 `silence_trimmer.dart` のテストを書く。テストする内容：
+- [x] 5.1 `silence_trimmer.dart` のテストを書く。テストする内容：
   - 前 1.0 s・後 0.8 s の無音が、それぞれ 0.1 s の余白まで切られること
   - 内部の 0.5 s の間は残ること
   - 新しい両端にフェードがかかっていること
