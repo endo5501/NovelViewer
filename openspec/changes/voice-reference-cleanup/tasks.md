@@ -7,12 +7,12 @@
 
 ## 2. 参照音声の読み込み（spec: Cleanup reads WAV and MP3 references）
 
-- [ ] 2.1 `wav_reader.dart` のテストを先に書き、失敗することを確認してからコミットする。テストする内容：
+- [x] 2.1 `wav_reader.dart` のテストを先に書き、失敗することを確認してからコミットする。テストする内容：
   - 16/24-bit PCM と 32-bit float、`WAVE_FORMAT_EXTENSIBLE` を読めること
   - ステレオを平均してモノラルにし、サンプリングレートは保つこと
   - 8-bit や圧縮形式は、ファイル名と形式を含む例外になること
   - `data` チャンクの前に余分なチャンクがあっても読めること
-- [ ] 2.2 `wav_reader.dart` を実装し、2.1 のテストを通す
+- [x] 2.2 `wav_reader.dart` を実装し、2.1 のテストを通す
 - [ ] 2.3 `reference_audio_loader` のテストを書く（MP3 のデコーダはフェイクを差し込む）。テストする内容：
   - 拡張子で WAV と MP3 を振り分けること
   - MP3 をモノラルに混ぜること
