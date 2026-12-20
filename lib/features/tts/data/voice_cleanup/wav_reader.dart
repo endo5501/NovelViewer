@@ -7,6 +7,13 @@ const _formatPcm = 1;
 const _formatFloat = 3;
 const _formatExtensible = 0xFFFE;
 
+/// The fixed part of the sub-format GUID after its two-byte format code:
+/// `xxxx0000-0000-0010-8000-00AA00389B71`.
+const _guidTail = [
+  0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, //
+  0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71,
+];
+
 /// Reads a WAVE file of 16-bit or 24-bit PCM or 32-bit IEEE float, plain or
 /// in `WAVE_FORMAT_EXTENSIBLE`, and mixes its channels to mono at its own
 /// sample rate.
@@ -39,7 +46,12 @@ MonoAudio readWav(Uint8List bytes, {required String fileName}) {
       sampleRate = view.getUint32(body + 4, Endian.little);
       bits = view.getUint16(body + 14, Endian.little);
       if (format == _formatExtensible) {
-        if (size < 26) refuse('broken WAVE_FORMAT_EXTENSIBLE chunk');
+        if (size < 40) refuse('broken WAVE_FORMAT_EXTENSIBLE chunk');
+        for (var i = 0; i < _guidTail.length; i++) {
+          if (bytes[body + 26 + i] != _guidTail[i]) {
+            refuse('WAVE_FORMAT_EXTENSIBLE sub-format is not PCM or float');
+          }
+        }
         format = view.getUint16(body + 24, Endian.little);
       }
     } else if (id == 'data') {
@@ -84,6 +96,7 @@ MonoAudio readWav(Uint8List bytes, {required String fileName}) {
   final bytesPerSample = bits ~/ 8;
   final frameSize = bytesPerSample * channels;
   final frames = dataLength ~/ frameSize;
+  if (frames == 0) refuse('no audio in the data chunk');
   final samples = Float32List(frames);
   for (var f = 0; f < frames; f++) {
     var sum = 0.0;

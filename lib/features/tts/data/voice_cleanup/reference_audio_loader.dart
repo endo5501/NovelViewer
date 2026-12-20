@@ -43,6 +43,9 @@ MonoAudio loadReferenceAudio(
       } on Mp3DecodeException catch (e) {
         throw UnsupportedReferenceAudioException(fileName, e.reason);
       }
+      if (decoded.frameCount == 0) {
+        throw UnsupportedReferenceAudioException(fileName, 'no audio decoded');
+      }
       return _mono(decoded);
     case final ext:
       throw UnsupportedReferenceAudioException(
