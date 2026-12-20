@@ -82,10 +82,15 @@ void main() {
     });
 
     test('summarises the noise, the clicks and the lengths', () {
-      final result = cleanReference(_reference(), const CleanupOptions());
+      // Clicks are taken only from pauses 30 dB under the speech (design
+      // D4), so the noise here lies 35 dB under it.
+      final result = cleanReference(
+        _reference(noiseDb: -55),
+        const CleanupOptions(),
+      );
       final s = result.summary;
       expect(s.noiseEstimated, isTrue);
-      expect(s.pauseNoiseDbBefore, closeTo(-45, 2));
+      expect(s.pauseNoiseDbBefore, closeTo(-55, 2));
       expect(s.pauseNoiseDbAfter, lessThan(s.pauseNoiseDbBefore! - 20));
       expect(s.clicksRemoved, 2);
       expect(s.secondsBefore, closeTo(4.5, 1e-3));
