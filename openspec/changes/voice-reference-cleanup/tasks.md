@@ -45,7 +45,7 @@
   - 除去した数を返すこと
 
   テストの失敗を確認してコミットする
-- [ ] 4.2 `click_remover.dart` を design D4 のとおり実装し、4.1 のテストを通す
+- [x] 4.2 `click_remover.dart` を design D4 のとおり実装し、4.1 のテストを通す
 
 ## 5. 無音のトリムと処理の組み立て（spec: Leading and trailing silence trimming）
 
