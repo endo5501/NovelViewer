@@ -39,9 +39,11 @@
 - [x] 6.1 `speech_cpp_ios_report_test.dart` に失敗するテストを書く：`v5-pdd4` の Q8_0 を選べる、そのときの合成オプションに `codec_decoder` `w768-48k` が入り `steps` と `cfg_*` が入らない、レポートにデコーダの名前が載る。`integration_test/speech_cpp/speech_cpp_ios_report.dart` を直して通す
 - [x] 6.2 Simulator で `scripts/test/verify_ios_measurement_separation.sh` を使い、計測テストが framework のバージョンを読めて成功することを確かめる
   - 結果：iPad mini (A17 Pro) の Simulator で `fvm flutter drive --target=integration_test/speech_cpp_ios_test.dart --dart-define=SPEECH_CPP_VARIANT=v5_pdd4_q8_0` が合格。アプリに入った framework は 0.20.0（2026-12-21）。Simulator の経路は spec どおり framework を開いてバージョンを読むだけで、variant は読まない。名前付きのスクリプト（別アプリとしての分離の検証）は今回の変更と関係しないので実行していない。`v5_pdd4_q8_0` の選択とオプションは 6.1 の単体テストと 6.3 の実機で確かめる
-- [ ] 6.3 iPad mini（A17 Pro）で `scripts/measure_ios.sh` により `v5-pdd4` を計測する（読者が実施）。レポートの RTF・メモリの余裕・判定と、保存された WAV の試聴の結果を記録する
-- [ ] 6.4 6.3 の結果で design D5 に従って判断する：合格なら `slowOnIos` は false のまま。RTF 1.0 以上やメモリ不足なら、読者と相談して spec と表を直してから進める
-- [ ] 6.5 `docs/ios.md` の計測の節に、`v5-pdd4` の計測の方法と 6.3 の結果を追記する
+- [x] 6.3 iPad mini（A17 Pro）で `scripts/measure_ios.sh` により `v5-pdd4` を計測する（読者が実施）。レポートの RTF・メモリの余裕・判定と、保存された WAV の試聴の結果を記録する
+  - 結果（2026-12-21、iPadOS 27.2、speech.cpp 0.20.0、`w768-48k`）：完走、余裕の最小値 1,495 MiB、ピーク常駐 1,880 MiB、125字の文 RTF 0.22、中程度の文 RTF 0.22、10回連続 0.23〜0.26、中断も合格。全体の判定は合格。レポートと WAV は `build/pdd4-check/ipad-wav/` に取り出した（試聴は読者）
+- [x] 6.4 6.3 の結果で design D5 に従って判断する：合格なら `slowOnIos` は false のまま。RTF 1.0 以上やメモリ不足なら、読者と相談して spec と表を直してから進める
+  - 合格なので `slowOnIos` は false のまま。spec と表の変更は無し
+- [x] 6.5 `docs/ios.md` の計測の節に、`v5-pdd4` の計測の方法と 6.3 の結果を追記する
 
 ## 7. デスクトップでの確認
 
