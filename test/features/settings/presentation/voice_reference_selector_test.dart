@@ -1,14 +1,18 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/presentation/settings_dialog.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:path/path.dart' as p;
+import 'package:novel_viewer/features/tts/data/voice_cleanup/voice_cleanup.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
+import 'package:novel_viewer/features/tts/providers/voice_cleanup_providers.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
@@ -57,6 +61,7 @@ void main() {
   Widget buildTestWidget({
     PlatformCapabilities? capabilities,
     VoiceFilePicker? pickVoiceFiles,
+    List<Override> extraOverrides = const [],
   }) {
     final libraryPath = p.join(tempDir.path, 'NovelViewer');
     return ProviderScope(
@@ -67,6 +72,7 @@ void main() {
           platformCapabilitiesProvider.overrideWithValue(capabilities),
         if (pickVoiceFiles != null)
           voiceFilePickerProvider.overrideWithValue(pickVoiceFiles),
+        ...extraOverrides,
       ],
       child: const MaterialApp(
         locale: Locale('ja'),
@@ -83,6 +89,7 @@ void main() {
     WidgetTester tester, {
     PlatformCapabilities? capabilities,
     VoiceFilePicker? pickVoiceFiles,
+    List<Override> extraOverrides = const [],
   }) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -96,6 +103,7 @@ void main() {
         buildTestWidget(
           capabilities: capabilities,
           pickVoiceFiles: pickVoiceFiles,
+          extraOverrides: extraOverrides,
         ),
       );
       // Drive tab animation so VoiceReferenceSection mounts, then allow
@@ -382,6 +390,86 @@ void main() {
       await navigateToTtsTab(tester);
 
       expect(find.byTooltip('ファイル名を変更'), findsOneWidget);
+    });
+  });
+
+  group('Cleanup button', () {
+    testWidgets('is hidden when no file is selected', (tester) async {
+      Directory(p.join(tempDir.path, 'voices')).createSync();
+
+      await navigateToTtsTab(tester);
+
+      expect(find.byTooltip('参照音声を整音'), findsNothing);
+    });
+
+    testWidgets('opens the cleanup dialog for the selected file', (
+      tester,
+    ) async {
+      final voicesDir = Directory(p.join(tempDir.path, 'voices'));
+      voicesDir.createSync();
+      File(p.join(voicesDir.path, 'my_voice.wav')).writeAsStringSync('');
+      await prefs.setString('tts_ref_wav_path', 'my_voice.wav');
+
+      await navigateToTtsTab(tester);
+      await scrollToVoiceReferenceSelector(tester);
+      await tester.tap(find.byTooltip('参照音声を整音'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('参照音声の整音: my_voice.wav'), findsOneWidget);
+    });
+
+    testWidgets('selects the saved reference and lists it', (tester) async {
+      final voicesDir = Directory(p.join(tempDir.path, 'voices'));
+      voicesDir.createSync();
+      File(p.join(voicesDir.path, 'my_voice.wav')).writeAsStringSync('orig');
+      await prefs.setString('tts_ref_wav_path', 'my_voice.wav');
+      final cleanupTemp = Directory(p.join(tempDir.path, 'cleanup'))
+        ..createSync();
+
+      await navigateToTtsTab(
+        tester,
+        extraOverrides: [
+          voiceCleanupRunnerProvider.overrideWithValue(
+            (path, options) async => CleanupResult(
+              wavBytes: Uint8List.fromList([1, 2, 3]),
+              summary: const CleanupSummary(
+                noiseEstimated: true,
+                pauseNoiseDbBefore: -50,
+                pauseNoiseDbAfter: -80,
+                clicksRemoved: 0,
+                secondsBefore: 1,
+                secondsAfter: 1,
+              ),
+            ),
+          ),
+          voiceCleanupTempDirProvider.overrideWithValue(
+            () async => cleanupTemp,
+          ),
+        ],
+      );
+      await scrollToVoiceReferenceSelector(tester);
+      await tester.tap(find.byTooltip('参照音声を整音'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('整音する'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('保存'));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pumpAndSettle();
+
+      expect(prefs.getString('tts_ref_wav_path'), 'my_voice_clean.wav');
+      expect(
+        File(p.join(voicesDir.path, 'my_voice_clean.wav')).readAsBytesSync(),
+        [1, 2, 3],
+      );
+      expect(
+        File(p.join(voicesDir.path, 'my_voice.wav')).readAsStringSync(),
+        'orig',
+      );
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('my_voice_clean.wav'), findsWidgets);
     });
   });
 
