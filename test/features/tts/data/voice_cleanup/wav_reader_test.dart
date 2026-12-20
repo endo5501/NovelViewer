@@ -193,6 +193,68 @@ void main() {
       expect(audio.samples.single, closeTo(0.5, 1e-4));
     });
 
+    test('refuses WAVE_FORMAT_EXTENSIBLE whose sub-format is not PCM', () {
+      final bytes = _wav(
+        formatCode: 0xFFFE,
+        subFormatCode: 1,
+        channels: 1,
+        sampleRate: 48000,
+        bitsPerSample: 16,
+        data: _pcm16([16384]),
+      );
+      // Spoil the GUID after its first two bytes: the fmt chunk body starts
+      // at 20, the GUID at 20 + 24, its fixed tail at 20 + 26.
+      bytes[20 + 30] ^= 0xFF;
+      expect(
+        () => readWav(bytes, fileName: 'odd.wav'),
+        throwsA(isA<UnsupportedReferenceAudioException>()),
+      );
+    });
+
+    test('refuses WAVE_FORMAT_EXTENSIBLE with a cut-short fmt chunk', () {
+      final good = _wav(
+        formatCode: 0xFFFE,
+        subFormatCode: 1,
+        channels: 1,
+        sampleRate: 48000,
+        bitsPerSample: 16,
+        data: _pcm16([16384]),
+      );
+      // Say the fmt chunk is 26 bytes, ending just after the sub-format
+      // code, and drop the rest of it.
+      final b = BytesBuilder()
+        ..add(good.sublist(0, 16))
+        ..add([26, 0, 0, 0])
+        ..add(good.sublist(20, 20 + 26))
+        ..add(good.sublist(20 + 40));
+      final cut = b.toBytes();
+      ByteData.sublistView(cut).setUint32(4, cut.length - 8, Endian.little);
+      expect(
+        () => readWav(cut, fileName: 'short.wav'),
+        throwsA(isA<UnsupportedReferenceAudioException>()),
+      );
+    });
+
+    test('refuses a WAVE file without a single frame of audio', () {
+      final bytes = _wav(
+        formatCode: 1,
+        channels: 2,
+        sampleRate: 48000,
+        bitsPerSample: 16,
+        data: Uint8List(2), // less than one stereo frame
+      );
+      expect(
+        () => readWav(bytes, fileName: 'empty.wav'),
+        throwsA(
+          isA<UnsupportedReferenceAudioException>().having(
+            (e) => e.fileName,
+            'fileName',
+            'empty.wav',
+          ),
+        ),
+      );
+    });
+
     test('refuses 8-bit PCM, naming the file and the format', () {
       final bytes = _wav(
         formatCode: 1,

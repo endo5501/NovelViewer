@@ -99,6 +99,25 @@ void main() {
       );
     });
 
+    test('refuses an MP3 that decodes to no audio', () {
+      final path = p.join(dir.path, 'silent.mp3');
+      File(path).writeAsBytesSync([1, 2, 3]);
+      expect(
+        () => loadReferenceAudio(
+          path,
+          decodeMp3: (_) =>
+              DecodedMp3(sampleRate: 48000, channels: 1, samples: Int16List(0)),
+        ),
+        throwsA(
+          isA<UnsupportedReferenceAudioException>().having(
+            (e) => e.fileName,
+            'fileName',
+            'silent.mp3',
+          ),
+        ),
+      );
+    });
+
     test('refuses an extension the cleanup does not read', () {
       final path = p.join(dir.path, 'voice.ogg');
       File(path).writeAsBytesSync([1, 2, 3]);

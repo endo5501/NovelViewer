@@ -65,5 +65,35 @@ void main() {
       final quiet = silence(seconds: 1, sampleRate: sr);
       expect(trimSilence(quiet, sampleRate: sr), same(quiet));
     });
+
+    test('keeps a sound in the last part-frame of the reference', () {
+      // 0.5 s speech, 1.0 s silence, then a 5 ms burst at the very end: the
+      // burst lies in a frame shorter than 10 ms.
+      final x = mix(
+        concat([
+          speechTone(seconds: 0.5, sampleRate: sr, rmsDb: -20),
+          silence(seconds: 1.0, sampleRate: sr),
+          click(sampleRate: sr, ms: 5, peak: 0.3),
+        ]),
+        whiteNoise(seconds: 1.505, sampleRate: sr, rmsDb: -70),
+      );
+      final out = trimSilence(x, sampleRate: sr);
+      expect(out.length, x.length);
+    });
+
+    test('trims a reference whose speech is a small part of it', () {
+      // 1.0 s silence, 0.1 s speech, 0.8 s silence: fewer than a tenth of
+      // the frames hold speech.
+      final x = mix(
+        concat([
+          silence(seconds: 1.0, sampleRate: sr),
+          speechTone(seconds: 0.1, sampleRate: sr, rmsDb: -20),
+          silence(seconds: 0.8, sampleRate: sr),
+        ]),
+        whiteNoise(seconds: 1.9, sampleRate: sr, rmsDb: -70),
+      );
+      final out = trimSilence(x, sampleRate: sr);
+      expect(out.length, closeTo(_s(0.1 + 0.1 + 0.1), _s(0.02)));
+    });
   });
 }
