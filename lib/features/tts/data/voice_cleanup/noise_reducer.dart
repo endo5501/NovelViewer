@@ -214,8 +214,9 @@ Float64List _smooth(Float64List mask, int frames, int bins, int sampleRate) {
       var acc = 0.0;
       for (var k = 0; k < kTime.length; k++) {
         final src = f + k - ct;
-        if (src >= 0 && src < frames)
+        if (src >= 0 && src < frames) {
           acc += alongFreq[src * bins + b] * kTime[k];
+        }
       }
       out[f * bins + b] = acc / total;
     }
