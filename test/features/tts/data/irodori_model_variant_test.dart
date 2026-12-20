@@ -5,14 +5,15 @@ import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 
 void main() {
   group('IrodoriModelVariant', () {
-    test('exposes v3, v4, v4.1 MF and v5, v5 last', () {
-      // v5 comes last so each lineup's first variant, its default, stays v3
-      // on the desktop and v4.1 MF on iOS.
+    test('exposes v3, v4, v4.1 MF, v5 and v5 PDD 4step, the v5s last', () {
+      // The v5s come last so each lineup's first variant, its default, stays
+      // v3 on the desktop and v4.1 MF on iOS.
       expect(IrodoriModelVariant.values, [
         IrodoriModelVariant.v3,
         IrodoriModelVariant.v4,
         IrodoriModelVariant.v41Mf,
         IrodoriModelVariant.v5,
+        IrodoriModelVariant.v5Pdd4,
       ]);
     });
 
@@ -21,6 +22,7 @@ void main() {
       expect(IrodoriModelVariant.v4.runtime, IrodoriRuntime.audioCpp);
       expect(IrodoriModelVariant.v41Mf.runtime, IrodoriRuntime.speechCpp);
       expect(IrodoriModelVariant.v5.runtime, IrodoriRuntime.speechCpp);
+      expect(IrodoriModelVariant.v5Pdd4.runtime, IrodoriRuntime.speechCpp);
     });
 
     test('each variant names the lineups it belongs to', () {
@@ -33,15 +35,20 @@ void main() {
         IrodoriLineup.desktop,
         IrodoriLineup.ios,
       });
+      expect(IrodoriModelVariant.v5Pdd4.lineups, {
+        IrodoriLineup.desktop,
+        IrodoriLineup.ios,
+      });
     });
 
-    test('every variant but v4.1 MF accepts the guidance settings', () {
-      // MeanFlow folded the guidance into its training, and speech.cpp
-      // refuses the guidance options on v4.1 Small MF. v5 uses guidance.
+    test('every variant but v4.1 MF and v5 PDD accepts the guidance', () {
+      // MeanFlow and PDD folded the guidance and the steps into their
+      // training, and speech.cpp refuses those options on them. v5 uses them.
       expect(IrodoriModelVariant.v3.acceptsGuidance, isTrue);
       expect(IrodoriModelVariant.v4.acceptsGuidance, isTrue);
       expect(IrodoriModelVariant.v41Mf.acceptsGuidance, isFalse);
       expect(IrodoriModelVariant.v5.acceptsGuidance, isTrue);
+      expect(IrodoriModelVariant.v5Pdd4.acceptsGuidance, isFalse);
     });
 
     test('v5 takes a caption and needs no duration correction', () {
@@ -49,13 +56,38 @@ void main() {
       expect(IrodoriModelVariant.v5.needsDurationCorrection, isFalse);
     });
 
-    test('only v5 reads square and angle brackets as text tags', () {
+    test('v5 PDD 4step takes a caption and needs no duration correction', () {
+      expect(IrodoriModelVariant.v5Pdd4.supportsCaption, isTrue);
+      expect(IrodoriModelVariant.v5Pdd4.needsDurationCorrection, isFalse);
+    });
+
+    test('only the v5s read square and angle brackets as text tags', () {
       expect(
         [
           for (final variant in IrodoriModelVariant.values)
             if (variant.readsTextTags) variant,
         ],
-        [IrodoriModelVariant.v5],
+        [IrodoriModelVariant.v5, IrodoriModelVariant.v5Pdd4],
+      );
+    });
+
+    test('v5 PDD 4step is pinned by revision, size and SHA-256', () {
+      const variant = IrodoriModelVariant.v5Pdd4;
+      expect(variant.storageKey, 'v5-pdd4');
+      expect(variant.label, 'v5 Small PDD 4step');
+      expect(variant.modelDirName, 'Irodori-TTS-v5-Small-PDD-4step-GGUF');
+      expect(variant.ggufFileName, 'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf');
+      expect(variant.expectedFileSize, 1759757216);
+      expect(
+        variant.sha256,
+        '33b87bec3b9bcc7d777b7ecdaebd2b987584883098e119949f9aaf40cb3ad25d',
+      );
+      expect(
+        variant.downloadUrl,
+        'https://huggingface.co/sakasegawa/'
+        'Irodori-TTS-v5-Small-PDD-4step-GGUF/'
+        'resolve/555e378bc9b97d75ea17888bfc2c03dcd256d479/'
+        'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf',
       );
     });
 
@@ -191,6 +223,21 @@ void main() {
       }
       expect(IrodoriModelVariant.v3.label, contains('v3'));
       expect(IrodoriModelVariant.v4.label, contains('v4'));
+    });
+  });
+
+  group('codecDecoder', () {
+    test('only v5 PDD 4step names a codec decoder, the distilled w768-48k', () {
+      // w768-48k sounds as the codec's own decoder does and is about 1.8 times
+      // as fast (irodori-v5-pdd4 design D3). The other files hold no
+      // distilled decoders, so they name none.
+      for (final variant in IrodoriModelVariant.values) {
+        expect(
+          variant.codecDecoder,
+          variant == IrodoriModelVariant.v5Pdd4 ? 'w768-48k' : isNull,
+          reason: variant.storageKey,
+        );
+      }
     });
   });
 
