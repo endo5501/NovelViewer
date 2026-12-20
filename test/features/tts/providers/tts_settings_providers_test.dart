@@ -470,22 +470,24 @@ void main() {
       return container;
     }
 
-    test('the desktop offers v3, v4 and v5', () {
+    test('the desktop offers v3, v4, v5 and v5 PDD 4step', () {
       final container = containerOn(isIOS: false);
 
       expect(container.read(supportedIrodoriVariantsProvider), [
         IrodoriModelVariant.v3,
         IrodoriModelVariant.v4,
         IrodoriModelVariant.v5,
+        IrodoriModelVariant.v5Pdd4,
       ]);
     });
 
-    test('iOS offers v4.1 MF and v5', () {
+    test('iOS offers v4.1 MF, v5 and v5 PDD 4step', () {
       final container = containerOn(isIOS: true);
 
       expect(container.read(supportedIrodoriVariantsProvider), [
         IrodoriModelVariant.v41Mf,
         IrodoriModelVariant.v5,
+        IrodoriModelVariant.v5Pdd4,
       ]);
     });
 
@@ -510,6 +512,19 @@ void main() {
       expect(
         containerOn(isIOS: false).read(irodoriModelVariantProvider),
         IrodoriModelVariant.v5,
+      );
+    });
+
+    test('a v5 PDD 4step choice is restored on either platform', () async {
+      await prefs.setString('irodori_model_variant', 'v5-pdd4');
+
+      expect(
+        containerOn(isIOS: true).read(irodoriModelVariantProvider),
+        IrodoriModelVariant.v5Pdd4,
+      );
+      expect(
+        containerOn(isIOS: false).read(irodoriModelVariantProvider),
+        IrodoriModelVariant.v5Pdd4,
       );
     });
 
