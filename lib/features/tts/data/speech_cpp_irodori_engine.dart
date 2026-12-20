@@ -157,7 +157,7 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
     final strings = {
       'voice': hasVoice ? _voiceFor(model, refWavPath) : 'none',
       if (hasCaption) 'instructions': caption,
-      if (_codecDecoder case final decoder?) 'codec_decoder': decoder,
+      'codec_decoder': ?_codecDecoder,
     };
     // One seed for every piece, so the pieces of a sentence come from the
     // same draw. speech.cpp takes 0 to 2^53 - 1.

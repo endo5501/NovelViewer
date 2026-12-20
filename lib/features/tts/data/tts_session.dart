@@ -207,6 +207,7 @@ class TtsSession {
             irodoriRuntime: config.variant.runtime,
             referenceTempDir: referenceTempDir,
             irodoriAcceptsGuidance: config.variant.acceptsGuidance,
+            irodoriCodecDecoder: config.variant.codecDecoder,
           );
       }
       final success = await completer.future.timeout(
