@@ -55,6 +55,8 @@ abstract interface class SpeechCppIrodoriModel {
 ///   speech.cpp refuses those options for it. Even then a scale is sent only
 ///   when it has something to guide, since speech.cpp refuses one that does
 ///   not;
+/// - a variant that names a codec decoder (v5 PDD 4step) has it sent as
+///   `codec_decoder` with every request;
 /// - a model that reads `[...]` and `<...>` in the text as tags (v5) is given
 ///   the text with those brackets replaced, so a novel's brackets are read as
 ///   text rather than as instructions.
@@ -107,20 +109,26 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
   /// Whether the loaded model takes the guidance scales and the step count.
   bool _acceptsGuidance = false;
 
+  /// The decoder the loaded model's latent is turned into audio with, or
+  /// null for the codec's own.
+  String? _codecDecoder;
+
   /// Loads the GGUF at [ggufPath], replacing any model loaded before, and
   /// reads aborts from the 32-bit flag at [abortHandleAddress] (0 for none).
   ///
-  /// [acceptsGuidance] is the variant's (`irodori-model-variant`): a
-  /// property of the model, so it comes with the load rather than with each
-  /// request.
+  /// [acceptsGuidance] and [codecDecoder] are the variant's
+  /// (`irodori-model-variant`): properties of the model, so they come with
+  /// the load rather than with each request.
   void loadModel(
     String ggufPath, {
     required int abortHandleAddress,
     required bool acceptsGuidance,
+    String? codecDecoder,
   }) {
     dispose();
     _abortFlag = Pointer<Int32>.fromAddress(abortHandleAddress);
     _acceptsGuidance = acceptsGuidance;
+    _codecDecoder = codecDecoder;
     try {
       _model = _loadModelAt(ggufPath);
     } on SpeechCppException catch (e) {
@@ -149,6 +157,7 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
     final strings = {
       'voice': hasVoice ? _voiceFor(model, refWavPath) : 'none',
       if (hasCaption) 'instructions': caption,
+      if (_codecDecoder case final decoder?) 'codec_decoder': decoder,
     };
     // One seed for every piece, so the pieces of a sentence come from the
     // same draw. speech.cpp takes 0 to 2^53 - 1.
