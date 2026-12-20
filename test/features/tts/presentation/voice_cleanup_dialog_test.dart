@@ -9,6 +9,7 @@ import 'package:novel_viewer/features/tts/data/tts_playback_controller.dart';
 import 'package:novel_viewer/features/tts/data/voice_cleanup/noise_reducer.dart';
 import 'package:novel_viewer/features/tts/data/voice_cleanup/reference_audio.dart';
 import 'package:novel_viewer/features/tts/data/voice_cleanup/voice_cleanup.dart';
+import 'package:flutter/services.dart';
 import 'package:novel_viewer/features/tts/data/voice_reference_service.dart';
 import 'package:novel_viewer/features/tts/presentation/voice_cleanup_dialog.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
@@ -35,20 +36,52 @@ class _FakePlayer implements TtsAudioPlayer {
   var plays = 0, stops = 0, disposed = false;
   final _states = StreamController<TtsPlayerState>.broadcast();
 
+  /// When set, the call waits for it.
+  Completer<void>? stopGate, loadGate, disposeGate;
+
+  /// When set, the call throws it.
+  Object? stopError, loadError;
+
   @override
   Stream<TtsPlayerState> get playerStateStream => _states.stream;
   @override
-  Future<void> setFilePath(String path) async => paths.add(path);
+  Future<void> setFilePath(String path) async {
+    if (loadGate != null) await loadGate!.future;
+    if (loadError != null) throw loadError!;
+    paths.add(path);
+  }
+
   @override
   Future<void> play() async => plays++;
   @override
   Future<void> pause() async {}
   @override
-  Future<void> stop() async => stops++;
+  Future<void> stop() async {
+    stops++;
+    if (stopGate != null) await stopGate!.future;
+    if (stopError != null) throw stopError!;
+  }
+
   @override
   Future<void> dispose() async {
+    if (disposeGate != null) await disposeGate!.future;
     disposed = true;
     await _states.close();
+  }
+}
+
+/// A voices folder whose move waits for [moveGate] and throws [moveError].
+class _GatedService extends VoiceReferenceService {
+  _GatedService({required super.libraryPath});
+
+  Completer<void>? moveGate;
+  Object? moveError;
+
+  @override
+  Future<void> moveVoiceFile(String sourcePath, String targetFileName) async {
+    if (moveGate != null) await moveGate!.future;
+    if (moveError != null) throw moveError!;
+    return super.moveVoiceFile(sourcePath, targetFileName);
   }
 }
 
@@ -77,7 +110,7 @@ void main() {
   late Directory temp;
   late _FakeRunner runner;
   late _FakePlayer player;
-  late VoiceReferenceService service;
+  late _GatedService service;
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('voice_cleanup_dialog_test');
@@ -88,9 +121,7 @@ void main() {
     File(p.join(voices.path, 'taken.wav')).writeAsBytesSync([1]);
     runner = _FakeRunner();
     player = _FakePlayer();
-    service = VoiceReferenceService(
-      libraryPath: p.join(root.path, 'NovelViewer'),
-    );
+    service = _GatedService(libraryPath: p.join(root.path, 'NovelViewer'));
   });
 
   tearDown(() => root.deleteSync(recursive: true));
@@ -340,5 +371,143 @@ void main() {
       find.text('りりむ.mp3 は整音できません: 8-bit PCM is not supported'),
       findsOneWidget,
     );
+  });
+
+  group('while saving', () {
+    testWidgets('cannot be closed, and keeps the name it saves under', (
+      tester,
+    ) async {
+      String? saved = 'not answered';
+      await open(tester, (name) => saved = name);
+      await processWith(tester, _result());
+      service.moveGate = Completer<void>();
+      await tester.tap(find.text('保存'));
+      await tester.pump();
+
+      expect(enabled(tester, 'キャンセル'), isFalse);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('参照音声の整音: りりむ.mp3'), findsOneWidget);
+
+      await tester.runAsync(() async {
+        service.moveGate!.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(saved, 'りりむ_clean.wav');
+    });
+
+    testWidgets('an unexpected failure is shown and saving can be retried', (
+      tester,
+    ) async {
+      await open(tester, (_) {});
+      await processWith(tester, _result());
+      service.moveError = Exception('disk on fire');
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('disk on fire'), findsOneWidget);
+      expect(enabled(tester, '保存'), isTrue);
+      expect(enabled(tester, 'キャンセル'), isTrue);
+    });
+
+    testWidgets('a player that fails to stop does not stop the save', (
+      tester,
+    ) async {
+      String? saved = 'not answered';
+      await open(tester, (name) => saved = name);
+      await processWith(tester, _result());
+      player.stopError = StateError('player gone');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('保存'));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pumpAndSettle();
+      expect(saved, 'りりむ_clean.wav');
+    });
+  });
+
+  testWidgets('a player that fails to stop does not stop processing', (
+    tester,
+  ) async {
+    await open(tester, (_) {});
+    player.stopError = StateError('player gone');
+    await processWith(tester, _result());
+    expect(find.text('除去したクリック: 2 個'), findsOneWidget);
+  });
+
+  testWidgets('a playback failure is shown', (tester) async {
+    await open(tester, (_) {});
+    player.loadError = Exception('cannot open');
+    await tester.tap(find.text('元の音声'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('cannot open'), findsOneWidget);
+  });
+
+  testWidgets('Stop pressed while a file loads keeps it from playing', (
+    tester,
+  ) async {
+    await open(tester, (_) {});
+    player.loadGate = Completer<void>();
+    await tester.tap(find.text('元の音声'));
+    await tester.pump();
+    await tester.tap(find.text('停止'));
+    await tester.pump();
+    player.loadGate!.complete();
+    await tester.pumpAndSettle();
+    expect(player.plays, 0);
+  });
+
+  testWidgets('closing while the player stops before processing is safe', (
+    tester,
+  ) async {
+    await open(tester, (_) {});
+    player.stopGate = Completer<void>();
+    await tester.tap(find.text('整音する'));
+    await tester.pump();
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    player.stopGate!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(runner.calls, isEmpty);
+  });
+
+  testWidgets('deletes the processed file only once the player let it go', (
+    tester,
+  ) async {
+    await open(tester, (_) {});
+    await processWith(tester, _result());
+    await tester.tap(find.text('整音後'));
+    await tester.pumpAndSettle();
+    final processed = player.paths.last;
+
+    player.disposeGate = Completer<void>();
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    expect(File(processed).existsSync(), isTrue);
+
+    player.disposeGate!.complete();
+    await tester.pumpAndSettle();
+    expect(File(processed).existsSync(), isFalse);
+  });
+
+  testWidgets('an option change deletes the file once playback stopped', (
+    tester,
+  ) async {
+    await open(tester, (_) {});
+    await processWith(tester, _result());
+    await tester.tap(find.text('整音後'));
+    await tester.pumpAndSettle();
+    final processed = player.paths.last;
+
+    player.stopGate = Completer<void>();
+    await tester.tap(find.text('弱'));
+    await tester.pump();
+    expect(File(processed).existsSync(), isTrue);
+
+    player.stopGate!.complete();
+    await tester.pumpAndSettle();
+    expect(File(processed).existsSync(), isFalse);
   });
 }
