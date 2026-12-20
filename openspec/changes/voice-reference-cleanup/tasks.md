@@ -32,7 +32,7 @@
   - 要約用に、処理の前と後の間のノイズレベルを返すこと
 
   テストの失敗を確認してコミットする
-- [ ] 3.3 `noise_reducer.dart` を design D3（noisereduce の stationary モードの移植、手本を自動で選ぶ方式）のとおり実装し、3.2 のテストを通す
+- [x] 3.3 `noise_reducer.dart` を design D3（noisereduce の stationary モードの移植、手本を自動で選ぶ方式）のとおり実装し、3.2 のテストを通す
 
 ## 4. 口の音の除去（spec: Mouth click removal in pauses）
 
