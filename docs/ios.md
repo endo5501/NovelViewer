@@ -206,6 +206,7 @@ scripts/measure_ios.sh integration_test/speech_cpp_ios_test.dart \
 - 結果はホストの `build/integration_response_data.json` に出力されます。実行ごとに上書きされるので、量子化ごとに別名でコピーしてください。端末の計測用のアプリの `Documents/benchmarks/` にも、レポートと、参照音声と各文の WAV が保存されます。`--keep-app-running` を付けていれば、計測用のアプリと一緒に端末に残ります。
 - モデル（Q4_K 約 0.9GB、Q8_0 約 1.2GB、F16 約 1.9GB）は、計測用のアプリの `Documents/models/speech-cpp/` へ取得されます。すでにあってサイズが合えば取得せず、SHA-256 の照合だけを行います。
 - v5 Small は `SPEECH_CPP_VARIANT=v5_q8_0` で計測します（Q8_0 約 1.7GB、`Documents/models/speech-cpp/Irodori-TTS-v5-Small/` に取得）。アプリの既定値と同じく、step 数 40 と、参照音声があるときは speaker の scale 5.0 を渡します。判定の基準は v4.1 MF と同じです。
+- v5 Small PDD 4step（DeNA の蒸留版）は `SPEECH_CPP_VARIANT=v5_pdd4_q8_0` で計測します（Q8_0 約 1.8GB、`Documents/models/speech-cpp/Irodori-TTS-v5-Small-PDD-4step/` に取得）。アプリと同じく `codec_decoder` に `w768-48k` を渡し、step 数とガイダンスのスケールは渡しません（PDD は受け付けません）。判定の基準は v4.1 MF と同じです。レポートの `codec_decoder` にデコーダの名前が載ります。
 - 実機は USB でつないでください。iOS 27 のワイヤレス接続では、`flutter drive` が端末のテストに接続できず（HTTP 403 で再試行を繰り返す）、計測が始まりませんでした。
 
 **計測結果（2026-12-11、iPad mini A17 Pro、iPadOS 27.2、speech.cpp 0.15.0）:**
