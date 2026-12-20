@@ -3,7 +3,7 @@
 ## 1. 準備
 
 - [x] 1.1 pub.dev で `fftea` の最新版・メンテナンス状況・ライセンス（Apache-2.0）を確認する。確認後、`fvm flutter pub add fftea` で追加し、`fvm flutter pub get` と `fvm flutter analyze` が通ることを確かめる
-- [ ] 1.2 合成信号を作るテスト用のヘルパーを `test/features/tts/data/voice_cleanup/signal_fixtures.dart` に作る。作るのは、発話（正弦波を足して包絡線をかけたもの）、シード固定の白色雑音、2 ms のクリック、破裂音（パルスの直後に発話）、区間ごとの RMS を測る関数（design D8）。ヘルパー自体のテストで、指定した SNR どおりの信号ができることを確かめる
+- [x] 1.2 合成信号を作るテスト用のヘルパーを `test/features/tts/data/voice_cleanup/signal_fixtures.dart` に作る。作るのは、発話（正弦波を足して包絡線をかけたもの）、シード固定の白色雑音、2 ms のクリック、破裂音（パルスの直後に発話）、区間ごとの RMS を測る関数（design D8）。ヘルパー自体のテストで、指定した SNR どおりの信号ができることを確かめる
 
 ## 2. 参照音声の読み込み（spec: Cleanup reads WAV and MP3 references）
 
