@@ -88,6 +88,7 @@ void main() {
     int maxPieceLength = 80,
     String Function(String mp3Path)? convertMp3,
     bool acceptsGuidance = false,
+    String? codecDecoder,
   }) {
     final engine = SpeechCppIrodoriEngine(
       convertMp3: convertMp3,
@@ -104,6 +105,7 @@ void main() {
       '/models/mf.gguf',
       abortHandleAddress: stopFlag.address,
       acceptsGuidance: acceptsGuidance,
+      codecDecoder: codecDecoder,
     );
     return engine;
   }
@@ -522,6 +524,86 @@ void main() {
         expect(request.ints['steps'], 40);
         expect(request.floats, {'cfg_scale_speaker': 5.0});
       }
+    });
+  });
+
+  group('codec decoder', () {
+    test('a decoder given at load is sent as codec_decoder', () {
+      final engine = engineWith(_FakeModel.new, codecDecoder: 'w768-48k');
+
+      speak(engine, '文。');
+
+      expect(
+        models.single.requests.single.strings['codec_decoder'],
+        'w768-48k',
+      );
+    });
+
+    test('every piece of a long sentence gets the decoder', () {
+      final engine = engineWith(
+        _FakeModel.new,
+        maxPieceLength: 5,
+        codecDecoder: 'w768-48k',
+      );
+
+      speak(engine, 'あいうえお、かきくけこ。');
+
+      final requests = models.single.requests;
+      expect(requests, hasLength(2));
+      for (final request in requests) {
+        expect(request.strings['codec_decoder'], 'w768-48k');
+      }
+    });
+
+    test('without a decoder no codec_decoder is sent', () {
+      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+
+      speak(engine, '文。', refWavPath: '/voices/a.wav', caption: '静かに');
+
+      expect(
+        models.single.requests.single.strings.keys,
+        isNot(contains('codec_decoder')),
+      );
+    });
+
+    test('a reload without a decoder stops sending the previous one', () {
+      final engine = engineWith(_FakeModel.new, codecDecoder: 'w768-48k');
+      engine.loadModel(
+        '/models/v5.gguf',
+        abortHandleAddress: stopFlag.address,
+        acceptsGuidance: true,
+      );
+
+      speak(engine, '文。');
+
+      expect(
+        models.last.requests.single.strings.keys,
+        isNot(contains('codec_decoder')),
+      );
+    });
+
+    test('v5 PDD 4step gets the decoder and no guidance or steps', () {
+      // PDD distilled the steps and the guidance into the model, and
+      // speech.cpp refuses those options for it.
+      final engine = engineWith(_FakeModel.new, codecDecoder: 'w768-48k');
+
+      speak(
+        engine,
+        '文。',
+        refWavPath: '/voices/a.wav',
+        caption: '静かに',
+        speakerGuidanceScale: 6.0,
+        captionGuidanceScale: 4.0,
+        numInferenceSteps: 32,
+      );
+
+      final request = models.single.requests.single;
+      expect(
+        request.strings.keys,
+        unorderedEquals(['voice', 'instructions', 'codec_decoder']),
+      );
+      expect(request.ints.keys, unorderedEquals(['seed']));
+      expect(request.floats, isEmpty);
     });
   });
 
