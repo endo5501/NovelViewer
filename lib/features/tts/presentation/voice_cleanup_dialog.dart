@@ -8,6 +8,7 @@ import 'package:novel_viewer/features/tts/data/tts_playback_controller.dart';
 import 'package:novel_viewer/features/tts/data/voice_cleanup/noise_reducer.dart';
 import 'package:novel_viewer/features/tts/data/voice_cleanup/reference_audio.dart';
 import 'package:novel_viewer/features/tts/data/voice_cleanup/voice_cleanup.dart';
+import 'package:novel_viewer/features/tts/data/voice_reference_service.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:novel_viewer/features/tts/providers/voice_cleanup_providers.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
@@ -76,16 +77,34 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
 
   @override
   void dispose() {
-    _deleteProcessed();
-    unawaited(_player.dispose());
+    _playing++;
+    final path = _takeProcessed();
+    // The player may hold the processed file open (Windows), so it is let go
+    // of before the file is deleted.
+    unawaited(
+      _player
+          .dispose()
+          .then((_) {}, onError: (Object _) {})
+          .whenComplete(() => _deleteQuietly(path)),
+    );
     _name.dispose();
     super.dispose();
   }
 
-  void _deleteProcessed() {
+  /// Counts the playback requests and stops, so that a file still loading
+  /// when Stop is pressed, or the dialog closed, does not start playing.
+  var _playing = 0;
+
+  /// Forgets the processed audio and answers its file, for the caller to
+  /// delete once the player has let go of it.
+  String? _takeProcessed() {
     final path = _processedPath;
     _processedPath = null;
     _result = null;
+    return path;
+  }
+
+  static void _deleteQuietly(String? path) {
     if (path == null) return;
     try {
       File(path).deleteSync();
@@ -94,12 +113,23 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
     }
   }
 
+  /// Stops playback; a player that fails to stop has nothing playing that
+  /// matters here, so the failure is not passed on.
+  Future<void> _stopQuietly() async {
+    try {
+      await _player.stop();
+    } catch (_) {
+      // See above.
+    }
+  }
+
   void _setOptions(CleanupOptions options) {
     setState(() {
       _options = options;
       if (_result != null) {
-        unawaited(_player.stop());
-        _deleteProcessed();
+        _playing++;
+        final path = _takeProcessed();
+        unawaited(_stopQuietly().whenComplete(() => _deleteQuietly(path)));
         _stale = true;
       }
     });
@@ -110,13 +140,16 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
     if (service == null) return;
     final source = service.resolveVoiceFilePath(widget.fileName);
     final run = ++_run;
-    await _player.stop();
+    _playing++;
+    final previous = _takeProcessed();
     setState(() {
-      _deleteProcessed();
       _processing = true;
       _stale = false;
       _error = null;
     });
+    await _stopQuietly();
+    _deleteQuietly(previous);
+    if (!mounted || run != _run) return;
     try {
       final result = await ref.read(voiceCleanupRunnerProvider)(
         source,
@@ -126,8 +159,14 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
       final dir = await ref.read(voiceCleanupTempDirProvider)();
       if (!mounted || run != _run) return;
       final id = Random().nextInt(1 << 32).toRadixString(16);
-      final file = File(p.join(dir.path, 'voice-cleanup-$id$_extension'))
-        ..writeAsBytesSync(result.wavBytes);
+      final file = File(p.join(dir.path, 'voice-cleanup-$id$_extension'));
+      try {
+        file.writeAsBytesSync(result.wavBytes);
+      } on FileSystemException {
+        // A write that fails part way (a full disk) leaves a partial file.
+        _deleteQuietly(file.path);
+        rethrow;
+      }
       setState(() {
         _result = result;
         _processedPath = file.path;
@@ -162,11 +201,34 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
     });
   }
 
-  Future<void> _play(String path) async {
-    await _player.stop();
-    await _player.setFilePath(path);
-    // play() completes when playback ends, so it is not awaited.
-    unawaited(_player.play());
+  Future<void> _play(String path, AppLocalizations l10n) async {
+    final request = ++_playing;
+    bool current() => mounted && request == _playing;
+    try {
+      await _stopQuietly();
+      if (!current()) return;
+      await _player.setFilePath(path);
+      if (!current()) return;
+      // play() completes when playback ends, so it is not awaited.
+      unawaited(
+        _player.play().then(
+          (_) {},
+          onError: (Object e) => _playFailed(request, e, l10n),
+        ),
+      );
+    } catch (e) {
+      _playFailed(request, e, l10n);
+    }
+  }
+
+  void _playFailed(int request, Object error, AppLocalizations l10n) {
+    if (!mounted || request != _playing) return;
+    setState(() => _error = l10n.common_errorPrefix('$error'));
+  }
+
+  void _stop() {
+    _playing++;
+    unawaited(_stopQuietly());
   }
 
   String get _fileName => '${_name.text}$_extension';
@@ -185,16 +247,24 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
       !_name.text.contains(r'\') &&
       !widget.existingFiles.contains(_fileName);
 
+  /// Moves the processed file into the voices folder. The dialog cannot be
+  /// closed and the name cannot be edited meanwhile, so the file is never
+  /// deleted mid-move and the name answered is the one saved.
   Future<void> _save(AppLocalizations l10n) async {
     final service = ref.read(voiceReferenceServiceProvider);
     final path = _processedPath;
     if (service == null || path == null) return;
-    setState(() => _saving = true);
-    await _player.stop();
+    final name = _fileName;
+    _playing++;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
-      await service.moveVoiceFile(path, _fileName);
+      await _stopQuietly();
+      await service.moveVoiceFile(path, name);
       _processedPath = null;
-      if (mounted) Navigator.of(context).pop(_fileName);
+      if (mounted) Navigator.of(context).pop(name);
     } on StateError catch (e) {
       _saveFailed(e.message);
     } on ArgumentError catch (e) {
@@ -203,6 +273,8 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
       _saveFailed(
         l10n.settings_fileOperationError(e.osError?.message ?? e.message),
       );
+    } catch (e) {
+      _saveFailed(l10n.common_errorPrefix('$e'));
     }
   }
 
@@ -222,6 +294,20 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
     final busy = _processing || _saving;
     final service = ref.watch(voiceReferenceServiceProvider);
 
+    return PopScope(
+      canPop: !_saving,
+      child: _buildDialog(context, l10n, theme, result, busy, service),
+    );
+  }
+
+  Widget _buildDialog(
+    BuildContext context,
+    AppLocalizations l10n,
+    ThemeData theme,
+    CleanupResult? result,
+    bool busy,
+    VoiceReferenceService? service,
+  ) {
     return AlertDialog(
       title: Text(l10n.voiceCleanup_title(widget.fileName)),
       content: SizedBox(
@@ -319,6 +405,7 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
                         ? null
                         : () => _play(
                             service.resolveVoiceFilePath(widget.fileName),
+                            l10n,
                           ),
                   ),
                   TextButton.icon(
@@ -326,12 +413,12 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
                     label: Text(l10n.voiceCleanup_playProcessed),
                     onPressed: busy || _processedPath == null
                         ? null
-                        : () => _play(_processedPath!),
+                        : () => _play(_processedPath!, l10n),
                   ),
                   TextButton.icon(
                     icon: const Icon(Icons.stop),
                     label: Text(l10n.voiceCleanup_stopPlayback),
-                    onPressed: () => _player.stop(),
+                    onPressed: _stop,
                   ),
                 ],
               ),
@@ -341,6 +428,7 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
                   Expanded(
                     child: TextField(
                       controller: _name,
+                      enabled: !_saving,
                       decoration: InputDecoration(
                         labelText: l10n.voiceCleanup_saveNameLabel,
                         errorText: _nameError(l10n),
@@ -359,7 +447,7 @@ class _VoiceCleanupDialogState extends ConsumerState<VoiceCleanupDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
           child: Text(l10n.common_cancelButton),
         ),
         FilledButton(
