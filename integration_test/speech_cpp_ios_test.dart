@@ -1,6 +1,8 @@
-// On-device measurement of Irodori-TTS v4.1 Small MF on speech.cpp, and of
+// On-device measurement of Irodori-TTS v4.1 Small MF on speech.cpp, of
 // v5 Small Q8_0 (SPEECH_CPP_VARIANT=v5_q8_0, irodori-v5-speech-cpp design
-// D8), which is sent the app's default steps and speaker scale.
+// D8), which is sent the app's default steps and speaker scale, and of v5
+// Small PDD 4step Q8_0 (SPEECH_CPP_VARIANT=v5_pdd4_q8_0, irodori-v5-pdd4
+// design D5), which is sent the app's codec decoder and no steps or guidance.
 //
 // Answers whether the model fits in the memory an iPad grants an app, and
 // speaks fast enough, before speech.cpp is wired into the app. One
@@ -443,7 +445,13 @@ class _SpeechWorker {
       voice: voice,
       seed: _seed,
     );
-    _commands.send(['synthesize', text, voice, options.ints, options.floats]);
+    _commands.send([
+      'synthesize',
+      text,
+      options.strings,
+      options.ints,
+      options.floats,
+    ]);
     await _next();
     onStarted?.call();
     final reply = await _next() as List<Object?>;
@@ -506,7 +514,7 @@ void _workerMain(List<Object> args) {
         case 'synthesize':
           final request = model!.newRequest(
             command[1] as String,
-            strings: {'voice': command[2] as String},
+            strings: command[2] as Map<String, String>,
             ints: command[3] as Map<String, int>,
             floats: command[4] as Map<String, double>,
           );
