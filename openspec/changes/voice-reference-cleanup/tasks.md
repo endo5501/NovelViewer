@@ -23,7 +23,7 @@
 ## 3. 定常ノイズの除去（spec: Steady noise reduction / Noise reduction needs a quiet part）
 
 - [x] 3.1 `stft.dart`（Hann 窓、1024 / 256、逆 STFT と重ね合わせ）のテストを書く。STFT から逆 STFT に戻した信号が、端を除いて元と一致すること（誤差 1e-4 以下）を確かめる。失敗を確認してコミットし、実装してテストを通す
-- [ ] 3.2 `noise_reducer.dart` のテストを書く。テストする内容：
+- [x] 3.2 `noise_reducer.dart` のテストを書く。テストする内容：
   - SNR 25 dB の合成信号を strong で処理すると、間のノイズが 20 dB 以上下がり、発話のレベルが ±3 dB に収まること
   - 間がデジタル無音または 50 dB 以上低い信号では、発話のレベルが ±1 dB に収まること
   - weak の結果は strong より間のノイズが多いこと
