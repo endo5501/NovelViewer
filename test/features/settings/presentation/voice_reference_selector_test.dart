@@ -448,7 +448,11 @@ void main() {
         ],
       );
       await scrollToVoiceReferenceSelector(tester);
-      await tester.tap(find.byTooltip('参照音声を整音'));
+      // Tapped on the real event loop, so that what the section does once
+      // the dialog closes (listing the folder again) runs to the end.
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('参照音声を整音'));
+      });
       await tester.pumpAndSettle();
       await tester.tap(find.text('整音する'));
       await tester.pumpAndSettle();
@@ -456,6 +460,11 @@ void main() {
         await tester.tap(find.text('保存'));
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
+      await tester.pumpAndSettle();
+      // The section lists the folder again once the dialog closes.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
       await tester.pumpAndSettle();
 
       expect(prefs.getString('tts_ref_wav_path'), 'my_voice_clean.wav');
