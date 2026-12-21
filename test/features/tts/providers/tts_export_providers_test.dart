@@ -104,7 +104,7 @@ void main() {
       progressNotifier: container.read(ttsExportProgressProvider.notifier),
       repository: repository = _FakeRepository(segments),
       episodeId: 1,
-      episodeFileName: '第1話',
+      episodeFileName: '0001_第1.5話.txt',
       sampleRate: 24000,
       exporter: exporter,
     );
@@ -124,7 +124,7 @@ void main() {
 
         expect(exported, isTrue);
         expect(File(path).readAsStringSync(), 'mp3');
-        expect(picker.offeredFileName, '第1話.mp3');
+        expect(picker.offeredFileName, '0001_第1.5話.mp3');
         expect(picker.darwinSaveExtensions, ['mp3']);
         expect(picker.windowsSaveExtensions, ['mp3']);
       },

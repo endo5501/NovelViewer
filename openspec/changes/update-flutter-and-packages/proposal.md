@@ -21,7 +21,7 @@
 
 ### Modified Capabilities
 
-- `tts-audio-export`: 音声が無いときは保存ダイアログを出さずにエラーを通知する。失敗したときに空のファイルを残さない。
+- `tts-audio-export`: 既定のファイル名は拡張子を `.mp3` に変えたものにする（以前は `.txt.mp3` になっていた）。音声が無いときは保存ダイアログを出さずにエラーを通知する。失敗したときに空のファイルを残さない。
 - `ios-build-target`: `Package.resolved` を追跡するのは、リモートの Swift パッケージがあるときだけにする（`file_picker` 12 以降で、最後のリモート依存がなくなった）。
 
 ## Impact

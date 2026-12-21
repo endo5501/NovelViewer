@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show NotifierProvider, Notifier;
 import 'package:logging/logging.dart';
+import 'package:path/path.dart' as p;
 
 import '../data/lame_encoder_lock.dart';
 import '../data/tts_audio_export_service.dart';
@@ -96,7 +97,7 @@ Future<bool> exportEpisodeToMp3({
   const extensions = ['mp3'];
   final saveUri = await FilePicker.saveFile(
     dialogTitle: 'MP3ファイルの保存先を選択',
-    fileName: '$episodeFileName.mp3',
+    fileName: '${p.basenameWithoutExtension(episodeFileName)}.mp3',
     // Only the path is wanted here; the MP3 is encoded once it is known.
     bytes: Uint8List(0),
     mimeType: 'audio/mpeg',
