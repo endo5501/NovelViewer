@@ -21,8 +21,8 @@ class Win32RegistryReader implements RegistryReader {
     if (!Platform.isWindows) return null;
     RegistryKey? key;
     try {
-      key = Registry.openPath(RegistryHive.currentUser, path: keyPath);
-      return key.getStringValue(valueName);
+      key = CURRENT_USER.open(keyPath);
+      return key.getString(valueName);
     } catch (e, stack) {
       // A missing key is the normal case for most users, so log at FINE to
       // avoid polluting release logs while still keeping the failure traceable.

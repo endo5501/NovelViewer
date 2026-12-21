@@ -9,7 +9,7 @@ import app_links
 import audio_session
 import desktop_drop
 import desktop_webview_window
-import file_picker
+import file_picker_darwin
 import flutter_secure_storage_darwin
 import foundation_models_llm
 import just_audio

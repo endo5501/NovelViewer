@@ -43,5 +43,15 @@ void main() {
       // release threshold (Level.INFO) so it never pollutes release logs.
       expect(emitted.every((r) => r.level < Level.INFO), isTrue);
     }, skip: !Platform.isWindows ? 'Registry access is Windows-only' : null);
+
+    test('reads a value, and answers null for a missing one', () {
+      const reader = Win32RegistryReader();
+      // Windows defines this value for every user.
+      const key =
+          r'Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders';
+
+      expect(reader.readString(key, 'AppData'), isNotEmpty);
+      expect(reader.readString(key, '__definitely_missing_value__'), isNull);
+    }, skip: !Platform.isWindows ? 'Registry access is Windows-only' : null);
   });
 }

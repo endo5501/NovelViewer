@@ -15,6 +15,8 @@ import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart'
 import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
 
+import '../../../test_utils/fake_file_picker_platform.dart';
+
 void main() {
   late SharedPreferences prefs;
 
@@ -675,6 +677,33 @@ void main() {
 
       expect(container.read(irodoriNumInferenceStepsProvider), 20);
       expect(prefs.getInt('irodori_num_inference_steps'), 20);
+    });
+  });
+
+  group('voiceFilePickerProvider', () {
+    Future<List<String>?> pick() {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      return container
+          .read(voiceFilePickerProvider)
+          .pick(extensions: {'.wav', '.mp3'});
+    }
+
+    test('answers every picked path and offers the extensions', () async {
+      final paths = [
+        p.join(Directory.systemTemp.path, '参照 音声.wav'),
+        p.join(Directory.systemTemp.path, 'b.mp3'),
+      ];
+      final picker = FakeFilePickerPlatform(picked: paths)..install();
+
+      expect(await pick(), paths);
+      expect(picker.offeredExtensions, ['wav', 'mp3']);
+    });
+
+    test('answers null when the picker is closed without a pick', () async {
+      FakeFilePickerPlatform().install();
+
+      expect(await pick(), isNull);
     });
   });
 }
