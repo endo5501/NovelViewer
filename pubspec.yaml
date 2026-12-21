@@ -36,7 +36,7 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   flutter_riverpod: ^3.2.1
   path: ^1.9.1
   http: ^1.2.0
@@ -45,22 +45,22 @@ dependencies:
   collection: ^1.18.0
   path_provider: ^2.1.0
   shared_preferences: ^2.3.0
-  flutter_secure_storage: ^10.0.0
+  flutter_secure_storage: ^11.2.0
   sqflite: ^2.4.2
   sqflite_common_ffi: ^2.3.4+5
   ffi: ^2.1.0
   just_audio: ^0.10.5
   just_audio_media_kit: ^2.1.0
   media_kit_libs_windows_audio: ^1.0.9
-  file_picker: ^11.0.2
+  file_picker: ^13.6.3
   crypto: ^3.0.7
-  desktop_drop: ^0.7.0
+  desktop_drop: ^0.8.4
   record: ^7.0.0
   euc: ^1.0.6+8
-  package_info_plus: ^9.0.1
+  package_info_plus: ^10.2.2
   url_launcher: ^6.3.2
   pub_semver: ^2.2.0
-  win32_registry: ^2.1.0
+  win32_registry: ^3.0.3
   window_manager: ^0.5.2
   screen_retriever: ^0.2.2
   app_links: ^7.2.1

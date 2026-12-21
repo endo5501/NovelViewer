@@ -42,16 +42,13 @@ class _SystemVoiceFilePicker implements VoiceFilePicker {
 
   @override
   Future<List<String>?> pick({required Set<String> extensions}) async {
-    final result = await FilePicker.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: [for (final e in extensions) e.substring(1)],
-      allowMultiple: true,
     );
-    if (result == null) return null;
-    return [
-      for (final file in result.files)
-        if (file.path != null) file.path!,
-    ];
+    // The plugin answers an empty list when the picker is closed.
+    if (files.isEmpty) return null;
+    return [for (final file in files) ?file.path];
   }
 
   @override

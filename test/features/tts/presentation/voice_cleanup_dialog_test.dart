@@ -17,6 +17,8 @@ import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../test_utils/pump_until.dart';
+
 /// Answers each cleanup with a completer the test finishes.
 class _FakeRunner {
   final calls = <(String, CleanupOptions)>[];
@@ -298,7 +300,7 @@ void main() {
     await processWith(tester, _result());
     await tester.runAsync(() async {
       await tester.tap(find.text('保存'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await pumpUntil(tester, () => saved == 'りりむ_clean.wav');
     });
     await tester.pumpAndSettle();
     expect(saved, 'りりむ_clean.wav');
@@ -391,7 +393,7 @@ void main() {
 
       await tester.runAsync(() async {
         service.moveGate!.complete();
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await pumpUntil(tester, () => saved == 'りりむ_clean.wav');
       });
       await tester.pumpAndSettle();
       expect(saved, 'りりむ_clean.wav');
@@ -419,7 +421,7 @@ void main() {
       player.stopError = StateError('player gone');
       await tester.runAsync(() async {
         await tester.tap(find.text('保存'));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await pumpUntil(tester, () => saved == 'りりむ_clean.wav');
       });
       await tester.pumpAndSettle();
       expect(saved, 'りりむ_clean.wav');

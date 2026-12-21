@@ -382,37 +382,38 @@ void main() {
       expect(workspace, isNot(contains('Pods.xcodeproj')));
     });
 
-    // Xcode keeps a copy of the resolution in each container. Both are in the
-    // tree, so a change made through one must not leave the other stale.
-    const pinPaths = [
-      'ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved',
-      'ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved',
-    ];
+    // Xcode keeps a copy of the resolution in each container, and writes none
+    // while every package is local, as when no plugin pulls in a remote Swift
+    // package. Once it writes them, both belong in the tree and must agree.
+    final pins = [
+      File(
+        'ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved',
+      ),
+      File('ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved'),
+    ].where((file) => file.existsSync()).toList();
 
     test('the Swift Package pins are tracked', () {
-      for (final path in pinPaths) {
-        expect(
-          File(path).existsSync(),
-          isTrue,
-          reason: 'Package.resolved pins the plugin dependencies',
-        );
-        final tracked = git(['ls-files', '--error-unmatch', path]);
+      for (final file in pins) {
+        final tracked = git(['ls-files', '--error-unmatch', file.path]);
         if (tracked == null) continue;
         expect(
           tracked.exitCode,
           0,
-          reason: '$path must be committed, not ignored',
+          reason: '${file.path} must be committed, not ignored',
         );
       }
     });
 
     test('the two pin files agree', () {
-      final contents = pinPaths
-          .map((path) => File(path).readAsStringSync())
-          .toList();
       expect(
-        contents[1],
-        contents[0],
+        pins,
+        anyOf(isEmpty, hasLength(2)),
+        reason: 'a pin file in one container only',
+      );
+      if (pins.isEmpty) return;
+      expect(
+        pins[1].readAsStringSync(),
+        pins[0].readAsStringSync(),
         reason:
             'a resolution updated through one container but not the other '
             'would pin different plugin versions depending on how the '

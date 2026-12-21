@@ -19,6 +19,7 @@ import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
 
 import '../../../test_utils/flutter_secure_storage_mock.dart';
+import '../../../test_utils/pump_until.dart';
 
 /// Answers each pick with [paths] and records when the picked copies are
 /// released.
@@ -531,8 +532,11 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.text('変更'));
-        await tester.pump();
-        await Future.delayed(const Duration(milliseconds: 200));
+        // The setting is stored after the file is renamed.
+        await pumpUntil(
+          tester,
+          () => prefs.getString('tts_ref_wav_path') == 'renamed_voice.wav',
+        );
       });
       await tester.pumpAndSettle();
 

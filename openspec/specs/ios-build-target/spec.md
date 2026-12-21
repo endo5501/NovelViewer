@@ -63,12 +63,16 @@ Every plugin the project depends on resolves as a Swift Package for iOS, so the 
 - **THEN** neither includes a path under `Pods/Target Support Files`
 
 #### Scenario: Swift Package pins are tracked
-- **WHEN** the repository is inspected
+- **WHEN** at least one plugin brings in a remote Swift Package and the repository is inspected
 - **THEN** the `xcshareddata/swiftpm/Package.resolved` file under both `ios/Runner.xcodeproj/project.xcworkspace/` and `ios/Runner.xcworkspace/` is tracked by Git
 
 #### Scenario: The two pin files agree
-- **WHEN** the two tracked `Package.resolved` files are compared
-- **THEN** their contents are identical, so the resolved plugin versions do not depend on which container the project is opened through
+- **WHEN** `Package.resolved` exists in either container
+- **THEN** it exists in both and their contents are identical, so the resolved plugin versions do not depend on which container the project is opened through
+
+#### Scenario: No pins while every package is local
+- **WHEN** no plugin brings in a remote Swift Package
+- **THEN** Xcode writes no `Package.resolved`, and neither container carries one
 
 ### Requirement: Signing identity is kept out of the repository
 The developer's `DEVELOPMENT_TEAM` SHALL NOT be committed. The iOS xcconfigs SHALL optionally include an untracked `ios/Flutter/Local.xcconfig` that supplies it, and the build configuration SHALL remain valid when that file is absent.

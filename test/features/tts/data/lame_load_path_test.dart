@@ -42,8 +42,9 @@ void main() {
       ['lib/features/text_viewer/presentation/widgets/tts_controls_bar.dart'],
     );
     expect(
+      // Without the parenthesis, so passing the function as a value counts too.
       filesContaining(
-        'exportToMp3WithProgress(',
+        'exportToMp3WithProgress',
       ).where((f) => !f.endsWith('tts_audio_export_service.dart')).toList(),
       ['lib/features/tts/providers/tts_export_providers.dart'],
     );
