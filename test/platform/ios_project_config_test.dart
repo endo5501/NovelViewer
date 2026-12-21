@@ -130,6 +130,21 @@ void main() {
       );
     });
 
+    // Without `audio`, iOS suspends the app as soon as the screen locks and
+    // read-aloud playback stops. Any other mode would claim something the app
+    // does not do.
+    test('Info.plist declares audio as its only background mode', () {
+      final block = RegExp(
+        r'<key>UIBackgroundModes</key>\s*<array>(.*?)</array>',
+        dotAll: true,
+      ).firstMatch(infoPlist);
+      expect(block, isNotNull, reason: 'UIBackgroundModes must be declared');
+      final modes = RegExp(
+        r'<string>([^<]*)</string>',
+      ).allMatches(block!.group(1)!).map((m) => m.group(1)).toList();
+      expect(modes, ['audio']);
+    });
+
     test('Info.plist supports opening documents in place', () {
       expect(
         plistValueTag(infoPlist, 'LSSupportsOpeningDocumentsInPlace'),
