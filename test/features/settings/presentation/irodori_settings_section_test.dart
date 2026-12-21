@@ -21,6 +21,7 @@ import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
 
 import '../../../test_utils/flutter_secure_storage_mock.dart';
+import '../../../test_utils/pump_until.dart';
 
 /// Widget tests for `IrodoriSettingsSection` (tasks 7.1/7.2 of
 /// add-irodori-tts-engine): the 3-value engine selector, section visibility
@@ -847,6 +848,7 @@ void main() {
         await tester.tap(
           find.byKey(const Key('irodori_delete_legacy_confirm')),
         );
+        await pumpUntil(tester, () => !dir.existsSync());
       });
       await tester.pumpAndSettle();
 
