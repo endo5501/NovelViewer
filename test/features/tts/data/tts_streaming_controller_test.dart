@@ -91,6 +91,7 @@ class _FakeTtsIsolate implements TtsIsolate {
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
     bool irodoriAcceptsGuidance = false,
+    String? irodoriCodecDecoder,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
@@ -522,6 +523,17 @@ void main() {
 
         expect(isolate.synthesizeRequests.first, '注今日はb晴れ/b。');
       });
+
+      test(
+        'an unsaved segment is spoken without them on v5 PDD 4step',
+        () async {
+          final isolate = await play(
+            _irodoriConfig(variant: IrodoriModelVariant.v5Pdd4),
+          );
+
+          expect(isolate.synthesizeRequests.first, '注今日はb晴れ/b。');
+        },
+      );
 
       test('an unsaved segment keeps them on another variant', () async {
         final isolate = await play(_irodoriConfig());

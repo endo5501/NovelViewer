@@ -223,6 +223,7 @@ class LoadModelMessage extends TtsIsolateMessage {
     this.irodoriRuntime = IrodoriRuntime.audioCpp,
     this.referenceTempDir,
     this.irodoriAcceptsGuidance = false,
+    this.irodoriCodecDecoder,
   });
   final String modelDir;
   final TtsEngineType engineType;
@@ -253,6 +254,9 @@ class LoadModelMessage extends TtsIsolateMessage {
   // Irodori on speech.cpp: whether the model takes the guidance scales and
   // the step count, a property of the variant.
   final bool irodoriAcceptsGuidance;
+  // Irodori on speech.cpp: the decoder the variant's latent is turned into
+  // audio with, sent as `codec_decoder`; null for the codec's own.
+  final String? irodoriCodecDecoder;
 }
 
 class SynthesizeMessage extends TtsIsolateMessage {
@@ -483,6 +487,7 @@ class TtsIsolate {
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
     bool irodoriAcceptsGuidance = false,
+    String? irodoriCodecDecoder,
   }) {
     final abortFamily = abortFamilyFor(engineType, irodoriRuntime);
     _sendPort?.send(
@@ -500,6 +505,7 @@ class TtsIsolate {
         irodoriRuntime: irodoriRuntime,
         referenceTempDir: referenceTempDir,
         irodoriAcceptsGuidance: irodoriAcceptsGuidance,
+        irodoriCodecDecoder: irodoriCodecDecoder,
         // Send the handle of the library this engine runs on, so the address
         // is only ever dereferenced by the code it was made for (no cross-DLL
         // wiring).
@@ -733,6 +739,7 @@ class TtsIsolate {
                     message.modelDir,
                     abortHandleAddress: message.abortHandleAddress,
                     acceptsGuidance: message.irodoriAcceptsGuidance,
+                    codecDecoder: message.irodoriCodecDecoder,
                   );
                   irodoriEngine = next;
               }

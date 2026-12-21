@@ -21,6 +21,8 @@ const _mfRepository = 'sakasegawa/Irodori-TTS-v4.1-Small-MF-GGUF';
 const _mfRevision = '9db7da1bec3d1069ef8e29732e0497be60c7b047';
 const _v5Repository = 'sakasegawa/Irodori-TTS-v5-Small-GGUF';
 const _v5Revision = '2ee8d8a2446038ea34ef09d55f5c0ad51251af33';
+const _v5Pdd4Repository = 'sakasegawa/Irodori-TTS-v5-Small-PDD-4step-GGUF';
+const _v5Pdd4Revision = '555e378bc9b97d75ea17888bfc2c03dcd256d479';
 
 /// The app's default step count and speaker guidance scale
 /// (`SettingsRepository`), sent to v5 as the app sends them
@@ -34,8 +36,8 @@ const minHeadroomBytes = 512 * 1024 * 1024;
 /// The long sentence's real-time factor must stay below this, design D8.
 const maxLongRtf = 1.0;
 
-/// Irodori-TTS v4.1 Small MF in one quantization, or v5 Small in the Q8_0 the
-/// app downloads. The names are the values passed with
+/// Irodori-TTS v4.1 Small MF in one quantization, or v5 Small or v5 Small PDD
+/// 4step in the Q8_0 the app downloads. The names are the values passed with
 /// `--dart-define=SPEECH_CPP_VARIANT=`.
 // ignore: constant_identifier_names
 enum SpeechCppVariant {
@@ -65,6 +67,16 @@ enum SpeechCppVariant {
     revision: _v5Revision,
     modelDirName: 'Irodori-TTS-v5-Small',
     acceptsGuidance: true,
+  ),
+  // ignore: constant_identifier_names
+  v5_pdd4_q8_0(
+    fileName: 'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf',
+    bytes: 1759757216,
+    sha256: '33b87bec3b9bcc7d777b7ecdaebd2b987584883098e119949f9aaf40cb3ad25d',
+    repository: _v5Pdd4Repository,
+    revision: _v5Pdd4Revision,
+    modelDirName: 'Irodori-TTS-v5-Small-PDD-4step',
+    codecDecoder: 'w768-48k',
   );
 
   const SpeechCppVariant({
@@ -75,6 +87,7 @@ enum SpeechCppVariant {
     this.revision = _mfRevision,
     this.modelDirName = 'Irodori-TTS-v4.1-Small-MF',
     this.acceptsGuidance = false,
+    this.codecDecoder,
   });
 
   final String fileName;
@@ -90,6 +103,10 @@ enum SpeechCppVariant {
   /// Whether the model takes the step count and the guidance scales. MF does
   /// not: speech.cpp refuses them for it.
   final bool acceptsGuidance;
+
+  /// The decoder the app sends as `codec_decoder` for this model
+  /// (`IrodoriModelVariant.codecDecoder`), or null for the codec's own.
+  final String? codecDecoder;
 
   Uri get downloadUrl => Uri.parse(
     'https://huggingface.co/$repository/resolve/$revision/$fileName',
@@ -107,8 +124,9 @@ enum SpeechCppVariant {
   }
 }
 
-/// The int and float options of one measured request.
+/// The string, int and float options of one measured request.
 typedef SpeechCppRequestOptions = ({
+  Map<String, String> strings,
   Map<String, int> ints,
   Map<String, double> floats,
 });
@@ -121,6 +139,7 @@ SpeechCppRequestOptions speechCppRequestOptions(
   required String voice,
   required int seed,
 }) => (
+  strings: {'voice': voice, 'codec_decoder': ?variant.codecDecoder},
   ints: {'seed': seed, if (variant.acceptsGuidance) 'steps': _appDefaultSteps},
   floats: {
     if (variant.acceptsGuidance && voice != 'none')
@@ -319,6 +338,7 @@ class SpeechCppIosReport {
     'os': operatingSystemVersion,
     'variant': variant.name,
     'model_file': variant.fileName,
+    'codec_decoder': variant.codecDecoder,
     'speech_version': speechVersion,
     'load_ms': load?.inMilliseconds,
     'reference': reference?.toJson(),

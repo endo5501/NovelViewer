@@ -206,6 +206,7 @@ scripts/measure_ios.sh integration_test/speech_cpp_ios_test.dart \
 - 結果はホストの `build/integration_response_data.json` に出力されます。実行ごとに上書きされるので、量子化ごとに別名でコピーしてください。端末の計測用のアプリの `Documents/benchmarks/` にも、レポートと、参照音声と各文の WAV が保存されます。`--keep-app-running` を付けていれば、計測用のアプリと一緒に端末に残ります。
 - モデル（Q4_K 約 0.9GB、Q8_0 約 1.2GB、F16 約 1.9GB）は、計測用のアプリの `Documents/models/speech-cpp/` へ取得されます。すでにあってサイズが合えば取得せず、SHA-256 の照合だけを行います。
 - v5 Small は `SPEECH_CPP_VARIANT=v5_q8_0` で計測します（Q8_0 約 1.7GB、`Documents/models/speech-cpp/Irodori-TTS-v5-Small/` に取得）。アプリの既定値と同じく、step 数 40 と、参照音声があるときは speaker の scale 5.0 を渡します。判定の基準は v4.1 MF と同じです。
+- v5 Small PDD 4step（DeNA の蒸留版）は `SPEECH_CPP_VARIANT=v5_pdd4_q8_0` で計測します（Q8_0 約 1.8GB、`Documents/models/speech-cpp/Irodori-TTS-v5-Small-PDD-4step/` に取得）。アプリと同じく `codec_decoder` に `w768-48k` を渡し、step 数とガイダンスのスケールは渡しません（PDD は受け付けません）。判定の基準は v4.1 MF と同じです。レポートの `codec_decoder` にデコーダの名前が載ります。
 - 実機は USB でつないでください。iOS 27 のワイヤレス接続では、`flutter drive` が端末のテストに接続できず（HTTP 403 で再試行を繰り返す）、計測が始まりませんでした。
 
 **計測結果（2026-12-11、iPad mini A17 Pro、iPadOS 27.2、speech.cpp 0.15.0）:**
@@ -215,8 +216,15 @@ scripts/measure_ios.sh integration_test/speech_cpp_ios_test.dart \
 | v4.1 Small MF（F16） | 12.8 s | 1,339 MiB | 2,030 MiB | 5.7 s / 11.0 s（RTF 0.52） | 14.7 s / 27.3 s（RTF 0.54） | 0.52〜0.60 | 合格 |
 | v5 Small（Q8_0、40 step） | 14.5 s | 1,596 MiB | 1,798 MiB | 27.4 s / 10.4 s（RTF 2.63） | 63.3 s / 25.5 s（RTF 2.48） | 2.56〜2.76 | 速度で不合格 |
 
+**計測結果（2026-12-21、iPad mini A17 Pro、iPadOS 27.2、speech.cpp 0.20.0）:**
+
+| モデル | 読み込み | 余裕の最小値 | ピーク常駐 | 中程度の文（51字） | 125字の文 | 10回連続の RTF | 判定 |
+|---|---|---|---|---|---|---|---|
+| v5 Small PDD 4step（Q8_0、`w768-48k`） | 12.2 s | 1,495 MiB | 1,880 MiB | 2.2 s / 10.3 s（RTF 0.22） | 5.5 s / 25.2 s（RTF 0.22） | 0.23〜0.26 | 合格 |
+
 - v4.1 MF は、speech.cpp 0.8.11 での計測（余裕の最小値 1,349 MiB、125字の文の RTF 0.44）から、メモリはほぼ同じで、速度は2割ほど遅くなりました。基準には十分に収まります。
 - v5 は、メモリは足りますが、生成に音声の長さの2〜3倍の時間がかかります。連続再生は1文を生成してから再生するので、文ごとの待ち時間が長くなります。そのため iOS の設定画面で v5 を選ぶと、そのことと、推論ステップ数を減らすと速くなることを告げる注意書きが出ます。
+- v5 PDD 4step は、v5 より約 100 MiB 多く使いますが余裕は十分で、125字の文の RTF は v5 の約 11 分の 1 です。連続再生でも文ごとの待ち時間は音声の長さの4分の1ほどなので、iOS の設定画面で「遅い」の注意書きは出しません。
 - Simulator では framework を開いてバージョンを読むだけで、モデルの取得と合成は行いません。Simulator の Metal では、モデルの読み込み中にプロセスが止められるためです。
 
 ### 7. MP3 の参照音声（LAME）

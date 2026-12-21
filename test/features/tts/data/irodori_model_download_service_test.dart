@@ -231,6 +231,7 @@ void main() {
         IrodoriModelVariant.v4: 1762161536,
         IrodoriModelVariant.v41Mf: 1920321792,
         IrodoriModelVariant.v5: 1658369632,
+        IrodoriModelVariant.v5Pdd4: 1759757216,
       });
     });
   });
@@ -399,6 +400,8 @@ void main() {
             'e237dc3eefe469b8bba87872beacf12fb7fe00dbdf85767edca8ec04ab910d13',
         IrodoriModelVariant.v5:
             'b7e32a22df96c0de6c720b8f1fefcb44e4f4f2660e8e55d1ca310e703ac6cda7',
+        IrodoriModelVariant.v5Pdd4:
+            '33b87bec3b9bcc7d777b7ecdaebd2b987584883098e119949f9aaf40cb3ad25d',
       });
     });
   });
@@ -467,6 +470,94 @@ void main() {
         service.isModelDownloaded(modelsDir, IrodoriModelVariant.v5),
         isFalse,
       );
+    });
+  });
+
+  group('downloadModel - v5 PDD 4step pinned by revision and SHA-256', () {
+    String sha256Of(List<int> bytes) => sha256.convert(bytes).toString();
+    const pdd4 = IrodoriModelVariant.v5Pdd4;
+
+    test('fetches the Q8_0 file at the pinned sakasegawa revision', () async {
+      final urls = <String>[];
+      final service = IrodoriModelDownloadService(
+        client: okClient(requestedUrls: urls),
+        expectedFileSizes: fakeManifest(),
+        expectedSha256s: {pdd4: sha256Of(payloadFor(pdd4))},
+      );
+
+      await service.downloadModel(p.join(tempDir.path, 'models'), pdd4);
+
+      expect(
+        urls.single,
+        'https://huggingface.co/sakasegawa/'
+        'Irodori-TTS-v5-Small-PDD-4step-GGUF/resolve/'
+        '555e378bc9b97d75ea17888bfc2c03dcd256d479/'
+        'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf',
+      );
+    });
+
+    test('a matching hash completes and reads as downloaded', () async {
+      final modelsDir = p.join(tempDir.path, 'models');
+      final service = IrodoriModelDownloadService(
+        client: okClient(),
+        expectedFileSizes: fakeManifest(),
+        expectedSha256s: {pdd4: sha256Of(payloadFor(pdd4))},
+      );
+
+      await service.downloadModel(modelsDir, pdd4);
+
+      expect(
+        File(
+          p.join(
+            modelsDir,
+            'Irodori-TTS-v5-Small-PDD-4step-GGUF',
+            'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf',
+          ),
+        ).existsSync(),
+        isTrue,
+      );
+      expect(service.isModelDownloaded(modelsDir, pdd4), isTrue);
+    });
+
+    test('a hash mismatch deletes the file and throws', () async {
+      final modelsDir = p.join(tempDir.path, 'models');
+      final service = IrodoriModelDownloadService(
+        client: okClient(),
+        expectedFileSizes: fakeManifest(),
+        expectedSha256s: {pdd4: '0' * 64},
+      );
+
+      await expectLater(
+        service.downloadModel(modelsDir, pdd4),
+        throwsA(isA<IrodoriDownloadHashMismatchException>()),
+      );
+      expect(File(ggufPath(modelsDir, pdd4)).existsSync(), isFalse);
+      expect(service.isModelDownloaded(modelsDir, pdd4), isFalse);
+    });
+
+    test('v5 and v5 PDD 4step are downloaded side by side', () async {
+      final modelsDir = p.join(tempDir.path, 'models');
+      final service = IrodoriModelDownloadService(
+        client: okClient(),
+        expectedFileSizes: fakeManifest(),
+        expectedSha256s: {
+          IrodoriModelVariant.v5: sha256Of(payloadFor(IrodoriModelVariant.v5)),
+          pdd4: sha256Of(payloadFor(pdd4)),
+        },
+      );
+
+      await service.downloadModel(modelsDir, IrodoriModelVariant.v5);
+      await service.downloadModel(modelsDir, pdd4);
+
+      expect(
+        File(ggufPath(modelsDir, IrodoriModelVariant.v5)).existsSync(),
+        isTrue,
+      );
+      expect(
+        service.isModelDownloaded(modelsDir, IrodoriModelVariant.v5),
+        isTrue,
+      );
+      expect(service.isModelDownloaded(modelsDir, pdd4), isTrue);
     });
   });
 

@@ -137,6 +137,27 @@ void main() {
 
       expect(a.modelLoadKey, isNot(b.modelLoadKey));
     });
+
+    test('modelLoadKey differs between v5 and v5 PDD 4step', () {
+      const a = IrodoriEngineConfig(
+        modelDir: '/models/irodori',
+        sampleRate: 48000,
+        variant: IrodoriModelVariant.v5,
+        speakerGuidanceScale: 5.0,
+        captionGuidanceScale: 3.0,
+        numInferenceSteps: 40,
+      );
+      const b = IrodoriEngineConfig(
+        modelDir: '/models/irodori',
+        sampleRate: 48000,
+        variant: IrodoriModelVariant.v5Pdd4,
+        speakerGuidanceScale: 5.0,
+        captionGuidanceScale: 3.0,
+        numInferenceSteps: 40,
+      );
+
+      expect(a.modelLoadKey, isNot(b.modelLoadKey));
+    });
   });
 
   group('synthesisFallbackRefWavPath', () {
@@ -525,13 +546,17 @@ void main() {
           numInferenceSteps: 40,
         );
 
-    test('is true for the Irodori variant that reads text tags', () {
+    test('is true for the Irodori variants that read text tags', () {
       expect(irodori(IrodoriModelVariant.v5).stripsTextTags, isTrue);
+      expect(irodori(IrodoriModelVariant.v5Pdd4).stripsTextTags, isTrue);
     });
 
     test('is false for the other Irodori variants', () {
       for (final variant in IrodoriModelVariant.values) {
-        if (variant == IrodoriModelVariant.v5) continue;
+        if (variant == IrodoriModelVariant.v5 ||
+            variant == IrodoriModelVariant.v5Pdd4) {
+          continue;
+        }
         expect(irodori(variant).stripsTextTags, isFalse, reason: '$variant');
       }
     });

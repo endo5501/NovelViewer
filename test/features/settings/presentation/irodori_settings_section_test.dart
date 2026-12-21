@@ -440,7 +440,9 @@ void main() {
   group('IrodoriSettingsSection - the variants on iOS', () {
     const iOS = PlatformCapabilities.forPlatform(isIOS: true, isMacOS: false);
 
-    testWidgets('offers v4.1 MF and v5, defaulting to v4.1 MF', (tester) async {
+    testWidgets('offers v4.1 MF, v5 and v5 PDD 4step, defaulting to v4.1 MF', (
+      tester,
+    ) async {
       await selectIrodoriEngine(tester, capabilities: iOS);
 
       final dropdown = tester.widget<DropdownButton<IrodoriModelVariant>>(
@@ -450,7 +452,15 @@ void main() {
       expect(dropdown.items!.map((i) => i.value).toList(), [
         IrodoriModelVariant.v41Mf,
         IrodoriModelVariant.v5,
+        IrodoriModelVariant.v5Pdd4,
       ]);
+    });
+
+    testWidgets('v5 PDD 4step says nothing about speed', (tester) async {
+      await prefs.setString('irodori_model_variant', 'v5-pdd4');
+      final l10n = await selectIrodoriEngine(tester, capabilities: iOS);
+
+      expect(find.text(l10n.settings_irodoriVariantSlowOnDevice), findsNothing);
     });
 
     testWidgets('v5 shows the guidance and step controls with stored values', (
@@ -576,7 +586,44 @@ void main() {
         IrodoriModelVariant.v3,
         IrodoriModelVariant.v4,
         IrodoriModelVariant.v5,
+        IrodoriModelVariant.v5Pdd4,
       ]);
+    });
+
+    testWidgets('v5 PDD 4step shows no guidance or step controls', (
+      tester,
+    ) async {
+      await prefs.setString('irodori_model_variant', 'v5-pdd4');
+      await prefs.setDouble('irodori_speaker_guidance_scale', 4.5);
+      final l10n = await selectIrodoriEngine(
+        tester,
+        capabilities: const PlatformCapabilities.forPlatform(
+          isIOS: false,
+          isMacOS: true,
+        ),
+      );
+
+      expect(find.byType(Slider), findsNothing);
+      expect(
+        find.textContaining(l10n.settings_irodoriSpeakerGuidanceScale),
+        findsNothing,
+      );
+      expect(
+        find.textContaining(l10n.settings_irodoriCaptionGuidanceScale),
+        findsNothing,
+      );
+      expect(
+        find.textContaining(l10n.settings_irodoriNumInferenceSteps),
+        findsNothing,
+      );
+      expect(find.text(l10n.settings_irodoriVariantNoGuidance), findsOneWidget);
+      expect(find.text(l10n.settings_irodoriVariantNoCaption), findsNothing);
+      expect(find.text(IrodoriModelVariant.v5Pdd4.label), findsWidgets);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsDialog)),
+      );
+      expect(container.read(irodoriSpeakerGuidanceScaleProvider), 4.5);
     });
 
     testWidgets('v3 shows no caption warning and keeps the slider enabled', (

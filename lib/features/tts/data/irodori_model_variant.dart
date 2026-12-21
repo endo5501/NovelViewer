@@ -11,8 +11,9 @@ enum IrodoriRuntime {
   /// app.
   audioCpp,
 
-  /// speech.cpp: v4.1 Small MF on iOS (speech-cpp-ios-build), v5 Small on
-  /// the desktop and iOS (speech-cpp-desktop-build).
+  /// speech.cpp: v4.1 Small MF on iOS (speech-cpp-ios-build), v5 Small and
+  /// its PDD 4step distillation on the desktop and iOS
+  /// (speech-cpp-desktop-build).
   speechCpp,
 }
 
@@ -31,8 +32,9 @@ enum IrodoriRuntime {
 /// 2026-10-24).
 ///
 /// v5 Small also runs on speech.cpp, on the desktop beside audio.cpp's v3 and
-/// v4 and on iOS beside v4.1 Small MF. It is last so neither lineup's default
-/// changes.
+/// v4 and on iOS beside v4.1 Small MF. v5 Small PDD 4step, DeNA's
+/// distillation of v5 into 4 steps, runs wherever v5 does and comes after it.
+/// The v5s are last so neither lineup's default changes.
 ///
 /// See spec `irodori-model-variant` and `irodori-duration-correction`.
 enum IrodoriModelVariant {
@@ -98,6 +100,29 @@ enum IrodoriModelVariant {
         'https://huggingface.co/sakasegawa/Irodori-TTS-v5-Small-GGUF/'
         'resolve/2ee8d8a2446038ea34ef09d55f5c0ad51251af33',
     sha256: 'b7e32a22df96c0de6c720b8f1fefcb44e4f4f2660e8e55d1ca310e703ac6cda7',
+  ),
+  v5Pdd4(
+    storageKey: 'v5-pdd4',
+    label: 'v5 Small PDD 4step',
+    modelDirName: 'Irodori-TTS-v5-Small-PDD-4step-GGUF',
+    // Q8_0, speech.cpp's own choice for the PDD models, pinned as speech.cpp
+    // v0.20.0's catalog pins it.
+    ggufFileName: 'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf',
+    expectedFileSize: 1759757216,
+    supportsCaption: true,
+    needsDurationCorrection: false,
+    runtime: IrodoriRuntime.speechCpp,
+    lineups: {IrodoriLineup.desktop, IrodoriLineup.ios},
+    // The steps and the guidance are distilled into the model, and
+    // speech.cpp refuses those options for it.
+    acceptsGuidance: false,
+    readsTextTags: true,
+    codecDecoder: 'w768-48k',
+    sourceUrl:
+        'https://huggingface.co/sakasegawa/'
+        'Irodori-TTS-v5-Small-PDD-4step-GGUF/'
+        'resolve/555e378bc9b97d75ea17888bfc2c03dcd256d479',
+    sha256: '33b87bec3b9bcc7d777b7ecdaebd2b987584883098e119949f9aaf40cb3ad25d',
   );
 
   const IrodoriModelVariant({
@@ -113,6 +138,7 @@ enum IrodoriModelVariant {
     required this.acceptsGuidance,
     this.readsTextTags = false,
     this.slowOnIos = false,
+    this.codecDecoder,
     this.sourceUrl,
     this.sha256,
   });
@@ -175,8 +201,8 @@ enum IrodoriModelVariant {
   /// The desktop does not offer v4.1 Small MF, by the reader's choice.
   final Set<IrodoriLineup> lineups;
 
-  /// Whether the model reads `[...]` and `<...>` in the text as tags. Only v5
-  /// does; the text made from the novel loses those brackets before the
+  /// Whether the model reads `[...]` and `<...>` in the text as tags. Only the
+  /// v5s do; the text made from the novel loses those brackets before the
   /// dictionary, so the novel's own brackets are not taken as directions
   /// (`TtsEngineConfig.stripsTextTags`).
   final bool readsTextTags;
@@ -188,11 +214,21 @@ enum IrodoriModelVariant {
   /// fewer steps help (irodori-v5-speech-cpp design D8).
   final bool slowOnIos;
 
+  /// The decoder speech.cpp turns this variant's latent into audio with, sent
+  /// as `codec_decoder` with every request; null for the codec's own.
+  ///
+  /// v5 PDD 4step's file holds DeNA's distilled decoders beside the codec's.
+  /// It takes `w768-48k`, which sounds as the codec's own decoder does
+  /// (UTMOS 2.610 against 2.607, the same CER) and is about 1.8 times as
+  /// fast on an M5 (irodori-v5-pdd4 design D3).
+  final String? codecDecoder;
+
   /// Whether synthesis on this variant takes the speaker and caption guidance
   /// scales and the step count.
   ///
-  /// v4.1 Small MF does not: MeanFlow folded the guidance into its training,
-  /// and speech.cpp refuses those options for it.
+  /// v4.1 Small MF and v5 Small PDD 4step do not: MeanFlow and PDD folded
+  /// the guidance into their training, and speech.cpp refuses those options
+  /// for them.
   final bool acceptsGuidance;
 
   /// The pinned folder [ggufFileName] is fetched from, or null for the

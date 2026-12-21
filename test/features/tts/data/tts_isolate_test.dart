@@ -272,12 +272,19 @@ void main() {
       expect(msg.irodoriAcceptsGuidance, isFalse);
     });
 
+    test('carries no codec decoder by default', () {
+      final msg = LoadModelMessage(modelDir: '/m');
+      expect(msg.irodoriCodecDecoder, isNull);
+    });
+
     test('carries the traits it is given', () {
       final msg = LoadModelMessage(
         modelDir: '/m',
         irodoriAcceptsGuidance: true,
+        irodoriCodecDecoder: 'w768-48k',
       );
       expect(msg.irodoriAcceptsGuidance, isTrue);
+      expect(msg.irodoriCodecDecoder, 'w768-48k');
     });
   });
 

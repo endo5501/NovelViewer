@@ -93,6 +93,38 @@ void main() {
       expect(SpeechCppVariant.parse('q8_0'), SpeechCppVariant.q8_0);
       expect(SpeechCppVariant.parse('f16'), SpeechCppVariant.f16);
       expect(SpeechCppVariant.parse('v5_q8_0'), SpeechCppVariant.v5_q8_0);
+      expect(
+        SpeechCppVariant.parse('v5_pdd4_q8_0'),
+        SpeechCppVariant.v5_pdd4_q8_0,
+      );
+    });
+
+    test('pins v5 Small PDD 4step Q8_0 to the file the app downloads', () {
+      const variant = SpeechCppVariant.v5_pdd4_q8_0;
+      expect(variant.fileName, 'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf');
+      expect(variant.bytes, 1759757216);
+      expect(
+        variant.sha256,
+        '33b87bec3b9bcc7d777b7ecdaebd2b987584883098e119949f9aaf40cb3ad25d',
+      );
+      expect(
+        variant.downloadUrl.toString(),
+        'https://huggingface.co/sakasegawa/'
+        'Irodori-TTS-v5-Small-PDD-4step-GGUF/'
+        'resolve/555e378bc9b97d75ea17888bfc2c03dcd256d479/'
+        'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf',
+      );
+      expect(variant.modelDirName, 'Irodori-TTS-v5-Small-PDD-4step');
+    });
+
+    test('only v5 PDD 4step names a codec decoder, as the app does', () {
+      for (final variant in SpeechCppVariant.values) {
+        expect(
+          variant.codecDecoder,
+          variant == SpeechCppVariant.v5_pdd4_q8_0 ? 'w768-48k' : isNull,
+          reason: variant.name,
+        );
+      }
     });
 
     test('pins v5 Small Q8_0 to the file the app downloads', () {
@@ -137,6 +169,18 @@ void main() {
         voice: 'ref',
         seed: 1,
       );
+      expect(options.strings, {'voice': 'ref'});
+      expect(options.ints, {'seed': 1});
+      expect(options.floats, isEmpty);
+    });
+
+    test('v5 PDD 4step is sent its decoder and no steps or guidance', () {
+      final options = speechCppRequestOptions(
+        SpeechCppVariant.v5_pdd4_q8_0,
+        voice: 'ref',
+        seed: 1,
+      );
+      expect(options.strings, {'voice': 'ref', 'codec_decoder': 'w768-48k'});
       expect(options.ints, {'seed': 1});
       expect(options.floats, isEmpty);
     });
@@ -149,6 +193,7 @@ void main() {
         voice: 'ref',
         seed: 1,
       );
+      expect(options.strings, {'voice': 'ref'});
       expect(options.ints, {'seed': 1, 'steps': 40});
       expect(options.floats, {'cfg_scale_speaker': 5.0});
     });
@@ -342,6 +387,7 @@ void main() {
 
       expect(json['variant'], 'q4_k');
       expect(json['model_file'], 'Irodori-TTS-866M-MF-v4.1-Q4_K.gguf');
+      expect(json['codec_decoder'], isNull);
       expect(json['speech_version'], '0.8.11');
       expect(json['load_ms'], 1500);
       expect((json['reference'] as Map)['label'], 'reference');
@@ -365,6 +411,20 @@ void main() {
         'max_long_rtf': 1.0,
       });
       expect(json['failure'], isNull);
+    });
+
+    test('names the codec decoder of v5 PDD 4step', () {
+      final report = SpeechCppIosReport(
+        startedAt: DateTime(2026, 12, 21, 9, 5, 7),
+        operatingSystemVersion: 'iPadOS 27.2',
+        variant: SpeechCppVariant.v5_pdd4_q8_0,
+      );
+      final json =
+          jsonDecode(jsonEncode(report.toJson())) as Map<String, Object?>;
+
+      expect(json['variant'], 'v5_pdd4_q8_0');
+      expect(json['model_file'], 'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf');
+      expect(json['codec_decoder'], 'w768-48k');
     });
   });
 }
