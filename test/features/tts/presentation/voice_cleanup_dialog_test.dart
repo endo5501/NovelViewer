@@ -300,7 +300,7 @@ void main() {
     await processWith(tester, _result());
     await tester.runAsync(() async {
       await tester.tap(find.text('保存'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await pumpUntil(tester, () => saved == 'りりむ_clean.wav');
     });
     await tester.pumpAndSettle();
     expect(saved, 'りりむ_clean.wav');
@@ -421,7 +421,7 @@ void main() {
       player.stopError = StateError('player gone');
       await tester.runAsync(() async {
         await tester.tap(find.text('保存'));
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await pumpUntil(tester, () => saved == 'りりむ_clean.wav');
       });
       await tester.pumpAndSettle();
       expect(saved, 'りりむ_clean.wav');
