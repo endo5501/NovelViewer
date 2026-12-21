@@ -19,7 +19,7 @@
 
 ## 5. ビルドの確認
 
-- [ ] 5.1 `scripts/build_app.sh macos` と `scripts/build_app.sh ios` が通ることを確認する
+- [x] 5.1 `scripts/build_app.sh macos` と `scripts/build_app.sh ios` が通ることを確認する
 - [x] 5.2 スクリプトのテストと `foundation_models_llm` の `swift test` が通ることを確認する
 
 ## 6. 実機での確認（ユーザー）
@@ -31,8 +31,8 @@
 
 ## 7. 最終確認
 
-- [ ] 7.1 code-reviewスキルを使用してコードレビューを実施
-- [ ] 7.2 codexスキルを使用して現在開発中のコードレビューを実施
-- [ ] 7.3 `fvm dart format lib test`でフォーマットを実行
-- [ ] 7.4 `fvm flutter analyze`でリントを実行
-- [ ] 7.5 `fvm flutter test`でテストを実行
+- [x] 7.1 code-reviewスキルを使用してコードレビューを実施
+- [x] 7.2 codexスキルを使用して現在開発中のコードレビューを実施
+- [x] 7.3 `fvm dart format lib test`でフォーマットを実行
+- [x] 7.4 `fvm flutter analyze`でリントを実行
+- [x] 7.5 `fvm flutter test`でテストを実行

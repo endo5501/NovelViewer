@@ -89,12 +89,9 @@ Future<bool> exportEpisodeToMp3({
 }) async {
   // Checked before the dialog: saveFile replaces the chosen file as soon as
   // it is confirmed, so a later failure would cost the user an earlier export.
-  final wavSegments = exportableWavSegments(
-    await repository.getSegments(episodeId),
-  );
-  if (wavSegments.isEmpty) {
-    throw Exception('エクスポートする音声データがありません');
-  }
+  // The summaries leave out the audio itself, which can be large.
+  final summaries = await repository.getSegmentSummaries(episodeId);
+  if (!summaries.any((s) => s.hasAudio && !s.skip)) throw _noAudio();
 
   const extensions = ['mp3'];
   final saveUri = await FilePicker.saveFile(
@@ -114,6 +111,12 @@ Future<bool> exportEpisodeToMp3({
   progressNotifier.set(TtsGenerationProgress.zero);
 
   try {
+    final wavSegments = exportableWavSegments(
+      await repository.getSegments(episodeId),
+    );
+    // The audio can be deleted while the dialog is open.
+    if (wavSegments.isEmpty) throw _noAudio();
+
     // A Drive write of TTS audio may be encoding; the encoder is shared.
     await lameEncoderLock.run(
       () => exporter(
@@ -137,6 +140,8 @@ Future<bool> exportEpisodeToMp3({
     progressNotifier.set(TtsGenerationProgress.zero);
   }
 }
+
+Exception _noAudio() => Exception('エクスポートする音声データがありません');
 
 /// Removes the empty file saveFile created at [path] when nothing was written
 /// to it. Never throws, so the export's own error is the one reported.

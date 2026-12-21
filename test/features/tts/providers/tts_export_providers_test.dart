@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
 import 'package:novel_viewer/features/tts/domain/tts_segment.dart';
+import 'package:novel_viewer/features/tts/domain/tts_segment_summary.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../test_utils/fake_file_picker_platform.dart';
@@ -83,6 +84,7 @@ void main() {
   group('exportEpisodeToMp3', () {
     late Directory tempDir;
     late ProviderContainer container;
+    late _FakeRepository repository;
 
     setUp(() {
       tempDir = Directory.systemTemp.createTempSync('tts_export_test');
@@ -100,7 +102,7 @@ void main() {
     }) => exportEpisodeToMp3(
       stateNotifier: container.read(ttsExportStateProvider.notifier),
       progressNotifier: container.read(ttsExportProgressProvider.notifier),
-      repository: _FakeRepository(segments),
+      repository: repository = _FakeRepository(segments),
       episodeId: 1,
       episodeFileName: '第1話',
       sampleRate: 24000,
@@ -139,6 +141,8 @@ void main() {
 
       expect(exported, isFalse);
       expect(exports, 0);
+      // An episode's WAVs are large; they are read only once they are wanted.
+      expect(repository.audioLoads, 0);
     });
 
     test('without audio it fails before the dialog can empty a file', () async {
@@ -147,7 +151,10 @@ void main() {
       final picker = FakeFilePickerPlatform(savePath: path)..install();
 
       await expectLater(
-        export([_segment(index: 0)], exporter: _writing(const [])),
+        export([
+          _segment(index: 0),
+          _segment(index: 1, audioData: _wav(1), skip: true),
+        ], exporter: _writing(const [])),
         throwsException,
       );
 
@@ -195,6 +202,27 @@ class _FakeRepository extends Fake implements TtsAudioRepository {
 
   final List<TtsSegment> _segments;
 
+  int audioLoads = 0;
+
   @override
-  Future<List<TtsSegment>> getSegments(int episodeId) async => _segments;
+  Future<List<TtsSegment>> getSegments(int episodeId) async {
+    audioLoads++;
+    return _segments;
+  }
+
+  @override
+  Future<List<TtsSegmentSummary>> getSegmentSummaries(int episodeId) async => [
+    for (final s in _segments)
+      TtsSegmentSummary(
+        segmentIndex: s.segmentIndex,
+        text: s.text,
+        textOffset: s.textOffset,
+        textLength: s.textLength,
+        skip: s.skip,
+        memo: s.memo,
+        refWavPath: s.refWavPath,
+        sampleCount: s.sampleCount,
+        hasAudio: s.audioData != null,
+      ),
+  ];
 }
