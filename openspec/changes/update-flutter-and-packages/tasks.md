@@ -2,11 +2,11 @@
 
 ## 1. Flutter
 
-- [x] 1.1 `fvm flutter upgrade` で stable を 3.50.3 にし、`fvm flutter clean --include-xcode-workspace` の後、analyze と全テストが通ることを確認する
+- [x] 1.1 `fvm flutter upgrade` で stable を 3.50.3 にし、`fvm flutter clean --include-xcode-workspace` を実行する（検証は 2.1 とまとめて行う）
 
 ## 2. lock の更新
 
-- [x] 2.1 `fvm flutter pub upgrade` を実行し、analyze と全テストが通ることを確認してコミットする
+- [x] 2.1 lock を更新し（1.1 の `fvm flutter upgrade` が同時に行った）、analyze と全テストが通ることを確認して、1.1 と一緒にコミットする
 
 ## 3. win32 6 への一括更新
 

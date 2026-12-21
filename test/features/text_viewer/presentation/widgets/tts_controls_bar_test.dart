@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,13 @@ import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart'
     show ttsModelDirProvider;
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
+import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
+import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
+import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
+import 'package:novel_viewer/shared/database/folder_db_key.dart';
+
+import '../../../../test_utils/fake_file_picker_platform.dart';
+import '../../../../test_utils/pump_until.dart';
 
 void main() {
   late SharedPreferences prefs;
@@ -262,6 +270,64 @@ void main() {
 
       expect(find.byIcon(Icons.download), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    });
+  });
+
+  group('TtsControlsBar export failure', () {
+    /// Presses export for an episode of one segment and waits for a message.
+    Future<void> export(WidgetTester tester, {Uint8List? audioData}) async {
+      final container = await pumpBar(
+        tester,
+        audioState: TtsAudioState.ready,
+        playbackState: TtsPlaybackState.stopped,
+      );
+      await tester.runAsync(() async {
+        final repository = TtsAudioRepository(
+          container.read(ttsAudioDatabaseProvider(folderDbKey(tempDir.path))),
+        );
+        final episodeId = await repository.createEpisode(
+          fileName: 'test.txt',
+          sampleRate: 24000,
+          status: TtsEpisodeStatus.completed,
+        );
+        await repository.insertSegment(
+          episodeId: episodeId,
+          segmentIndex: 0,
+          text: '文。',
+          textOffset: 0,
+          textLength: 2,
+          audioData: audioData,
+        );
+        await tester.tap(find.byIcon(Icons.download));
+        await pumpUntil(
+          tester,
+          () => find.byType(SnackBar).evaluate().isNotEmpty,
+        );
+      });
+    }
+
+    testWidgets('says so when there is no audio, without a dialog', (
+      tester,
+    ) async {
+      final picker = FakeFilePickerPlatform()..install();
+
+      await export(tester);
+
+      expect(find.textContaining('エクスポートする音声データがありません'), findsOneWidget);
+      expect(picker.saveDialogs, 0);
+    });
+
+    testWidgets('says so when the chosen path cannot be written', (
+      tester,
+    ) async {
+      final picker = FakeFilePickerPlatform(
+        savePath: '${tempDir.path}/missing/out.mp3',
+      )..install();
+
+      await export(tester, audioData: Uint8List(46));
+
+      expect(find.textContaining('エクスポートエラー'), findsOneWidget);
+      expect(picker.saveDialogs, 1);
     });
   });
 }

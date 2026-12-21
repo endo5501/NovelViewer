@@ -10,7 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// is given to the chosen path before it answers, so an existing file there is
 /// already replaced by the time the caller hears about the path.
 class FakeFilePickerPlatform extends FilePickerPlatform {
-  FakeFilePickerPlatform({this.picked = const [], this.savePath});
+  FakeFilePickerPlatform({this.picked = const [], this.savePath, this.onSave});
 
   /// Installs this picker for the running test only.
   void install() {
@@ -24,6 +24,9 @@ class FakeFilePickerPlatform extends FilePickerPlatform {
 
   /// The path the reader saves under; null when the dialog is cancelled.
   final String? savePath;
+
+  /// Runs while the save dialog is open.
+  final void Function()? onSave;
 
   List<String>? offeredExtensions;
   int saveDialogs = 0;
@@ -67,6 +70,7 @@ class FakeFilePickerPlatform extends FilePickerPlatform {
     offeredFileName = fileName;
     darwinSaveExtensions = darwinOptions.saveExtensions;
     windowsSaveExtensions = windowsOptions.saveExtensions;
+    onSave?.call();
     final path = savePath;
     if (path == null) return null;
     await File(path).writeAsBytes(bytes);

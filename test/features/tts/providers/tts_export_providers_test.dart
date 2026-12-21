@@ -162,6 +162,29 @@ void main() {
       expect(File(path).readAsStringSync(), 'earlier export');
     });
 
+    test(
+      'audio deleted while the dialog is open fails without a file',
+      () async {
+        final path = p.join(tempDir.path, 'gone.mp3');
+        FakeFilePickerPlatform(
+          savePath: path,
+          onSave: () => repository.deleteAudio(),
+        ).install();
+        var exports = 0;
+
+        await expectLater(
+          export(
+            withAudio,
+            exporter: _writing(const [], onCall: () => exports++),
+          ),
+          throwsException,
+        );
+
+        expect(exports, 0);
+        expect(File(path).existsSync(), isFalse);
+      },
+    );
+
     test('a failed export leaves no empty file and returns to idle', () async {
       final path = p.join(tempDir.path, 'failed.mp3');
       FakeFilePickerPlatform(savePath: path).install();
@@ -200,7 +223,9 @@ Future<void> _failing({
 class _FakeRepository extends Fake implements TtsAudioRepository {
   _FakeRepository(this._segments);
 
-  final List<TtsSegment> _segments;
+  List<TtsSegment> _segments;
+
+  void deleteAudio() => _segments = [];
 
   int audioLoads = 0;
 

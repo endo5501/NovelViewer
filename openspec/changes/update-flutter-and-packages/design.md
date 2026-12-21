@@ -13,7 +13,9 @@ win32 5 と 6 は共存できない。`file_picker` 13、`package_info_plus` 10�
 
 ### D1. 段階ごとにコミットする
 
-Flutter、lock のみ、win32 6 の一括、独立した2件の順に分け、それぞれで analyze と全テストを通す。不具合の出どころを特定しやすくするため。
+Flutter と lock、win32 6 の一括、独立した2件の順に分け、それぞれで analyze と全テストを通す。不具合の出どころを特定しやすくするため。
+
+Flutter と lock も分ける予定だったが、`fvm flutter upgrade` が lock も更新したため、1つのコミットにまとめて検証した。Flutter だけを上げた状態では検証していない。
 
 ### D2. MP3 エクスポートはダイアログを先に出したまま、空の `bytes` を渡す
 
