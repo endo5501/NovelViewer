@@ -15,12 +15,12 @@
 
 ## 4. 独立した更新
 
-- [ ] 4.1 `desktop_drop ^0.8.4` と `cupertino_icons ^2.0.0` に上げ、analyze と全テストが通ることを確認してコミットする
+- [x] 4.1 `desktop_drop ^0.8.4` と `cupertino_icons ^2.0.0` に上げ、analyze と全テストが通ることを確認してコミットする
 
 ## 5. ビルドの確認
 
 - [ ] 5.1 `scripts/build_app.sh macos` と `scripts/build_app.sh ios` が通ることを確認する
-- [ ] 5.2 スクリプトのテストと `foundation_models_llm` の `swift test` が通ることを確認する
+- [x] 5.2 スクリプトのテストと `foundation_models_llm` の `swift test` が通ることを確認する
 
 ## 6. 実機での確認（ユーザー）
 
