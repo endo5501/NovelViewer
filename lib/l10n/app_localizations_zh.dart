@@ -218,6 +218,89 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_openVoicesFolderTooltip => '打开voices文件夹';
 
   @override
+  String get settings_cleanVoiceTooltip => '整理参考音频';
+
+  @override
+  String voiceCleanup_title(String fileName) {
+    return '整理参考音频: $fileName';
+  }
+
+  @override
+  String get voiceCleanup_reduceNoise => '去除稳态噪声';
+
+  @override
+  String get voiceCleanup_strengthLabel => '强度';
+
+  @override
+  String get voiceCleanup_strengthWeak => '弱';
+
+  @override
+  String get voiceCleanup_strengthMedium => '中';
+
+  @override
+  String get voiceCleanup_strengthStrong => '强';
+
+  @override
+  String get voiceCleanup_removeClicks => '去除口腔杂音（咔嗒声）';
+
+  @override
+  String get voiceCleanup_trimSilence => '裁剪首尾静音';
+
+  @override
+  String get voiceCleanup_processButton => '开始整理';
+
+  @override
+  String get voiceCleanup_processing => '正在整理...';
+
+  @override
+  String voiceCleanup_pauseNoise(String before, String after) {
+    return '停顿处噪声: $before dB → $after dB';
+  }
+
+  @override
+  String get voiceCleanup_noiseNotEstimated => '停顿处噪声: 无法估计（未找到安静部分，因此未进行降噪）';
+
+  @override
+  String voiceCleanup_clicksRemoved(int count) {
+    return '已去除的咔嗒声: $count 个';
+  }
+
+  @override
+  String voiceCleanup_length(String before, String after) {
+    return '长度: $before 秒 → $after 秒';
+  }
+
+  @override
+  String get voiceCleanup_playOriginal => '原始音频';
+
+  @override
+  String get voiceCleanup_playProcessed => '整理后';
+
+  @override
+  String get voiceCleanup_stopPlayback => '停止';
+
+  @override
+  String get voiceCleanup_optionsChanged => '设置已更改。请再次点击“开始整理”。';
+
+  @override
+  String get voiceCleanup_saveNameLabel => '保存为';
+
+  @override
+  String voiceCleanup_errorUnsupported(String fileName, String reason) {
+    return '无法整理 $fileName: $reason';
+  }
+
+  @override
+  String voiceCleanup_errorMp3Unavailable(String fileName) {
+    return '此版本无法解码 MP3，因此无法整理 $fileName';
+  }
+
+  @override
+  String voiceCleanup_errorUnreadable(String fileName, String reason) {
+    return '无法读取 $fileName: $reason';
+  }
+
+  @override
   String get settings_dragAudioFilesHere => '将音频文件拖放到此处';
 
   @override
