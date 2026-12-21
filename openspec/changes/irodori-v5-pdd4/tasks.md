@@ -7,7 +7,8 @@
 - [x] 1.2 `third_party/speech.cpp` を v0.20.0（`f1e4765`）に更新し、`git submodule update --init --recursive third_party/speech.cpp` で入れ子の ggml も記録されたコミットで取れることを確かめる（design D1）
 - [x] 1.3 macOS：`scripts/build_speech_macos.sh` と `scripts/test/verify_speech_macos.sh` が通り、`git -C third_party/speech.cpp status --porcelain` が空であることを確かめる
 - [x] 1.4 iOS：`scripts/build_speech_ios.sh` と `scripts/test/verify_speech_ios.sh` が通ることを確かめる
-- [ ] 1.5 Windows：`scripts/build_speech_windows.bat` が通り、dumpbin の依存の確認（MSVC ランタイムと OpenMP に依存しない）も通ることを確かめる（読者が Windows 機で実施）
+- [x] 1.5 Windows：`scripts/build_speech_windows.bat` が通り、dumpbin の依存の確認（MSVC ランタイムと OpenMP に依存しない）も通ることを確かめる（読者が Windows 機で実施）
+  - 結果：読者が Windows 機で実施し、問題なし（2026-12-21）
 - [x] 1.6 既存のテスト `fvm flutter test test/features/tts/` が更新後のライブラリで通ることを確かめる（`speech_cpp_native_bindings_test.dart`、`speech_cpp_v5_range_test.dart` を含む）
 - [x] 1.7 回帰確認：1.1 と同じ文・seed・参照音声で `v5` と `v4.1-mf` を合成し、聞き比べて話し方が変わっていないことを確かめる。差があれば記録し、読者と相談する
   - 結果：speech.cpp 0.20.0 の CLI で `build/pdd4-check/after/` に合成し、6 本とも `before/` とバイト単位で一致した（Metal、2026-12-21）
@@ -49,7 +50,8 @@
 
 - [x] 7.1 macOS で、`v5-pdd4` を選んでダウンロードし、参照音声あり・キャプションありで読み上げて試聴する。1 回の起動の中で `v5` → `v5-pdd4` → `v3` → `v5-pdd4` と切り替えて、どれも音声が返り強制終了しないことを確かめる
   - 結果：読者が macOS のアプリで確認し、問題なし（2026-12-21）
-- [ ] 7.2 Windows（Vulkan）で 7.1 と同じことを確かめ、Q8_0 の出力が張り付いていないことを試聴で確かめる（読者が実施）
+- [x] 7.2 Windows（Vulkan）で 7.1 と同じことを確かめ、Q8_0 の出力が張り付いていないことを試聴で確かめる（読者が実施）
+  - 結果：読者が Windows（Vulkan）で試聴し、問題なし（2026-12-21）
 - [x] 7.3 `.claude/CLAUDE.md` の speech.cpp の説明と、`docs/` の Irodori の variant を説明している箇所があれば、`v5-pdd4` を追記する
 
 ## 8. 最終確認
