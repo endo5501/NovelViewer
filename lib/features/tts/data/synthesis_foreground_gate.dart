@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 /// Tells the TTS pipeline whether it may synthesize now.
 ///
 /// On iOS the app keeps playing audio in the background, but the system is
@@ -23,4 +25,18 @@ class AlwaysForegroundGate implements SynthesisForegroundGate {
 
   @override
   int get backgroundCount => 0;
+}
+
+/// The gate on iOS: follows the app's lifecycle.
+class AppLifecycleForegroundGate
+    with WidgetsBindingObserver
+    implements SynthesisForegroundGate {
+  @override
+  bool get isForeground => true;
+
+  @override
+  int get backgroundCount => 0;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {}
 }

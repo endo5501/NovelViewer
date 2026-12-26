@@ -57,6 +57,7 @@ class PlatformCapabilities {
     this.voiceRecording = true,
     this.voiceFileDragDrop = true,
     this.voicesFolderReveal = true,
+    this.backgroundSynthesis = true,
   });
 
   /// The one mapping from a platform to the features it supports.
@@ -121,6 +122,7 @@ class PlatformCapabilities {
        voiceRecording = !isIOS,
        voiceFileDragDrop = !isIOS,
        voicesFolderReveal = !isIOS,
+       backgroundSynthesis = true,
        ttsAudioExport = !isIOS,
        appUpdate = !isIOS,
        llmSummary = true,
@@ -153,6 +155,11 @@ class PlatformCapabilities {
 
   /// Opening the voices folder in the platform's file manager.
   final bool voicesFolderReveal;
+
+  /// Synthesizing speech while the app is not in front. iOS is reported to
+  /// refuse GPU work from the background, and Irodori-TTS synthesizes on the
+  /// GPU, so there synthesis waits for the app to come back to the front.
+  final bool backgroundSynthesis;
 
   /// Exporting synthesized audio to an MP3 file.
   final bool ttsAudioExport;
