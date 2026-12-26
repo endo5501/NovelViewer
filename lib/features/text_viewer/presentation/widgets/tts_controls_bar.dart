@@ -28,6 +28,7 @@ import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_model_readiness_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
+import 'package:novel_viewer/features/tts_bulk_generation/providers/bulk_generation_providers.dart';
 import 'package:novel_viewer/shared/database/folder_db_key.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/shared/utils/temp_directory_utils.dart';
@@ -126,6 +127,10 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
     // first controller's isolate/player cleanup, and let either
     // controller's `finally` clear the global state owned by the other.
     if (_streamingController != null) return;
+
+    // Two sessions at once would hold two models. The bulk screen covers this
+    // bar, but the playback shortcut still gets here.
+    if (ref.read(bulkGenerationRunningProvider)) return;
 
     final folderPath = ref.read(currentDirectoryProvider);
     final selectedFile = ref.read(selectedFileProvider);

@@ -20,6 +20,7 @@ import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart'
     show ttsModelDirProvider;
+import 'package:novel_viewer/features/tts_bulk_generation/providers/bulk_generation_providers.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
@@ -175,6 +176,22 @@ void main() {
         1,
       );
     });
+  });
+
+  testWidgets('the playback shortcut does nothing during a bulk run', (
+    tester,
+  ) async {
+    final container = await pumpBar(
+      tester,
+      audioState: TtsAudioState.ready,
+      playbackState: TtsPlaybackState.stopped,
+    );
+    container.read(bulkGenerationRunningProvider.notifier).set(true);
+
+    container.read(ttsToggleRequestProvider.notifier).request();
+    await tester.pump();
+
+    expect(container.read(activeStreamingFileProvider), isNull);
   });
 
   group('TtsControlsBar state machine', () {

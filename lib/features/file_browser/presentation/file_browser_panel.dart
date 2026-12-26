@@ -27,6 +27,8 @@ import 'package:novel_viewer/features/text_download/presentation/download_dialog
 import 'package:novel_viewer/features/file_browser/presentation/rename_title_dialog.dart';
 import 'package:novel_viewer/features/file_browser/presentation/new_folder_dialog.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
+import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
+import 'package:novel_viewer/features/tts_bulk_generation/presentation/bulk_generation_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/presentation/tts_drive_transfer_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
 import 'package:novel_viewer/shared/database/folder_db_handles.dart';
@@ -543,6 +545,11 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
           value: 'referenceSources',
           child: Text(l10n.fileBrowser_referenceSourcesMenuItem),
         ),
+      if (isNovel && ref.read(ttsSupportedProvider))
+        PopupMenuItem<String>(
+          value: 'ttsBulk',
+          child: Text(l10n.ttsBulk_menuItem),
+        ),
       if (isNovel &&
           ref.read(ttsDriveAccessProvider).isShown &&
           ttsDriveCoversFolder(dir.name))
@@ -588,6 +595,13 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
               folderName: dir.name,
               title: dir.displayName,
             ),
+          );
+        case 'ttsBulk':
+          showBulkGenerationScreen(
+            context,
+            ref,
+            folderPath: dir.path,
+            title: dir.displayName,
           );
         case 'ttsDrive':
           showTtsDriveTransferScreen(

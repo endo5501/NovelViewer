@@ -611,5 +611,110 @@
   "ttsDrive_libraryNotHere": "Not on this device",
   "ttsDrive_libraryEmpty": "There is no TTS audio on Drive.",
   "ttsDrive_libraryOpen": "Open",
-  "ttsDrive_libraryDelete": "Delete from Drive"
+  "ttsDrive_libraryDelete": "Delete from Drive",
+  "ttsBulk_menuItem": "Generate TTS audio in bulk",
+  "ttsBulk_empty": "This novel has no episodes.",
+  "ttsBulk_loadFailed": "Could not load: {error}",
+  "@ttsBulk_loadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsBulk_stateNone": "Not generated",
+  "ttsBulk_statePartial": "Partial {done}/{total}",
+  "@ttsBulk_statePartial": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_stateCompleted": "Done",
+  "ttsBulk_stateTextDiffers": "Text differs",
+  "ttsBulk_countLabel": "Episodes",
+  "ttsBulk_selectFromCurrent": "Select from the current episode",
+  "ttsBulk_selectAllPending": "Select all not generated",
+  "ttsBulk_clearSelection": "Clear selection",
+  "ttsBulk_start": "Generate {count} episodes",
+  "@ttsBulk_start": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_progressEpisode": "Episode {current} / {total}: {name}",
+  "@ttsBulk_progressEpisode": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsBulk_progressSentence": "Sentence {current} / {total}",
+  "@ttsBulk_progressSentence": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_loadingModel": "Loading the model…",
+  "ttsBulk_cancel": "Stop",
+  "ttsBulk_cancelling": "Stopping…",
+  "ttsBulk_close": "Close",
+  "ttsBulk_resultDone": "{count} episodes are done.",
+  "@ttsBulk_resultDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_resultCancelled": "Stopped. The sentences already generated are kept.",
+  "ttsBulk_resultFailures": "{count} episodes failed partway. Select them again to continue.",
+  "@ttsBulk_resultFailures": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_resultStopped": "Stopped because generation could not go on.",
+  "ttsBulk_failureEntry": "{name}: {reason}",
+  "@ttsBulk_failureEntry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsBulk_reasonUnknown": "unknown reason",
+  "ttsBulk_reasonTextChanged": "the text changed after it was selected",
+  "ttsBulk_blockSpeaking": "Stop the read-aloud playback first.",
+  "ttsBulk_rebuildTitle": "Rebuild the revised episodes?",
+  "ttsBulk_rebuildBody": "The text of these episodes changed after their audio was made. Rebuilding discards the old audio and the edits to its sentences (readings, skips, memos and reference voices).",
+  "ttsBulk_rebuildConfirm": "Rebuild",
+  "ttsBulk_abort": "Cancel",
+  "ttsBulk_closeTitle": "Stop generating?",
+  "ttsBulk_closeBody": "The sentences already generated are kept.",
+  "ttsBulk_closeConfirm": "Stop and close",
+  "ttsBulk_keepGoing": "Keep generating"
 }

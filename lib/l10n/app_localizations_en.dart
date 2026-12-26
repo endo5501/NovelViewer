@@ -1534,4 +1534,126 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ttsDrive_libraryDelete => 'Delete from Drive';
+
+  @override
+  String get ttsBulk_menuItem => 'Generate TTS audio in bulk';
+
+  @override
+  String get ttsBulk_empty => 'This novel has no episodes.';
+
+  @override
+  String ttsBulk_loadFailed(String error) {
+    return 'Could not load: $error';
+  }
+
+  @override
+  String get ttsBulk_stateNone => 'Not generated';
+
+  @override
+  String ttsBulk_statePartial(int done, int total) {
+    return 'Partial $done/$total';
+  }
+
+  @override
+  String get ttsBulk_stateCompleted => 'Done';
+
+  @override
+  String get ttsBulk_stateTextDiffers => 'Text differs';
+
+  @override
+  String get ttsBulk_countLabel => 'Episodes';
+
+  @override
+  String get ttsBulk_selectFromCurrent => 'Select from the current episode';
+
+  @override
+  String get ttsBulk_selectAllPending => 'Select all not generated';
+
+  @override
+  String get ttsBulk_clearSelection => 'Clear selection';
+
+  @override
+  String ttsBulk_start(int count) {
+    return 'Generate $count episodes';
+  }
+
+  @override
+  String ttsBulk_progressEpisode(int current, int total, String name) {
+    return 'Episode $current / $total: $name';
+  }
+
+  @override
+  String ttsBulk_progressSentence(int current, int total) {
+    return 'Sentence $current / $total';
+  }
+
+  @override
+  String get ttsBulk_loadingModel => 'Loading the model…';
+
+  @override
+  String get ttsBulk_cancel => 'Stop';
+
+  @override
+  String get ttsBulk_cancelling => 'Stopping…';
+
+  @override
+  String get ttsBulk_close => 'Close';
+
+  @override
+  String ttsBulk_resultDone(int count) {
+    return '$count episodes are done.';
+  }
+
+  @override
+  String get ttsBulk_resultCancelled =>
+      'Stopped. The sentences already generated are kept.';
+
+  @override
+  String ttsBulk_resultFailures(int count) {
+    return '$count episodes failed partway. Select them again to continue.';
+  }
+
+  @override
+  String get ttsBulk_resultStopped =>
+      'Stopped because generation could not go on.';
+
+  @override
+  String ttsBulk_failureEntry(String name, String reason) {
+    return '$name: $reason';
+  }
+
+  @override
+  String get ttsBulk_reasonUnknown => 'unknown reason';
+
+  @override
+  String get ttsBulk_reasonTextChanged =>
+      'the text changed after it was selected';
+
+  @override
+  String get ttsBulk_blockSpeaking => 'Stop the read-aloud playback first.';
+
+  @override
+  String get ttsBulk_rebuildTitle => 'Rebuild the revised episodes?';
+
+  @override
+  String get ttsBulk_rebuildBody =>
+      'The text of these episodes changed after their audio was made. Rebuilding discards the old audio and the edits to its sentences (readings, skips, memos and reference voices).';
+
+  @override
+  String get ttsBulk_rebuildConfirm => 'Rebuild';
+
+  @override
+  String get ttsBulk_abort => 'Cancel';
+
+  @override
+  String get ttsBulk_closeTitle => 'Stop generating?';
+
+  @override
+  String get ttsBulk_closeBody => 'The sentences already generated are kept.';
+
+  @override
+  String get ttsBulk_closeConfirm => 'Stop and close';
+
+  @override
+  String get ttsBulk_keepGoing => 'Keep generating';
 }
