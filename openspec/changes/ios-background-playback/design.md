@@ -77,9 +77,9 @@ Piper は CPU で動くので背面でも合成できる可能性があるが、
 
 - iOS 側は `MPNowPlayingInfoCenter` と `MPRemoteCommandCenter` を使う。有効にする操作は再生・一時停止・切り替えだけで、前後・シーク・スキップは明示的に無効にする。
 - 再生位置と長さは渡さない。プレイヤーが知っているのは今の1文の長さだけで、話全体の進み具合として見せると誤りになる。
-- Dart 側は小さなクラスにまとめ、iOS 以外では何もしない実装を使う。`tts_controls_bar.dart` が再生の開始時に作品名と話名を渡し、`ttsPlaybackStateProvider` の変化に合わせて更新・消去する。`waiting` は再生中として表示する。
-- 作品名は小説メタデータの題名、無ければフォルダ名を使う。話名はファイル名から拡張子を除いたものにする。
-- 操作は現在のコントローラの `pause()` / `resume()` に渡す。コントローラが無ければ何もしない。
+- Dart 側は小さなクラスにまとめ、iOS 以外では何もしない実装を使う。連携役のプロバイダ（`ttsNowPlayingProvider`）が `activeStreamingFileProvider` と `ttsPlaybackStateProvider` を見て、表示を更新・消去する。`tts_controls_bar.dart` は起動時にこのプロバイダを読むだけで、再生の開始処理には手を入れない。`waiting` は再生中として表示する。
+- 作品名はアプリバーと同じ規則（`readingNovelTitleProvider`。小説メタデータの題名、無ければフォルダ名）で決める。話名はファイル名から拡張子を除いたものにする。
+- 操作は、Ctrl+T と同じ切り替え要求（`ttsToggleRequestProvider`）に流す。こうするとアプリ内のボタンと同じ `pause()` / `resume()` を通る。再生中でないときの操作と、今の状態と同じものを求める操作は捨てる。再生が終わった後もシステムは再生ボタンを出し続けるので、切り替えのまま流すと話の再生が始まってしまうためである。
 
 代替案:
 

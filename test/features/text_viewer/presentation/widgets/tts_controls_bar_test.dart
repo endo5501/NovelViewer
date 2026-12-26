@@ -11,7 +11,9 @@ import 'package:novel_viewer/features/file_browser/data/file_system_service.dart
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/text_viewer/presentation/widgets/tts_controls_bar.dart';
+import 'package:novel_viewer/features/tts/data/now_playing_center.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
+import 'package:novel_viewer/features/tts/providers/tts_now_playing_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
@@ -63,6 +65,7 @@ void main() {
     String content = 'テスト内容',
     bool fileSelected = true,
     bool audioExportSupported = true,
+    NowPlayingCenter nowPlayingCenter = const NoNowPlayingCenter(),
   }) async {
     final filePath = fileSelected ? '${tempDir.path}/test.txt' : null;
     await tester.pumpWidget(
@@ -75,6 +78,7 @@ void main() {
           ttsAudioExportSupportedProvider.overrideWithValue(
             audioExportSupported,
           ),
+          nowPlayingCenterProvider.overrideWithValue(nowPlayingCenter),
         ],
         child: MaterialApp(
           locale: const Locale('ja'),
@@ -115,6 +119,31 @@ void main() {
         modelDir: '',
       );
       expect(find.byType(FloatingActionButton), findsNothing);
+    });
+  });
+
+  group('TtsControlsBar now playing', () {
+    testWidgets('playback the bar runs is shown on the lock screen', (
+      tester,
+    ) async {
+      final center = _RecordingNowPlayingCenter();
+      final container = await pumpBar(
+        tester,
+        audioState: TtsAudioState.ready,
+        playbackState: TtsPlaybackState.stopped,
+        nowPlayingCenter: center,
+      );
+      expect(center.handler, isNotNull);
+
+      container
+          .read(activeStreamingFileProvider.notifier)
+          .set('${tempDir.path}/test.txt');
+      container
+          .read(ttsPlaybackStateProvider.notifier)
+          .set(TtsPlaybackState.playing);
+      await tester.pump();
+
+      expect(center.updates, 1);
     });
   });
 
@@ -330,4 +359,23 @@ void main() {
       expect(picker.saveDialogs, 1);
     });
   });
+}
+
+class _RecordingNowPlayingCenter implements NowPlayingCenter {
+  int updates = 0;
+  void Function(NowPlayingCommand command)? handler;
+
+  @override
+  Future<void> update({
+    required String title,
+    required String episode,
+    required bool playing,
+  }) async => updates++;
+
+  @override
+  Future<void> clear() async {}
+
+  @override
+  set onCommand(void Function(NowPlayingCommand command)? handler) =>
+      this.handler = handler;
 }

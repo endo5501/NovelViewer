@@ -124,7 +124,7 @@ class PlatformCapabilities {
        voiceFileDragDrop = !isIOS,
        voicesFolderReveal = !isIOS,
        backgroundSynthesis = !isIOS,
-       nowPlayingControls = false,
+       nowPlayingControls = isIOS,
        ttsAudioExport = !isIOS,
        appUpdate = !isIOS,
        llmSummary = true,
