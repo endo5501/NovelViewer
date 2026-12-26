@@ -29,6 +29,20 @@ void main() {
     expect(gateOn(isIOS: false), isA<AlwaysForegroundGate>());
   });
 
+  test('the iOS gate starts from the current lifecycle state', () {
+    TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+      AppLifecycleState.paused,
+    );
+    addTearDown(
+      () => TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      ),
+    );
+    final gate = gateOn(isIOS: true);
+    expect(gate.isForeground, isFalse);
+    expect(gate.backgroundCount, 1);
+  });
+
   test('the iOS gate sees lifecycle changes from the binding', () {
     final gate = gateOn(isIOS: true);
     TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(

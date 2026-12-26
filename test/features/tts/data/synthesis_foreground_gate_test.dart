@@ -4,6 +4,14 @@ import 'package:novel_viewer/features/tts/data/synthesis_foreground_gate.dart';
 
 void main() {
   group('AppLifecycleForegroundGate', () {
+    test('can start in the background', () {
+      final gate = AppLifecycleForegroundGate(
+        initialState: AppLifecycleState.hidden,
+      );
+      expect(gate.isForeground, isFalse);
+      expect(gate.backgroundCount, 1);
+    });
+
     test('starts in the foreground', () {
       final gate = AppLifecycleForegroundGate();
       expect(gate.isForeground, isTrue);

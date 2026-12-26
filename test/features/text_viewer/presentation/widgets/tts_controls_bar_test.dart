@@ -14,6 +14,7 @@ import 'package:novel_viewer/features/text_viewer/presentation/widgets/tts_contr
 import 'package:novel_viewer/features/tts/data/now_playing_center.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_now_playing_provider.dart';
+import 'package:novel_viewer/features/tts/providers/synthesis_foreground_gate_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
@@ -144,6 +145,17 @@ void main() {
       await tester.pump();
 
       expect(center.updates, 1);
+    });
+
+    testWidgets('the foreground gate is watching before any playback', (
+      tester,
+    ) async {
+      final container = await pumpBar(
+        tester,
+        audioState: TtsAudioState.ready,
+        playbackState: TtsPlaybackState.stopped,
+      );
+      expect(container.exists(synthesisForegroundGateProvider), isTrue);
     });
   });
 

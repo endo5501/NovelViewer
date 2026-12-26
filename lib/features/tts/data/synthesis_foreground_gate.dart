@@ -34,6 +34,10 @@ class AlwaysForegroundGate implements SynthesisForegroundGate {
 class AppLifecycleForegroundGate
     with WidgetsBindingObserver
     implements SynthesisForegroundGate {
+  AppLifecycleForegroundGate({
+    AppLifecycleState initialState = AppLifecycleState.resumed,
+  });
+
   bool _isForeground = true;
   int _backgroundCount = 0;
 

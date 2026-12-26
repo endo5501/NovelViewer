@@ -57,6 +57,7 @@ class TtsStreamingController {
     SegmentPlayer? segmentPlayer,
     SynthesisForegroundGate foregroundGate = const AlwaysForegroundGate(),
     TtsIsolate Function() isolateFactory = TtsIsolate.new,
+    Stream<void>? systemPauseRequests,
   }) : _read = read,
        _foregroundGate = foregroundGate,
        _isolateFactory = isolateFactory,
