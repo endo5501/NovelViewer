@@ -5,11 +5,13 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
+import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_model_readiness_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
 import 'package:novel_viewer/features/tts_bulk_generation/providers/bulk_generation_providers.dart';
+import 'package:novel_viewer/shared/database/folder_db_key.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../../helpers/db_provider_container.dart';
@@ -367,8 +369,14 @@ void main() {
     final run = start('1_a');
     await sounding(1);
     final old = h;
+    final database = old.container.read(
+      ttsAudioDatabaseProvider(folderDbKey(old.folder)),
+    );
     await disposeContainerWithDatabases(old.container);
     await run;
+    // The run stores the episode's state as it ends, which opens the database
+    // again. Windows does not delete the folder of an open file.
+    await database.close();
     await waitUntil(() => old.player.isDisposed);
     await waitUntil(
       () => !old.root.listSync().any((f) => f.path.endsWith('.wav')),
