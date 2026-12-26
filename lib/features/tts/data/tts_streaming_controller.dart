@@ -215,8 +215,10 @@ class TtsStreamingController {
       await _session.dispose();
       if (!_stopped) {
         await _segmentPlayer.dispose();
-        await _cleanupFiles();
       }
+      // After a stop too: a file still being written while stop() cleaned up
+      // was not listed yet.
+      await _cleanupFiles();
     }
   }
 

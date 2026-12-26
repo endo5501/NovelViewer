@@ -37,15 +37,14 @@ class TtsControlsBar extends ConsumerStatefulWidget {
   ConsumerState<TtsControlsBar> createState() => _TtsControlsBarState();
 }
 
-class _TtsControlsBarState extends ConsumerState<TtsControlsBar> {
+class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
+    with WidgetsBindingObserver {
   TtsPlaybackSession get _session => ref.read(ttsPlaybackSessionProvider);
-
-  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onStateChange: (_) => _showNotice());
+    WidgetsBinding.instance.addObserver(this);
     // Mirrors playback on the lock screen and routes its play and pause
     // commands back here through the toggle request.
     ref.read(ttsNowPlayingProvider);
@@ -67,9 +66,12 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar> {
 
   @override
   void dispose() {
-    _lifecycle.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _showNotice();
 
   void _onToggleRequest() {
     final selectedFile = ref.read(selectedFileProvider);

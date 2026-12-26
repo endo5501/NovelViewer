@@ -3177,6 +3177,25 @@ void main() {
         isEmpty,
       );
     });
+
+    test('stop while a sentence is being written leaves no file', () async {
+      final writing = Completer<void>();
+      final release = Completer<void>();
+      final future = IOOverrides.runZoned(
+        startTwoSegments,
+        createFile: (path) => _HeldFile(
+          Zone.root.run(() => File(path)),
+          writing: writing,
+          release: release.future,
+        ),
+      );
+      await writing.future;
+
+      await controller.stop();
+      release.complete();
+      expect(await future, TtsStartOutcome.stopped);
+      expect(tempDir.listSync().where((f) => f.path.endsWith('.wav')), isEmpty);
+    });
   });
 
   // The system pauses the player itself for a call or unplugged headphones,
@@ -4014,6 +4033,36 @@ void main() {
       });
     });
   });
+}
+
+/// A file whose write waits for [release], as on a busy disk.
+class _HeldFile implements File {
+  _HeldFile(this._file, {required this.writing, required this.release});
+
+  final File _file;
+  final Completer<void> writing;
+  final Future<void> release;
+
+  @override
+  Future<File> writeAsBytes(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) async {
+    if (!writing.isCompleted) writing.complete();
+    await release;
+    return _file.writeAsBytes(bytes, mode: mode, flush: flush);
+  }
+
+  @override
+  Future<bool> exists() => _file.exists();
+
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) =>
+      _file.delete(recursive: recursive);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Future<void> _pumpUntil(
