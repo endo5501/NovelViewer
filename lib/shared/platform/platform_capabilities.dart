@@ -43,6 +43,17 @@ enum IrodoriLineup {
   ios,
 }
 
+/// How the app keeps the system from going to sleep by itself during long work.
+enum SleepInhibition {
+  none,
+
+  /// macOS and iOS: asked of the host over a channel.
+  channel,
+
+  /// Windows: asked of the system directly.
+  win32,
+}
+
 class PlatformCapabilities {
   const PlatformCapabilities({
     required this.piperTts,
@@ -59,6 +70,7 @@ class PlatformCapabilities {
     this.voicesFolderReveal = true,
     this.backgroundSynthesis = true,
     this.nowPlayingControls = false,
+    this.sleepInhibition = SleepInhibition.none,
   });
 
   /// The one mapping from a platform to the features it supports.
@@ -116,6 +128,7 @@ class PlatformCapabilities {
   const PlatformCapabilities.forPlatform({
     required bool isIOS,
     required bool isMacOS,
+    bool isWindows = false,
   }) : piperTts = true,
        qwen3Tts = !isIOS,
        irodoriTts = true,
@@ -125,6 +138,11 @@ class PlatformCapabilities {
        voicesFolderReveal = !isIOS,
        backgroundSynthesis = !isIOS,
        nowPlayingControls = isIOS,
+       sleepInhibition = isIOS || isMacOS
+           ? SleepInhibition.channel
+           : isWindows
+           ? SleepInhibition.win32
+           : SleepInhibition.none,
        ttsAudioExport = !isIOS,
        appUpdate = !isIOS,
        llmSummary = true,
@@ -166,6 +184,9 @@ class PlatformCapabilities {
   /// Showing read-aloud playback on the lock screen and taking its play and
   /// pause commands, and those of headphone buttons.
   final bool nowPlayingControls;
+
+  /// Holding off automatic sleep while several episodes are generated.
+  final SleepInhibition sleepInhibition;
 
   /// Exporting synthesized audio to an MP3 file.
   final bool ttsAudioExport;

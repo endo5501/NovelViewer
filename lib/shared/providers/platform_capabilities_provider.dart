@@ -14,5 +14,6 @@ final platformCapabilitiesProvider = Provider<PlatformCapabilities>(
   (ref) => PlatformCapabilities.forPlatform(
     isIOS: Platform.isIOS,
     isMacOS: Platform.isMacOS,
+    isWindows: Platform.isWindows,
   ),
 );
