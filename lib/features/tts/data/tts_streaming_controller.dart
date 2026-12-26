@@ -74,6 +74,16 @@ class TtsStreamingController {
   late final TextSegmenter _textSegmenter = _read(textSegmenterProvider);
 
   bool _stopped = false;
+
+  /// Set by [pause] and cleared by [resume]. While set, the loop does not
+  /// start another segment: a pause can land between two segments, where
+  /// pausing the player alone would not hold the next one back.
+  bool _paused = false;
+  Completer<void>? _resumeSignal;
+
+  /// Whether the loop is generating a segment, so [resume] can report
+  /// `waiting` rather than claim something is playing.
+  bool _generating = false;
   final _writtenFiles = <String>[];
   String? _lastFailureReason;
 
@@ -94,6 +104,8 @@ class TtsStreamingController {
     int? startOffset,
   }) async {
     _stopped = false;
+    _paused = false;
+    _generating = false;
     _lastFailureReason = null;
 
     final textHash = computeContentHash(text);
@@ -320,8 +332,14 @@ class TtsStreamingController {
           continue;
         }
 
-        // Generate on-demand
-        _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.waiting);
+        // Generate on-demand. A pause stays shown as one: the segment is
+        // still generated and stored, only its playback is held.
+        if (!_paused) {
+          _read(
+            ttsPlaybackStateProvider.notifier,
+          ).set(TtsPlaybackState.waiting);
+        }
+        _generating = true;
 
         // Checked here rather than at the caller: playing back segments that
         // already have audio needs no model, so refusing earlier would block
@@ -354,14 +372,16 @@ class TtsStreamingController {
         // was written get the caption.
         final irodoriParams = config.irodoriSynthesisParams;
         final caption = TtsEngineConfig.captionFromMemo(config, dbRow?.memo);
-        final result = await _session.synthesize(
-          text: synthText,
-          refWavPath: synthRefWavPath,
-          caption: caption,
-          speakerGuidanceScale: irodoriParams?.speakerGuidanceScale,
-          captionGuidanceScale: irodoriParams?.captionGuidanceScale,
-          numInferenceSteps: irodoriParams?.numInferenceSteps,
-        );
+        final result = await _session
+            .synthesize(
+              text: synthText,
+              refWavPath: synthRefWavPath,
+              caption: caption,
+              speakerGuidanceScale: irodoriParams?.speakerGuidanceScale,
+              captionGuidanceScale: irodoriParams?.captionGuidanceScale,
+              numInferenceSteps: irodoriParams?.numInferenceSteps,
+            )
+            .whenComplete(() => _generating = false);
         // A null result is either a real synthesis failure or an abort. As
         // with model load, an abort implies `_stopped` is already true, so a
         // null while `_stopped` is false is a genuine synthesis failure.
@@ -415,6 +435,11 @@ class TtsStreamingController {
       await file.writeAsBytes(audioData);
       _writtenFiles.add(filePath);
 
+      if (_stopped) break;
+
+      // Held here, not inside the player: a pause between segments has no
+      // sounding segment to pause.
+      await _waitWhilePaused();
       if (_stopped) break;
 
       // Update highlight
@@ -491,19 +516,43 @@ class TtsStreamingController {
     );
   }
 
+  Future<void> _waitWhilePaused() async {
+    while (_paused && !_stopped) {
+      final signal = _resumeSignal ??= Completer<void>();
+      await signal.future;
+    }
+  }
+
+  void _releaseWaiters() {
+    final signal = _resumeSignal;
+    _resumeSignal = null;
+    if (signal != null && !signal.isCompleted) signal.complete();
+  }
+
   Future<void> pause() async {
+    _paused = true;
     await _segmentPlayer.pause();
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
   }
 
   Future<void> resume() async {
-    await _segmentPlayer.resume();
-    _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.playing);
+    _paused = false;
+    // Only a segment cut off mid-way is continued by the player; otherwise
+    // the loop starts the next one, and resuming the player would sound the
+    // finished segment again.
+    if (_segmentPlayer.isMidSegment) {
+      await _segmentPlayer.resume();
+    }
+    _releaseWaiters();
+    _read(
+      ttsPlaybackStateProvider.notifier,
+    ).set(_generating ? TtsPlaybackState.waiting : TtsPlaybackState.playing);
   }
 
   Future<void> stop() async {
     if (_stopped) return;
     _stopped = true;
+    _releaseWaiters();
 
     // Abort any in-progress synthesis so the worker Isolate becomes responsive
     _session.abort();

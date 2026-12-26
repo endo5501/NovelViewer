@@ -105,6 +105,12 @@ class SegmentPlayer {
     await interrupt();
   }
 
+  /// Whether a segment is between its `play()` and its completion, so that
+  /// [resume] would continue it. False in the drain delay and between
+  /// segments, where resuming the player would sound the finished segment
+  /// again.
+  bool get isMidSegment => _activePlayCompleter != null;
+
   /// Pauses the underlying player. Use this for "pause/resume" semantics
   /// driven by the user; for the inter-segment drain handling, see [playSegment].
   Future<void> pause() => _player.pause();
