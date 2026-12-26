@@ -7,8 +7,8 @@
 
 ## 2. 文の生成処理の分離（D1）
 
-- [ ] 2.1 `TtsEpisodeGenerator` のテストを書き、失敗することを確認する。セッションを破棄しないこと、2話で同じセッションを使うとモデルの読み込みが1回であること、全文の生成の結果（完了・中断・読み込みの失敗・合成の失敗）を区別することを含める
-- [ ] 2.2 `TtsEditController` から生成処理を `TtsEpisodeGenerator` に移し、2.1 と、変更していない `tts_edit_controller_test.dart` が通ることを確認する
+- [x] 2.1 `TtsEpisodeGenerator` のテストを書き、失敗することを確認する。セッションを破棄しないこと、2話で同じセッションを使うとモデルの読み込みが1回であること、全文の生成の結果（完了・中断・読み込みの失敗・合成の失敗）を区別することを含める
+- [x] 2.2 `TtsEditController` から生成処理を `TtsEpisodeGenerator` に移し、2.1 と、変更していない `tts_edit_controller_test.dart` が通ることを確認する
 
 ## 3. 一覧の状態と選択
 
