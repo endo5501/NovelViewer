@@ -58,6 +58,7 @@ class PlatformCapabilities {
     this.voiceFileDragDrop = true,
     this.voicesFolderReveal = true,
     this.backgroundSynthesis = true,
+    this.nowPlayingControls = false,
   });
 
   /// The one mapping from a platform to the features it supports.
@@ -123,6 +124,7 @@ class PlatformCapabilities {
        voiceFileDragDrop = !isIOS,
        voicesFolderReveal = !isIOS,
        backgroundSynthesis = !isIOS,
+       nowPlayingControls = false,
        ttsAudioExport = !isIOS,
        appUpdate = !isIOS,
        llmSummary = true,
@@ -160,6 +162,10 @@ class PlatformCapabilities {
   /// refuse GPU work from the background, and Irodori-TTS synthesizes on the
   /// GPU, so there synthesis waits for the app to come back to the front.
   final bool backgroundSynthesis;
+
+  /// Showing read-aloud playback on the lock screen and taking its play and
+  /// pause commands, and those of headphone buttons.
+  final bool nowPlayingControls;
 
   /// Exporting synthesized audio to an MP3 file.
   final bool ttsAudioExport;
