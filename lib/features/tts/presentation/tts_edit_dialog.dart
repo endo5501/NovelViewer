@@ -537,9 +537,8 @@ class _TtsEditDialogState extends ConsumerState<TtsEditDialog> {
           )
         else
           TextButton.icon(
-            // Off while playing: generation and playback share the controller's
-            // cancel flag, so 停止 would silently break a bulk run and a bulk
-            // run would clear a stop.
+            // Off while playing: 停止 ends playback only, so with both running
+            // the toolbar could not offer a stop for each.
             onPressed: isPlaying ? null : _generateAll,
             icon: const Icon(Icons.auto_fix_high, size: 18),
             label: Text(

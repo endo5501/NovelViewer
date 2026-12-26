@@ -206,4 +206,21 @@ void main() {
     expect(capabilities.appUpdate, isFalse);
     expect(capabilities.llmSummary, isTrue);
   });
+
+  test('each platform inhibits sleep its own way', () {
+    SleepInhibition of({
+      bool isIOS = false,
+      bool isMacOS = false,
+      bool isWindows = false,
+    }) => PlatformCapabilities.forPlatform(
+      isIOS: isIOS,
+      isMacOS: isMacOS,
+      isWindows: isWindows,
+    ).sleepInhibition;
+
+    expect(of(isIOS: true), SleepInhibition.channel);
+    expect(of(isMacOS: true), SleepInhibition.channel);
+    expect(of(isWindows: true), SleepInhibition.win32);
+    expect(of(), SleepInhibition.none);
+  });
 }

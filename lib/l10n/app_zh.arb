@@ -611,5 +611,110 @@
   "ttsDrive_libraryNotHere": "不在本设备上",
   "ttsDrive_libraryEmpty": "云端硬盘上没有朗读音频。",
   "ttsDrive_libraryOpen": "打开",
-  "ttsDrive_libraryDelete": "从云端硬盘删除"
+  "ttsDrive_libraryDelete": "从云端硬盘删除",
+  "ttsBulk_menuItem": "批量生成朗读音频",
+  "ttsBulk_empty": "此小说没有章节。",
+  "ttsBulk_loadFailed": "无法加载：{error}",
+  "@ttsBulk_loadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsBulk_stateNone": "未生成",
+  "ttsBulk_statePartial": "部分生成 {done}/{total}",
+  "@ttsBulk_statePartial": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_stateCompleted": "完成",
+  "ttsBulk_stateTextDiffers": "正文不同",
+  "ttsBulk_countLabel": "章节数",
+  "ttsBulk_selectFromCurrent": "从正在阅读的章节开始选择",
+  "ttsBulk_selectAllPending": "选择全部未生成",
+  "ttsBulk_clearSelection": "清除选择",
+  "ttsBulk_start": "生成 {count} 章",
+  "@ttsBulk_start": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_progressEpisode": "第 {current} / {total} 章：{name}",
+  "@ttsBulk_progressEpisode": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsBulk_progressSentence": "第 {current} / {total} 句",
+  "@ttsBulk_progressSentence": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_loadingModel": "正在加载模型…",
+  "ttsBulk_cancel": "中断",
+  "ttsBulk_cancelling": "正在中断…",
+  "ttsBulk_close": "关闭",
+  "ttsBulk_resultDone": "已完成 {count} 章的生成。",
+  "@ttsBulk_resultDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_resultCancelled": "已中断。已生成的句子会保留。",
+  "ttsBulk_resultFailures": "{count} 章中途失败。再次选择即可继续生成。",
+  "@ttsBulk_resultFailures": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ttsBulk_resultStopped": "无法继续，已停止。",
+  "ttsBulk_failureEntry": "{name}：{reason}",
+  "@ttsBulk_failureEntry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsBulk_reasonUnknown": "原因不明",
+  "ttsBulk_reasonTextChanged": "选择后正文发生了变化",
+  "ttsBulk_blockSpeaking": "请先停止朗读。",
+  "ttsBulk_rebuildTitle": "要重新生成正文已更改的章节吗？",
+  "ttsBulk_rebuildBody": "以下章节的正文在生成音频后发生了变化。重新生成会丢失旧音频和逐句编辑内容（读音、跳过、备注和参考音频）。",
+  "ttsBulk_rebuildConfirm": "重新生成",
+  "ttsBulk_abort": "取消",
+  "ttsBulk_closeTitle": "要中断生成吗？",
+  "ttsBulk_closeBody": "已生成的句子会保留。",
+  "ttsBulk_closeConfirm": "中断并关闭",
+  "ttsBulk_keepGoing": "继续生成"
 }

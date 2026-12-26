@@ -1496,4 +1496,123 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ttsDrive_libraryDelete => 'ドライブから削除';
+
+  @override
+  String get ttsBulk_menuItem => '読み上げ音声の一括生成';
+
+  @override
+  String get ttsBulk_empty => 'この小説には話がありません。';
+
+  @override
+  String ttsBulk_loadFailed(String error) {
+    return '読み込めませんでした: $error';
+  }
+
+  @override
+  String get ttsBulk_stateNone => '未生成';
+
+  @override
+  String ttsBulk_statePartial(int done, int total) {
+    return '一部のみ $done/$total';
+  }
+
+  @override
+  String get ttsBulk_stateCompleted => '完了';
+
+  @override
+  String get ttsBulk_stateTextDiffers => '本文が違う';
+
+  @override
+  String get ttsBulk_countLabel => '話数';
+
+  @override
+  String get ttsBulk_selectFromCurrent => '今読んでいる話から選ぶ';
+
+  @override
+  String get ttsBulk_selectAllPending => '未生成をすべて選ぶ';
+
+  @override
+  String get ttsBulk_clearSelection => '選択を解除';
+
+  @override
+  String ttsBulk_start(int count) {
+    return '$count 話を生成';
+  }
+
+  @override
+  String ttsBulk_progressEpisode(int current, int total, String name) {
+    return '$current / $total 話: $name';
+  }
+
+  @override
+  String ttsBulk_progressSentence(int current, int total) {
+    return '$current / $total 文';
+  }
+
+  @override
+  String get ttsBulk_loadingModel => 'モデルを読み込み中…';
+
+  @override
+  String get ttsBulk_cancel => '中断';
+
+  @override
+  String get ttsBulk_cancelling => '中断しています…';
+
+  @override
+  String get ttsBulk_close => '閉じる';
+
+  @override
+  String ttsBulk_resultDone(int count) {
+    return '$count 話の生成が終わりました。';
+  }
+
+  @override
+  String get ttsBulk_resultCancelled => '中断しました。生成済みの文は残っています。';
+
+  @override
+  String ttsBulk_resultFailures(int count) {
+    return '$count 話は途中で失敗しました。もう一度選ぶと続きから生成します。';
+  }
+
+  @override
+  String get ttsBulk_resultStopped => '続けられないため停止しました。';
+
+  @override
+  String ttsBulk_failureEntry(String name, String reason) {
+    return '$name: $reason';
+  }
+
+  @override
+  String get ttsBulk_reasonUnknown => '理由は不明です';
+
+  @override
+  String get ttsBulk_reasonTextChanged => '選んだ後に本文が変わりました';
+
+  @override
+  String get ttsBulk_blockSpeaking => '読み上げを停止してから開始してください。';
+
+  @override
+  String get ttsBulk_rebuildTitle => '本文が変わった話を作り直しますか？';
+
+  @override
+  String get ttsBulk_rebuildBody =>
+      '次の話は、音声を作った後に本文が変わっています。作り直すと、古い音声と文ごとの編集内容（読み・スキップ・メモ・参照音声）は失われます。';
+
+  @override
+  String get ttsBulk_rebuildConfirm => '作り直す';
+
+  @override
+  String get ttsBulk_abort => '取りやめる';
+
+  @override
+  String get ttsBulk_closeTitle => '生成を中断しますか？';
+
+  @override
+  String get ttsBulk_closeBody => '生成済みの文は残ります。';
+
+  @override
+  String get ttsBulk_closeConfirm => '中断して閉じる';
+
+  @override
+  String get ttsBulk_keepGoing => '生成を続ける';
 }

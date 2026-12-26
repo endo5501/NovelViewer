@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/text_segmenter.dart';
 import 'package:novel_viewer/features/tts/data/tts_edit_segment.dart';
-import 'package:novel_viewer/features/tts/domain/tts_segment.dart';
+import 'package:novel_viewer/features/tts/domain/tts_segment_summary.dart';
 
-TtsSegment _seg({
+TtsSegmentSummary _seg({
   required int segmentIndex,
   required String text,
   Uint8List? audioData,
@@ -16,19 +16,16 @@ TtsSegment _seg({
   String? memo,
   bool skip = false,
 }) {
-  return TtsSegment(
-    id: segmentIndex + 1,
-    episodeId: 1,
+  return TtsSegmentSummary(
     segmentIndex: segmentIndex,
     text: text,
     textOffset: textOffset,
     textLength: textLength,
-    audioData: audioData,
-    sampleCount: sampleCount,
-    refWavPath: refWavPath,
-    memo: memo,
     skip: skip,
-    createdAt: DateTime.utc(2025, 1, 1),
+    memo: memo,
+    refWavPath: refWavPath,
+    sampleCount: sampleCount,
+    hasAudio: audioData != null,
   );
 }
 

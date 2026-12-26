@@ -491,6 +491,9 @@ class _FakeForegroundGate implements SynthesisForegroundGate {
   }
 
   void goForeground() => isForeground = true;
+
+  @override
+  Future<void> whenForeground() => throw UnimplementedError();
 }
 
 /// Test helper that builds a Qwen3 engine config with sensible defaults.

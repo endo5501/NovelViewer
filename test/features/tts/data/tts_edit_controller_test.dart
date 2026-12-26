@@ -22,6 +22,8 @@ import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
 import 'package:novel_viewer/features/tts/domain/tts_segment.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../support/scripted_tts_isolate.dart';
+
 /// Test helper that builds a Qwen3 engine config with sensible defaults so
 /// tests can pass `config: _qwen3Config(...)` instead of repeating every field.
 Qwen3EngineConfig _qwen3Config({
@@ -359,6 +361,13 @@ Uint8List _makeWavBytes() {
     audio: Float32List.fromList([0.1, 0.2, 0.3, 0.4, 0.5]),
     sampleRate: 24000,
   );
+}
+
+Future<void> _waitUntil(bool Function() condition) async {
+  for (var i = 0; i < 500 && !condition(); i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+  }
+  expect(condition(), isTrue, reason: 'timed out waiting for the condition');
 }
 
 void main() {
@@ -3861,6 +3870,187 @@ void main() {
         // Opening the dialog is a read: it must not create an episode row
         // and light up the file browser's badge.
         expect(await repository.findEpisodeByFileName('test.txt'), isNull);
+      });
+    });
+
+    test('a cancelled run ends once its worker has exited', () async {
+      final exit = Completer<void>();
+      final worker = ScriptedTtsIsolate(pending: {'文1。'}, exit: exit.future);
+      final controller = TtsEditController(
+        ttsIsolate: worker,
+        audioPlayer: FakeAudioPlayer(),
+        repository: repository,
+        tempDirPath: tempDir.path,
+        ttsIsolateFactory: FakeTtsIsolate.new,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadSegments(
+        text: '文1。文2。',
+        fileName: 'test.txt',
+        sampleRate: 24000,
+      );
+      var ended = false;
+      final running = controller
+          .generateAllUngenerated(
+            config: _qwen3Config(modelDir: '/models'),
+            resolveRefWavPath: null,
+          )
+          .then((_) => ended = true);
+      await _waitUntil(() => worker.spoken.isNotEmpty);
+
+      final cancelling = controller.cancel();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // The screen offers the next run when this one ends: before the exit
+      // its model would load beside the old one.
+      expect(ended, isFalse);
+
+      exit.complete();
+      await cancelling;
+      await running;
+    });
+
+    group('episode status after generation and edits', () {
+      Future<TtsEditController> load(
+        FakeTtsIsolate isolate, {
+        String text = '文1。文2。文3。',
+      }) async {
+        final controller = TtsEditController(
+          ttsIsolate: isolate,
+          audioPlayer: FakeAudioPlayer(),
+          repository: repository,
+          tempDirPath: tempDir.path,
+          ttsIsolateFactory: FakeTtsIsolate.new,
+        );
+        addTearDown(controller.dispose);
+        await controller.loadSegments(
+          text: text,
+          fileName: 'test.txt',
+          sampleRate: 24000,
+        );
+        return controller;
+      }
+
+      Future<void> storeEpisode({
+        required TtsEpisodeStatus status,
+        required int withAudio,
+      }) async {
+        final episodeId = await repository.createEpisode(
+          fileName: 'test.txt',
+          sampleRate: 24000,
+          status: status,
+        );
+        for (var i = 0; i < withAudio; i++) {
+          await repository.insertSegment(
+            episodeId: episodeId,
+            segmentIndex: i,
+            text: '文${i + 1}。',
+            textOffset: i * 3,
+            textLength: 3,
+            audioData: _makeWavBytes(),
+            sampleCount: 5,
+          );
+        }
+      }
+
+      Future<TtsEpisodeStatus?> storedStatus() async =>
+          (await repository.findEpisodeByFileName('test.txt'))?.status;
+
+      /// Answers the first synthesis and leaves the second one pending.
+      Future<void> finishFirstSentence(FakeTtsIsolate isolate) async {
+        await _waitUntil(() => isolate.synthesizeRequests.length == 1);
+        isolate.completeSynthesis();
+        await _waitUntil(() => isolate.synthesizeRequests.length == 2);
+      }
+
+      test('generating every sentence completes the episode', () async {
+        final controller = await load(FakeTtsIsolate());
+
+        await controller.generateAllUngenerated(
+          resolveRefWavPath: null,
+          config: _qwen3Config(),
+        );
+
+        expect(await storedStatus(), TtsEpisodeStatus.completed);
+      });
+
+      test('a cancelled bulk run leaves a completed mark off', () async {
+        // The stale mark is what an edit left behind before this fix.
+        await storeEpisode(status: TtsEpisodeStatus.completed, withAudio: 0);
+        final isolate = FakeTtsIsolate()..synthesizeGate = Completer<void>();
+        final controller = await load(isolate);
+
+        final run = controller.generateAllUngenerated(
+          resolveRefWavPath: null,
+          config: _qwen3Config(),
+        );
+        await finishFirstSentence(isolate);
+        await controller.cancel();
+        await run;
+
+        expect(await storedStatus(), TtsEpisodeStatus.partial);
+      });
+
+      test('a failed bulk run leaves a completed mark off', () async {
+        await storeEpisode(status: TtsEpisodeStatus.completed, withAudio: 0);
+        final isolate = FakeTtsIsolate()..synthesizeGate = Completer<void>();
+        final controller = await load(isolate);
+
+        final run = controller.generateAllUngenerated(
+          resolveRefWavPath: null,
+          config: _qwen3Config(),
+        );
+        await finishFirstSentence(isolate);
+        isolate.failSynthesis(error: 'boom');
+        await run;
+
+        expect(await storedStatus(), TtsEpisodeStatus.partial);
+      });
+
+      test('a bulk run with nothing to do corrects a stale mark', () async {
+        await storeEpisode(status: TtsEpisodeStatus.partial, withAudio: 3);
+        final isolate = FakeTtsIsolate();
+        final controller = await load(isolate);
+
+        await controller.generateAllUngenerated(
+          resolveRefWavPath: null,
+          config: _qwen3Config(),
+        );
+
+        expect(isolate.synthesizeRequests, isEmpty);
+        expect(await storedStatus(), TtsEpisodeStatus.completed);
+      });
+
+      test('generating the last missing sentence completes it', () async {
+        await storeEpisode(status: TtsEpisodeStatus.partial, withAudio: 2);
+        final controller = await load(FakeTtsIsolate());
+
+        await controller.generateSegment(
+          resolveRefWavPath: null,
+          segmentIndex: 2,
+          config: _qwen3Config(),
+        );
+
+        expect(await storedStatus(), TtsEpisodeStatus.completed);
+      });
+
+      test('editing a sentence of a completed episode reopens it', () async {
+        await storeEpisode(status: TtsEpisodeStatus.completed, withAudio: 3);
+        final controller = await load(FakeTtsIsolate());
+
+        await controller.updateSegmentText(1, '直した文。');
+
+        expect(await storedStatus(), TtsEpisodeStatus.partial);
+      });
+
+      test('a failure before anything is stored creates no episode', () async {
+        final controller = await load(FakeTtsIsolate(modelLoadSuccess: false));
+
+        await controller.generateAllUngenerated(
+          resolveRefWavPath: null,
+          config: _qwen3Config(),
+        );
+
+        expect(await storedStatus(), isNull);
       });
     });
   });

@@ -2718,6 +2718,210 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'ドライブから削除'**
   String get ttsDrive_libraryDelete;
+
+  /// No description provided for @ttsBulk_menuItem.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み上げ音声の一括生成'**
+  String get ttsBulk_menuItem;
+
+  /// No description provided for @ttsBulk_empty.
+  ///
+  /// In ja, this message translates to:
+  /// **'この小説には話がありません。'**
+  String get ttsBulk_empty;
+
+  /// No description provided for @ttsBulk_loadFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み込めませんでした: {error}'**
+  String ttsBulk_loadFailed(String error);
+
+  /// No description provided for @ttsBulk_stateNone.
+  ///
+  /// In ja, this message translates to:
+  /// **'未生成'**
+  String get ttsBulk_stateNone;
+
+  /// No description provided for @ttsBulk_statePartial.
+  ///
+  /// In ja, this message translates to:
+  /// **'一部のみ {done}/{total}'**
+  String ttsBulk_statePartial(int done, int total);
+
+  /// No description provided for @ttsBulk_stateCompleted.
+  ///
+  /// In ja, this message translates to:
+  /// **'完了'**
+  String get ttsBulk_stateCompleted;
+
+  /// No description provided for @ttsBulk_stateTextDiffers.
+  ///
+  /// In ja, this message translates to:
+  /// **'本文が違う'**
+  String get ttsBulk_stateTextDiffers;
+
+  /// No description provided for @ttsBulk_countLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'話数'**
+  String get ttsBulk_countLabel;
+
+  /// No description provided for @ttsBulk_selectFromCurrent.
+  ///
+  /// In ja, this message translates to:
+  /// **'今読んでいる話から選ぶ'**
+  String get ttsBulk_selectFromCurrent;
+
+  /// No description provided for @ttsBulk_selectAllPending.
+  ///
+  /// In ja, this message translates to:
+  /// **'未生成をすべて選ぶ'**
+  String get ttsBulk_selectAllPending;
+
+  /// No description provided for @ttsBulk_clearSelection.
+  ///
+  /// In ja, this message translates to:
+  /// **'選択を解除'**
+  String get ttsBulk_clearSelection;
+
+  /// No description provided for @ttsBulk_start.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count} 話を生成'**
+  String ttsBulk_start(int count);
+
+  /// No description provided for @ttsBulk_progressEpisode.
+  ///
+  /// In ja, this message translates to:
+  /// **'{current} / {total} 話: {name}'**
+  String ttsBulk_progressEpisode(int current, int total, String name);
+
+  /// No description provided for @ttsBulk_progressSentence.
+  ///
+  /// In ja, this message translates to:
+  /// **'{current} / {total} 文'**
+  String ttsBulk_progressSentence(int current, int total);
+
+  /// No description provided for @ttsBulk_loadingModel.
+  ///
+  /// In ja, this message translates to:
+  /// **'モデルを読み込み中…'**
+  String get ttsBulk_loadingModel;
+
+  /// No description provided for @ttsBulk_cancel.
+  ///
+  /// In ja, this message translates to:
+  /// **'中断'**
+  String get ttsBulk_cancel;
+
+  /// No description provided for @ttsBulk_cancelling.
+  ///
+  /// In ja, this message translates to:
+  /// **'中断しています…'**
+  String get ttsBulk_cancelling;
+
+  /// No description provided for @ttsBulk_close.
+  ///
+  /// In ja, this message translates to:
+  /// **'閉じる'**
+  String get ttsBulk_close;
+
+  /// No description provided for @ttsBulk_resultDone.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count} 話の生成が終わりました。'**
+  String ttsBulk_resultDone(int count);
+
+  /// No description provided for @ttsBulk_resultCancelled.
+  ///
+  /// In ja, this message translates to:
+  /// **'中断しました。生成済みの文は残っています。'**
+  String get ttsBulk_resultCancelled;
+
+  /// No description provided for @ttsBulk_resultFailures.
+  ///
+  /// In ja, this message translates to:
+  /// **'{count} 話は途中で失敗しました。もう一度選ぶと続きから生成します。'**
+  String ttsBulk_resultFailures(int count);
+
+  /// No description provided for @ttsBulk_resultStopped.
+  ///
+  /// In ja, this message translates to:
+  /// **'続けられないため停止しました。'**
+  String get ttsBulk_resultStopped;
+
+  /// No description provided for @ttsBulk_failureEntry.
+  ///
+  /// In ja, this message translates to:
+  /// **'{name}: {reason}'**
+  String ttsBulk_failureEntry(String name, String reason);
+
+  /// No description provided for @ttsBulk_reasonUnknown.
+  ///
+  /// In ja, this message translates to:
+  /// **'理由は不明です'**
+  String get ttsBulk_reasonUnknown;
+
+  /// No description provided for @ttsBulk_reasonTextChanged.
+  ///
+  /// In ja, this message translates to:
+  /// **'選んだ後に本文が変わりました'**
+  String get ttsBulk_reasonTextChanged;
+
+  /// No description provided for @ttsBulk_blockSpeaking.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み上げを停止してから開始してください。'**
+  String get ttsBulk_blockSpeaking;
+
+  /// No description provided for @ttsBulk_rebuildTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'本文が変わった話を作り直しますか？'**
+  String get ttsBulk_rebuildTitle;
+
+  /// No description provided for @ttsBulk_rebuildBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の話は、音声を作った後に本文が変わっています。作り直すと、古い音声と文ごとの編集内容（読み・スキップ・メモ・参照音声）は失われます。'**
+  String get ttsBulk_rebuildBody;
+
+  /// No description provided for @ttsBulk_rebuildConfirm.
+  ///
+  /// In ja, this message translates to:
+  /// **'作り直す'**
+  String get ttsBulk_rebuildConfirm;
+
+  /// No description provided for @ttsBulk_abort.
+  ///
+  /// In ja, this message translates to:
+  /// **'取りやめる'**
+  String get ttsBulk_abort;
+
+  /// No description provided for @ttsBulk_closeTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'生成を中断しますか？'**
+  String get ttsBulk_closeTitle;
+
+  /// No description provided for @ttsBulk_closeBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'生成済みの文は残ります。'**
+  String get ttsBulk_closeBody;
+
+  /// No description provided for @ttsBulk_closeConfirm.
+  ///
+  /// In ja, this message translates to:
+  /// **'中断して閉じる'**
+  String get ttsBulk_closeConfirm;
+
+  /// No description provided for @ttsBulk_keepGoing.
+  ///
+  /// In ja, this message translates to:
+  /// **'生成を続ける'**
+  String get ttsBulk_keepGoing;
 }
 
 class _AppLocalizationsDelegate

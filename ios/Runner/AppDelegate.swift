@@ -15,6 +15,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     registerDeviceKindChannel(with: engineBridge.pluginRegistry)
     registerNowPlayingChannel(with: engineBridge.pluginRegistry)
+    registerSleepChannel(with: engineBridge.pluginRegistry)
   }
 
   /// Kept for the app's lifetime: the remote command targets call back into it.
@@ -48,6 +49,31 @@ import UIKit
         result(nil)
       case "clear":
         bridge.clear()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// Holds off the automatic lock while Dart asks for it
+  /// (lib/features/tts_bulk_generation/data/sleep_inhibitor.dart): a locked
+  /// device may not use the GPU, which generation needs.
+  private func registerSleepChannel(with registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "NovelViewerSleep") else {
+      return
+    }
+    let channel = FlutterMethodChannel(
+      name: "novel_viewer/sleep",
+      binaryMessenger: registrar.messenger()
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "acquire":
+        UIApplication.shared.isIdleTimerDisabled = true
+        result(nil)
+      case "release":
+        UIApplication.shared.isIdleTimerDisabled = false
         result(nil)
       default:
         result(FlutterMethodNotImplemented)

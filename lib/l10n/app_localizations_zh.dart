@@ -1483,4 +1483,123 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ttsDrive_libraryDelete => '从云端硬盘删除';
+
+  @override
+  String get ttsBulk_menuItem => '批量生成朗读音频';
+
+  @override
+  String get ttsBulk_empty => '此小说没有章节。';
+
+  @override
+  String ttsBulk_loadFailed(String error) {
+    return '无法加载：$error';
+  }
+
+  @override
+  String get ttsBulk_stateNone => '未生成';
+
+  @override
+  String ttsBulk_statePartial(int done, int total) {
+    return '部分生成 $done/$total';
+  }
+
+  @override
+  String get ttsBulk_stateCompleted => '完成';
+
+  @override
+  String get ttsBulk_stateTextDiffers => '正文不同';
+
+  @override
+  String get ttsBulk_countLabel => '章节数';
+
+  @override
+  String get ttsBulk_selectFromCurrent => '从正在阅读的章节开始选择';
+
+  @override
+  String get ttsBulk_selectAllPending => '选择全部未生成';
+
+  @override
+  String get ttsBulk_clearSelection => '清除选择';
+
+  @override
+  String ttsBulk_start(int count) {
+    return '生成 $count 章';
+  }
+
+  @override
+  String ttsBulk_progressEpisode(int current, int total, String name) {
+    return '第 $current / $total 章：$name';
+  }
+
+  @override
+  String ttsBulk_progressSentence(int current, int total) {
+    return '第 $current / $total 句';
+  }
+
+  @override
+  String get ttsBulk_loadingModel => '正在加载模型…';
+
+  @override
+  String get ttsBulk_cancel => '中断';
+
+  @override
+  String get ttsBulk_cancelling => '正在中断…';
+
+  @override
+  String get ttsBulk_close => '关闭';
+
+  @override
+  String ttsBulk_resultDone(int count) {
+    return '已完成 $count 章的生成。';
+  }
+
+  @override
+  String get ttsBulk_resultCancelled => '已中断。已生成的句子会保留。';
+
+  @override
+  String ttsBulk_resultFailures(int count) {
+    return '$count 章中途失败。再次选择即可继续生成。';
+  }
+
+  @override
+  String get ttsBulk_resultStopped => '无法继续，已停止。';
+
+  @override
+  String ttsBulk_failureEntry(String name, String reason) {
+    return '$name：$reason';
+  }
+
+  @override
+  String get ttsBulk_reasonUnknown => '原因不明';
+
+  @override
+  String get ttsBulk_reasonTextChanged => '选择后正文发生了变化';
+
+  @override
+  String get ttsBulk_blockSpeaking => '请先停止朗读。';
+
+  @override
+  String get ttsBulk_rebuildTitle => '要重新生成正文已更改的章节吗？';
+
+  @override
+  String get ttsBulk_rebuildBody =>
+      '以下章节的正文在生成音频后发生了变化。重新生成会丢失旧音频和逐句编辑内容（读音、跳过、备注和参考音频）。';
+
+  @override
+  String get ttsBulk_rebuildConfirm => '重新生成';
+
+  @override
+  String get ttsBulk_abort => '取消';
+
+  @override
+  String get ttsBulk_closeTitle => '要中断生成吗？';
+
+  @override
+  String get ttsBulk_closeBody => '已生成的句子会保留。';
+
+  @override
+  String get ttsBulk_closeConfirm => '中断并关闭';
+
+  @override
+  String get ttsBulk_keepGoing => '继续生成';
 }

@@ -1,4 +1,4 @@
-import '../domain/tts_segment.dart';
+import '../domain/tts_segment_summary.dart';
 import 'text_segmenter.dart';
 
 class TtsEditSegment {
@@ -33,9 +33,9 @@ class TtsEditSegment {
 
   static List<TtsEditSegment> mergeSegments({
     required List<TextSegment> originalSegments,
-    required List<TtsSegment> dbSegments,
+    required List<TtsSegmentSummary> dbSegments,
   }) {
-    final dbMap = <int, TtsSegment>{
+    final dbMap = <int, TtsSegmentSummary>{
       for (final row in dbSegments) row.segmentIndex: row,
     };
 
@@ -50,7 +50,7 @@ class TtsEditSegment {
           text: dbRow.text,
           textOffset: original.offset,
           textLength: original.length,
-          hasAudio: dbRow.audioData != null,
+          hasAudio: dbRow.hasAudio,
           refWavPath: dbRow.refWavPath,
           memo: dbRow.memo,
           skip: dbRow.skip,
