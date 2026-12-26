@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
@@ -138,6 +139,38 @@ void main() {
       final id = (await h.repository.findEpisodeByFileName('1_a.txt'))!.id;
       expect(await h.repository.getAudioSegmentCount(id), 1);
     });
+
+    for (final (what, change) in [
+      ('is revised', (PlaybackHarness h) => h.write('2_b', '改稿した文。')),
+      (
+        'can no longer be read',
+        (PlaybackHarness h) => File(h.path('2_b')).deleteSync(),
+      ),
+    ]) {
+      test(
+        'an episode that $what after it was judged is not entered',
+        () async {
+          h.worker = ScriptedTtsIsolate(pending: {'1_a一。'});
+          await h.store('2_b');
+          start('1_a');
+          await waitUntil(() => h.worker.spoken.isNotEmpty);
+          await session.next();
+          change(h);
+
+          h.worker.succeed();
+          await waitUntil(() => state() == TtsPlaybackState.stopped);
+          await nothingMore();
+          expect(h.players.expand((player) => player.played), isEmpty);
+          expect(h.opened, '1_a.txt');
+          expect(
+            h.container.read(ttsPlaybackNoticeProvider),
+            isA<TtsPlaybackNextIncomplete>(),
+          );
+          final id = (await h.repository.findEpisodeByFileName('2_b.txt'))!.id;
+          expect(await h.repository.getAudioSegmentCount(id), 2);
+        },
+      );
+    }
 
     test('a stop while the next episode is judged opens nothing', () async {
       await storeAll();

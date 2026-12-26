@@ -232,7 +232,7 @@ class SettingsRepository {
     await _prefs.setString(_ttsLanguageKey, language.name);
   }
 
-  // TTS engine type
+  // Continuing into the next episode
   bool getTtsContinuousPlayback() =>
       _prefs.getBool(_ttsContinuousPlaybackKey) ?? false;
 
@@ -240,6 +240,7 @@ class SettingsRepository {
     await _prefs.setBool(_ttsContinuousPlaybackKey, value);
   }
 
+  // TTS engine type
   TtsEngineType getTtsEngineType() {
     final value = _prefs.getString(_ttsEngineTypeKey);
     return TtsEngineType.values.firstWhere(

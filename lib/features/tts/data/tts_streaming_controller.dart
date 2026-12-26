@@ -52,18 +52,21 @@ class TtsFollowingEpisode {
   const TtsFollowingEpisode({
     required this.fileName,
     required this.text,
+    this.isUnchanged,
     this.onEnter,
   });
 
   final String fileName;
   final String text;
 
+  /// Asked just before the episode is entered: whether [text] is still what
+  /// its file holds. A move may wait for a sentence to be generated first.
+  final Future<bool> Function()? isUnchanged;
+
   /// Called once its audio is found complete, before any of it sounds.
   final void Function()? onEnter;
 }
 
-/// How the generation/playback loop ended, before the caller folds in a user
-/// stop and the resulting episode status.
 /// One episode of a run, and how it is to be played.
 class _Play {
   const _Play({
@@ -72,6 +75,7 @@ class _Play {
     this.startOffset,
     this.storedOnly = false,
     this.isEntered = false,
+    this.isUnchanged,
     this.onEnter,
   });
 
@@ -81,6 +85,7 @@ class _Play {
         fileName: episode.fileName,
         storedOnly: true,
         isEntered: true,
+        isUnchanged: episode.isUnchanged,
         onEnter: episode.onEnter,
       );
 
@@ -96,6 +101,7 @@ class _Play {
   /// Whether the episode is come to from another place, which the display is
   /// then to leave.
   final bool isEntered;
+  final Future<bool> Function()? isUnchanged;
   final void Function()? onEnter;
 
   /// The same episode again, from its beginning.
@@ -107,6 +113,8 @@ class _Play {
   );
 }
 
+/// How the generation/playback loop ended, before the caller folds in a user
+/// stop and the resulting episode status.
 enum _PlaybackResult { finished, failed, modelNotReady, audioMissing }
 
 class TtsStreamingController {
@@ -353,6 +361,10 @@ class TtsStreamingController {
       ..stop()
       ..reset();
     _fromBeginning = false;
+    if (!(await play.isUnchanged?.call() ?? true)) {
+      return TtsStartOutcome.nextIncomplete;
+    }
+    if (_stopped) return TtsStartOutcome.stopped;
     final textHash = computeContentHash(text);
     final segments = _textSegmenter.splitIntoSentences(text);
     if (segments.isEmpty) {

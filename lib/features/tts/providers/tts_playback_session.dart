@@ -13,6 +13,7 @@ import '../../episode_navigation/providers/pending_file_entry_intent_provider.da
 import '../../file_browser/data/file_system_service.dart';
 import '../../file_browser/providers/file_browser_providers.dart';
 import '../../reading_context/providers/reading_context_providers.dart';
+import '../../text_viewer/data/text_file_reader.dart';
 import '../../text_viewer/providers/text_viewer_providers.dart';
 import '../data/episode_audio_judge.dart';
 import '../data/tts_adapters.dart';
@@ -290,11 +291,22 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     final judged = await _judge(episode);
     if (judged?.state != EpisodeAudioState.completed) return null;
     run.next = episode;
+    final text = judged!.text;
     return TtsFollowingEpisode(
       fileName: episode.name,
-      text: judged!.text,
+      text: text,
+      isUnchanged: () => _holds(episode, text),
       onEnter: () => _enter(run, episode),
     );
+  }
+
+  /// Whether the file of [episode] still holds [text].
+  Future<bool> _holds(FileEntry episode, String text) async {
+    try {
+      return await TextFileReader().readFile(episode.path) == text;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   /// Moves to the beginning of the next episode. Does nothing when its audio
