@@ -902,4 +902,38 @@ void main() {
       expect(await repository.findEpisodeByFileName('03_x.txt'), isNotNull);
     });
   });
+
+  test('getEpisodeCoverage counts satisfied segments per episode', () async {
+    final first = await repository.createEpisode(
+      fileName: 'a.txt',
+      sampleRate: 24000,
+      status: TtsEpisodeStatus.partial,
+      textHash: 'hash-a',
+    );
+    for (final (index, audio, skip) in [
+      (0, Uint8List(4), false),
+      (1, null, true),
+      (2, null, false),
+    ]) {
+      await repository.insertSegment(
+        episodeId: first,
+        segmentIndex: index,
+        text: 't',
+        textOffset: index,
+        textLength: 1,
+        audioData: audio,
+        skip: skip,
+      );
+    }
+    await repository.createEpisode(
+      fileName: 'b.txt',
+      sampleRate: 24000,
+      status: TtsEpisodeStatus.partial,
+    );
+
+    expect(await repository.getEpisodeCoverage(), {
+      'a.txt': (textHash: 'hash-a', satisfied: 2),
+      'b.txt': (textHash: null, satisfied: 0),
+    });
+  });
 }

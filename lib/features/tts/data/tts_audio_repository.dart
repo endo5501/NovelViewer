@@ -490,6 +490,25 @@ class TtsAudioRepository {
     return result.first['count'] as int;
   }
 
+  /// Per episode file, the hash of the text its audio was made from and how
+  /// many segments have audio or are skipped. Reads no audio.
+  Future<Map<String, ({String? textHash, int satisfied})>>
+  getEpisodeCoverage() async {
+    final db = await _database.database;
+    final rows = await db.rawQuery(
+      'SELECT e.file_name, e.text_hash, COUNT(s.id) AS satisfied '
+      'FROM tts_episodes e LEFT JOIN tts_segments s ON s.episode_id = e.id '
+      'AND (s.audio_data IS NOT NULL OR s.skip = 1) GROUP BY e.id',
+    );
+    return {
+      for (final row in rows)
+        row['file_name'] as String: (
+          textHash: row['text_hash'] as String?,
+          satisfied: row['satisfied'] as int,
+        ),
+    };
+  }
+
   Future<Map<String, TtsEpisodeStatus>> getAllEpisodeStatuses() async {
     final db = await _database.database;
     final rows = await db.query(
