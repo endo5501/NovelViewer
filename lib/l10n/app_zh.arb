@@ -716,5 +716,8 @@
   "ttsBulk_closeTitle": "要中断生成吗？",
   "ttsBulk_closeBody": "已生成的句子会保留。",
   "ttsBulk_closeConfirm": "中断并关闭",
-  "ttsBulk_keepGoing": "继续生成"
+  "ttsBulk_keepGoing": "继续生成",
+  "settings_ttsContinuousPlayback": "连续播放下一话",
+  "settings_ttsContinuousPlaybackDescription": "播放到一话结尾时，如果下一话的音频已全部生成，则继续播放。",
+  "tts_nextEpisodeIncomplete": "由于“{episode}”的音频不完整，朗读已结束。"
 }

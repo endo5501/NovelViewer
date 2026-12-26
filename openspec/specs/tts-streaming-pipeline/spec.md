@@ -284,7 +284,7 @@ When the streaming controller's `stop()` cleanup path encounters an exception wh
 The `TtsStreamingController` constructor SHALL accept a `Reader` (typedef: `T Function<T>(ProviderListenable<T>)`) for accessing Riverpod state, rather than requiring a `ProviderContainer` instance. Call sites SHALL pass `ref.read` (or an equivalent reader) so the controller does not depend on `ProviderScope.containerOf(BuildContext)`. The controller's lifetime SHALL be permitted to outlive any single `WidgetRef` because the `Reader` function delegates to the underlying long-lived `ProviderContainer` internally.
 
 #### Scenario: Controller is constructed with ref.read
-- **WHEN** `TtsStreamingController` is instantiated by `TtsControlsBar`
+- **WHEN** `TtsStreamingController` is instantiated by the component that owns read-aloud playback
 - **THEN** the constructor receives `read: ref.read` and the controller stores the `Reader` for later use without holding a reference to a `ProviderContainer`
 
 #### Scenario: Controller reads providers via the injected reader
@@ -292,7 +292,7 @@ The `TtsStreamingController` constructor SHALL accept a `Reader` (typedef: `T Fu
 - **THEN** it invokes the injected `Reader` function (`_read(someProvider)`) rather than calling `ProviderScope.containerOf` or holding a stored `ProviderContainer`
 
 #### Scenario: No ProviderScope.containerOf at the call site
-- **WHEN** the source of `TtsControlsBar` (or any other call site that constructs `TtsStreamingController`) is inspected
+- **WHEN** the source of any call site that constructs `TtsStreamingController` is inspected
 - **THEN** no `ProviderScope.containerOf(context)` invocation appears for the purpose of constructing the controller
 
 #### Scenario: Tests inject a custom reader
@@ -327,7 +327,7 @@ The system MUST rely on `_stopped` being set before `abort()` during `stop()`, w
 
 ### Requirement: Failure is reported to the user via a localized notification
 
-When `TtsStreamingController.start()` returns `failed`, the calling UI (`TtsControlsBar._startStreaming`) SHALL display a localized snackbar informing the user that audio generation failed. The notification SHALL use a localized message key present in all supported locales (`ja`, `en`, `zh`). When `start()` returns any value other than `failed` (including `stopped`), no failure snackbar SHALL be shown.
+When `TtsStreamingController.start()` returns `failed`, the text viewer UI SHALL display a localized snackbar informing the user that audio generation failed. The notification SHALL use a localized message key present in all supported locales (`ja`, `en`, `zh`). When `start()` returns any value other than `failed` (including `stopped`), no failure snackbar SHALL be shown.
 
 失敗の原因文言が得られる場合、通知はローカライズされた見出しに続けてその原因文言を提示 SHALL する。原因文言はネイティブ層が動的に生成する文字列であり、翻訳対象と SHALL NOT。原因文言が得られない場合、通知は見出しのみを提示 SHALL する。
 
@@ -338,11 +338,11 @@ When `TtsStreamingController.start()` returns `failed`, the calling UI (`TtsCont
 診断情報には、失敗時刻、アプリケーションバージョン、TTSエンジン種別、モデル名、対象ファイル名を含める SHALL。
 
 #### Scenario: Failure shows a localized snackbar
-- **WHEN** `_startStreaming` awaits `start()` and the returned outcome is `failed`
+- **WHEN** a playback run ends and the returned outcome is `failed`
 - **THEN** a snackbar with the localized "audio generation failed" message is shown via `ScaffoldMessenger`
 
 #### Scenario: Stop does not show a failure snackbar
-- **WHEN** `_startStreaming` awaits `start()` and the returned outcome is `stopped`
+- **WHEN** a playback run ends and the returned outcome is `stopped`
 - **THEN** no failure snackbar is shown
 
 #### Scenario: Localization parity

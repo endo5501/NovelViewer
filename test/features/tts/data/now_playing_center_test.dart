@@ -59,11 +59,15 @@ void main() {
       await sendFromHost('play');
       await sendFromHost('pause');
       await sendFromHost('toggle');
+      await sendFromHost('next');
+      await sendFromHost('previous');
 
       expect(received, [
         NowPlayingCommand.play,
         NowPlayingCommand.pause,
         NowPlayingCommand.toggle,
+        NowPlayingCommand.next,
+        NowPlayingCommand.previous,
       ]);
     });
 

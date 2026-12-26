@@ -139,6 +139,23 @@ class TtsLanguageNotifier extends Notifier<TtsLanguage> {
   }
 }
 
+/// Whether playback goes on into the next episode at the end of one.
+final ttsContinuousPlaybackProvider =
+    NotifierProvider<TtsContinuousPlaybackNotifier, bool>(
+      TtsContinuousPlaybackNotifier.new,
+    );
+
+class TtsContinuousPlaybackNotifier extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.watch(settingsRepositoryProvider).getTtsContinuousPlayback();
+
+  Future<void> set(bool value) async {
+    await ref.read(settingsRepositoryProvider).setTtsContinuousPlayback(value);
+    state = value;
+  }
+}
+
 final ttsRefWavPathProvider = NotifierProvider<TtsRefWavPathNotifier, String>(
   TtsRefWavPathNotifier.new,
 );

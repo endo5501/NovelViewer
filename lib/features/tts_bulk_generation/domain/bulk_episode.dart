@@ -1,18 +1,11 @@
-/// How much of an episode's read-aloud audio exists.
-enum BulkEpisodeState {
-  none,
-  partial,
-  completed,
+import '../../tts/domain/episode_audio_state.dart';
 
-  /// The text was revised after its audio was made, so that audio cannot be
-  /// continued: the episode is only rebuilt, once the reader agrees.
-  textDiffers,
-}
+export '../../tts/domain/episode_audio_state.dart' show StoredCoverage;
 
-/// What is stored of an episode: the hash of the text it was made from (null
-/// for one stored before hashes were), and how many sentences have audio or
-/// are skipped.
-typedef StoredCoverage = ({String? textHash, int satisfied});
+/// How much of an episode's audio exists, as playback judges it too.
+typedef BulkEpisodeState = EpisodeAudioState;
+
+const bulkEpisodeState = episodeAudioState;
 
 /// One episode file of a novel, as the bulk generation screen lists it.
 class BulkEpisode {
@@ -38,22 +31,6 @@ class BulkEpisode {
   /// reader's own choice, since rebuilding it discards what is stored.
   bool get isPending =>
       state == BulkEpisodeState.none || state == BulkEpisodeState.partial;
-}
-
-/// Judged from the stored sentences rather than the stored status, which
-/// older versions left at "partial" for finished episodes.
-BulkEpisodeState bulkEpisodeState({
-  required String textHash,
-  required int total,
-  required StoredCoverage? stored,
-}) {
-  final storedHash = stored?.textHash;
-  if (storedHash != null && storedHash != textHash) {
-    return BulkEpisodeState.textDiffers;
-  }
-  final satisfied = stored?.satisfied ?? 0;
-  if (satisfied >= total) return BulkEpisodeState.completed;
-  return satisfied == 0 ? BulkEpisodeState.none : BulkEpisodeState.partial;
 }
 
 /// The pending ones among the [count] episodes from [current] on, or from the

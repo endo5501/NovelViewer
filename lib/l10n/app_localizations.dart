@@ -2922,6 +2922,24 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'生成を続ける'**
   String get ttsBulk_keepGoing;
+
+  /// No description provided for @settings_ttsContinuousPlayback.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の話を続けて再生'**
+  String get settings_ttsContinuousPlayback;
+
+  /// No description provided for @settings_ttsContinuousPlaybackDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'話の終わりまで再生したら、音声がすべて揃っている次の話へ進みます。'**
+  String get settings_ttsContinuousPlaybackDescription;
+
+  /// No description provided for @tts_nextEpisodeIncomplete.
+  ///
+  /// In ja, this message translates to:
+  /// **'「{episode}」の音声が揃っていないため、読み上げを終了しました。'**
+  String tts_nextEpisodeIncomplete(String episode);
 }
 
 class _AppLocalizationsDelegate

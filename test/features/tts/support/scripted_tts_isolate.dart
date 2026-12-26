@@ -63,6 +63,17 @@ class ScriptedTtsIsolate implements TtsIsolate {
     SynthesisResultResponse(audio: null, sampleRate: 24000, error: reason),
   );
 
+  /// Answers the pending load.
+  void finishLoad() => _answer(ModelLoadedResponse(success: true));
+
+  /// Answers the pending sentence.
+  void succeed() => _answer(
+    SynthesisResultResponse(
+      audio: Float32List.fromList([0.1, 0.2, 0.3]),
+      sampleRate: 24000,
+    ),
+  );
+
   @override
   Stream<TtsIsolateResponse> get responses => _responses.stream;
 

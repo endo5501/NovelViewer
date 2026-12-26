@@ -33,6 +33,7 @@ class SettingsRepository {
   static const _ttsRefWavPathKey = 'tts_ref_wav_path';
   static const _ttsLanguageKey = 'tts_language';
   static const _ttsEngineTypeKey = 'tts_engine_type';
+  static const _ttsContinuousPlaybackKey = 'tts_continuous_playback';
   static const _piperModelNameKey = 'piper_model_name';
   static const _piperLengthScaleKey = 'piper_length_scale';
   static const _piperNoiseScaleKey = 'piper_noise_scale';
@@ -229,6 +230,14 @@ class SettingsRepository {
 
   Future<void> setTtsLanguage(TtsLanguage language) async {
     await _prefs.setString(_ttsLanguageKey, language.name);
+  }
+
+  // Continuing into the next episode
+  bool getTtsContinuousPlayback() =>
+      _prefs.getBool(_ttsContinuousPlaybackKey) ?? false;
+
+  Future<void> setTtsContinuousPlayback(bool value) async {
+    await _prefs.setBool(_ttsContinuousPlaybackKey, value);
   }
 
   // TTS engine type

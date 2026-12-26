@@ -11,6 +11,7 @@ import '../../tts/data/tts_dictionary_repository.dart';
 import '../../tts/data/tts_isolate.dart';
 import '../../tts/data/tts_session.dart';
 import '../../tts/domain/tts_engine_config.dart';
+import '../../tts/providers/bulk_generation_running_provider.dart';
 import '../../tts/providers/synthesis_foreground_gate_provider.dart';
 import '../../tts/providers/tts_audio_database_provider.dart';
 import '../../tts/providers/tts_audio_state_provider.dart';
@@ -25,18 +26,7 @@ import '../data/sleep_inhibitor.dart';
 import '../data/tts_multi_episode_runner.dart';
 import '../domain/bulk_episode.dart';
 
-/// Whether a bulk run is going on, during which read-aloud does not start.
-final bulkGenerationRunningProvider =
-    NotifierProvider<BulkGenerationRunningNotifier, bool>(
-      BulkGenerationRunningNotifier.new,
-    );
-
-class BulkGenerationRunningNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void set(bool value) => state = value;
-}
+export '../../tts/providers/bulk_generation_running_provider.dart';
 
 final sleepInhibitorProvider = Provider<SleepInhibitor>(
   (ref) => sleepInhibitorFor(

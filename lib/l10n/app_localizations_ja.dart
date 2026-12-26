@@ -1615,4 +1615,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get ttsBulk_keepGoing => '生成を続ける';
+
+  @override
+  String get settings_ttsContinuousPlayback => '次の話を続けて再生';
+
+  @override
+  String get settings_ttsContinuousPlaybackDescription =>
+      '話の終わりまで再生したら、音声がすべて揃っている次の話へ進みます。';
+
+  @override
+  String tts_nextEpisodeIncomplete(String episode) {
+    return '「$episode」の音声が揃っていないため、読み上げを終了しました。';
+  }
 }

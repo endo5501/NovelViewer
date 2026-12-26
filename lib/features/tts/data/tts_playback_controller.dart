@@ -10,3 +10,18 @@ abstract class TtsAudioPlayer {
 
 /// Simple player state for TTS playback.
 enum TtsPlayerState { playing, paused, completed, stopped }
+
+/// What the system does to the app's audio.
+enum SystemAudioEvent {
+  /// Something else takes the audio, such as a call.
+  interruptionBegan,
+
+  /// It is over, and audio may go on.
+  interruptionEndedMayResume,
+
+  /// It is over, but audio is not to go on by itself.
+  interruptionEnded,
+
+  /// The headphones in use were unplugged.
+  outputLost,
+}

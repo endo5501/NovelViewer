@@ -39,7 +39,7 @@ The system SHALL play stored audio by retrieving WAV BLOBs from the `tts_segment
 - **THEN** playback pauses at that segment instead of waiting for it to be generated
 
 #### Scenario: Playback reaches end of segments
-- **WHEN** the last segment finishes playing (after the buffer drain delay handled by the `SegmentPlayer`)
+- **WHEN** the last segment finishes playing (after the buffer drain delay handled by the `SegmentPlayer`) and playback does not continue into another episode as defined by the tts-continuous-playback capability
 - **THEN** playback stops, the state returns to "stopped", and the highlight is cleared
 
 #### Scenario: Temporary files cleaned up after playback
@@ -151,8 +151,12 @@ The buffer drain handling on the last segment SHALL be implemented inside the sh
 - **THEN** the `SegmentPlayer` proceeds to load the next segment after the configured drain delay (which is 500ms by default and `Duration.zero` in tests)
 
 ### Requirement: Playback stops on page navigation
-The system SHALL stop playback when the user manually navigates to a different episode. Navigation actions include selecting a different file in the file browser.
+The system SHALL stop playback when the user manually navigates to a different episode. Navigation actions include selecting a different file in the file browser. A change of episode made by the playback itself, as defined by the tts-continuous-playback capability, SHALL NOT stop playback.
 
 #### Scenario: Stop playback on episode change
 - **WHEN** the user selects a different episode while audio is playing
 - **THEN** playback stops, highlight is cleared, and temporary files are cleaned up
+
+#### Scenario: Playback moves to the next episode by itself
+- **WHEN** playback reaches the end of an episode and continues into the next one
+- **THEN** the displayed episode changes and playback goes on
