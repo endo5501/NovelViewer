@@ -58,10 +58,32 @@ void main() {
       gate.didChangeAppLifecycleState(AppLifecycleState.paused);
       expect(gate.backgroundCount, 2);
     });
+
+    test('whenForeground completes at once in front', () async {
+      await AppLifecycleForegroundGate().whenForeground();
+    });
+
+    test('whenForeground waits for the return to the front', () async {
+      final gate = AppLifecycleForegroundGate(
+        initialState: AppLifecycleState.paused,
+      );
+      var returned = 0;
+      final waits = [
+        gate.whenForeground().then((_) => returned++),
+        gate.whenForeground().then((_) => returned++),
+      ];
+      await pumpEventQueue();
+      expect(returned, 0);
+
+      gate.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      await Future.wait(waits);
+      expect(returned, 2);
+    });
   });
 
-  test('the always-foreground gate never reports the background', () {
+  test('the always-foreground gate never reports the background', () async {
     const gate = AlwaysForegroundGate();
+    await gate.whenForeground();
     expect(gate.isForeground, isTrue);
     expect(gate.backgroundCount, 0);
   });

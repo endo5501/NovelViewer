@@ -75,6 +75,10 @@ class TtsSession {
 
   bool get disposed => _disposed;
 
+  /// Whether the worker ended on its own. Nothing works in this session after
+  /// that.
+  bool get workerDied => _isolate.hasWorkerDied;
+
   /// Why the most recent [synthesize] failed, or `null` if it succeeded or the
   /// failure carried no explanation.
   ///
