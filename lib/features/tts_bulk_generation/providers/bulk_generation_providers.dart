@@ -93,6 +93,14 @@ class _NovelBulkGenerator implements BulkGenerator {
   );
 
   @override
+  Future<BulkEpisode?> loadEpisode(String fileName) => loadBulkEpisode(
+    folderPath: _folderPath,
+    fileName: fileName,
+    repository: _repository,
+    segmenter: _ref.read(textSegmenterProvider),
+  );
+
+  @override
   Future<String?> currentEpisode() async {
     final open = _ref.read(selectedFileProvider);
     if (open != null && p.equals(p.dirname(open.path), _folderPath)) {

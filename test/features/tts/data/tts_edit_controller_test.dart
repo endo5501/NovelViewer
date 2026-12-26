@@ -22,6 +22,8 @@ import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
 import 'package:novel_viewer/features/tts/domain/tts_segment.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../support/scripted_tts_isolate.dart';
+
 /// Test helper that builds a Qwen3 engine config with sensible defaults so
 /// tests can pass `config: _qwen3Config(...)` instead of repeating every field.
 Qwen3EngineConfig _qwen3Config({
@@ -3869,6 +3871,42 @@ void main() {
         // and light up the file browser's badge.
         expect(await repository.findEpisodeByFileName('test.txt'), isNull);
       });
+    });
+
+    test('a cancelled run ends once its worker has exited', () async {
+      final exit = Completer<void>();
+      final worker = ScriptedTtsIsolate(pending: {'文1。'}, exit: exit.future);
+      final controller = TtsEditController(
+        ttsIsolate: worker,
+        audioPlayer: FakeAudioPlayer(),
+        repository: repository,
+        tempDirPath: tempDir.path,
+        ttsIsolateFactory: FakeTtsIsolate.new,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadSegments(
+        text: '文1。文2。',
+        fileName: 'test.txt',
+        sampleRate: 24000,
+      );
+      var ended = false;
+      final running = controller
+          .generateAllUngenerated(
+            config: _qwen3Config(modelDir: '/models'),
+            resolveRefWavPath: null,
+          )
+          .then((_) => ended = true);
+      await _waitUntil(() => worker.spoken.isNotEmpty);
+
+      final cancelling = controller.cancel();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // The screen offers the next run when this one ends: before the exit
+      // its model would load beside the old one.
+      expect(ended, isFalse);
+
+      exit.complete();
+      await cancelling;
+      await running;
     });
 
     group('episode status after generation and edits', () {

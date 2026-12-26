@@ -28,6 +28,9 @@ class _FakeGenerator implements BulkGenerator {
   String? current;
   int loads = 0;
   int cancels = 0;
+
+  /// Leaves a cancelled run going, as a worker slow to exit does.
+  bool holdCancel = false;
   List<BulkTarget>? targets;
   late void Function(BulkProgress) onProgress;
   late void Function(String) onEpisodeDone;
@@ -41,6 +44,10 @@ class _FakeGenerator implements BulkGenerator {
     loads++;
     return episodes;
   }
+
+  @override
+  Future<BulkEpisode?> loadEpisode(String fileName) async =>
+      episodes.where((e) => e.fileName == fileName).firstOrNull;
 
   @override
   Future<String?> currentEpisode() async => current;
@@ -60,7 +67,9 @@ class _FakeGenerator implements BulkGenerator {
   @override
   void cancel() {
     cancels++;
-    if (!finish.isCompleted) finish.complete(_outcome(cancelled: true));
+    if (!finish.isCompleted && !holdCancel) {
+      finish.complete(_outcome(cancelled: true));
+    }
   }
 }
 
@@ -252,6 +261,8 @@ void main() {
     await tester.pump();
 
     expect(find.text('完了'), findsNWidgets(2));
+    // Reading every episode again after each would cost N² reads.
+    expect(generator.loads, 1);
   });
 
   testWidgets('sums up what was done and what failed', (tester) async {
@@ -413,6 +424,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(generator.cancels, 1);
+      expect(find.byType(BulkGenerationView), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('a second close while the run ends does nothing', (
+      tester,
+    ) async {
+      final generator = await running(tester);
+      generator.holdCancel = true;
+      await tester.tap(find.byTooltip('閉じる'));
+      await tester.pump(const Duration(seconds: 1));
+      await _tap(tester, '中断して閉じる');
+      await tester.pump(const Duration(seconds: 1));
+
+      await tester.tap(find.byTooltip('閉じる'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('生成を中断しますか？'), findsNothing);
+
+      generator.finish.complete(_outcome(cancelled: true));
+      await tester.pumpAndSettle();
       expect(find.byType(BulkGenerationView), findsNothing);
       expect(find.text('open'), findsOneWidget);
     });

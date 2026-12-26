@@ -52,7 +52,7 @@
 for each selected episode (list order):
     wait until foreground (iOS)
     read text, compare hash with the one seen at selection
-      changed & rebuild confirmed -> delete old episode
+      changed & rebuild confirmed -> load model, then delete old episode
     TtsEpisodeGenerator.load -> generateAll(shared session)
       completed        -> next
       cancelled        -> stop
@@ -63,12 +63,14 @@ finally: dispose session, release sleep inhibition
 
 - 本文はその話の順番が来たときに読む。選んだ後に話が更新されて本文が変わり、確認を得ていない場合は、削除せずその話を失敗として記録し、次へ進む。
 - 合成のワーカーが終了した場合は、セッションが以後の要求を拒むので全体を止める。ワーカーの自動復旧はしない。原因の多くはメモリ不足かネイティブの不具合で、作り直しても繰り返すためである。
+- 改稿された話の古い内容は、モデルを読み込めてから消す。読み込みに失敗したり、読み込み中に中断したりしても、古い音声と編集内容が残る。
+- 本文のハッシュを持たない古い話は、一覧を作るときに今の本文のハッシュを記録する。再生はハッシュの無い話を改稿とみなして消すので、「完了」と表示した話が再生時に失われるのを防ぐ。
 - 中断は `TtsSession.abort()` で合成を止める。
 - 同じ原因で全話が失敗する場合（参照音声が無いなど）も、話ごとに最初の文で失敗して進むだけなので、特別な打ち切りはしない。
 
 ### D4. iOS の前面の制約は、待って自動で続ける
 
-`SynthesisForegroundGate` に「前面になるまで待つ」操作を加える。デスクトップの実装はすぐに返る。文の合成の前に待ち、合成または読み込みが失敗したときに `backgroundCount` が変わっていれば、失敗とせずにセッションを作り直して同じ文をやり直す。再生と違って利用者の再開の操作は求めない。鳴り始めて驚かせることが無いためである。
+`SynthesisForegroundGate` に「前面になるまで待つ」操作を加える。デスクトップの実装はすぐに返る。文の合成の前に待ち、合成または読み込みが失敗したときに `backgroundCount` が変わっていれば、失敗とせずに同じ文をやり直す。合成の失敗ではセッションを作り直す。読み込みの失敗では同じワーカーに読み込み直させる。アプリが止まっていたために時間切れになっただけで、ワーカーがまだ読み込みの途中ということがあり、別のワーカーを作るとモデルが2つメモリに載るためである。再生と違って利用者の再開の操作は求めない。鳴り始めて驚かせることが無いためである。
 
 このため、`TtsEpisodeGenerator` の全文の生成は、文を始める前の待ち合わせを差し込めるようにする。待っているあいだも中断できるようにする。
 

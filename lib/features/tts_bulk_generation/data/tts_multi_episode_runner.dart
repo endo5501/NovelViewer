@@ -178,6 +178,8 @@ class TtsMultiEpisodeRunner {
     if (_cancelled.isCompleted) return;
     _cancelled.complete();
     _generator?.cancel();
+    // The model may be loading without a generator.
+    _session.abort();
   }
 
   /// [onEpisodeDone] is told of each episode the run is through with, whether
@@ -210,7 +212,8 @@ class TtsMultiEpisodeRunner {
 
         final TtsGenerationOutcome outcome;
         try {
-          if (!await _discardRevised(target, text)) {
+          final revised = await _revisedEpisode(target.fileName, text);
+          if (revised != null && !target.rebuild) {
             failures.add(failed(BulkFailureKind.textChanged, null));
             onEpisodeDone?.call(target.fileName);
             continue;
@@ -218,6 +221,7 @@ class TtsMultiEpisodeRunner {
           outcome = await _generate(
             target,
             text,
+            discard: revised,
             config: config,
             resolveRefWavPath: resolveRefWavPath,
             report: (sentence, sentenceCount) => onProgress?.call(
@@ -269,67 +273,119 @@ class TtsMultiEpisodeRunner {
     );
   }
 
-  /// Deletes audio made from another text than [text], where the reader
-  /// agreed to it. Returns false, leaving it, where they did not.
-  Future<bool> _discardRevised(BulkTarget target, String text) async {
-    final episode = await _repository.findEpisodeByFileName(target.fileName);
+  /// The stored episode of [fileName] when its audio was made from another
+  /// text than [text], or null.
+  Future<int?> _revisedEpisode(String fileName, String text) async {
+    final episode = await _repository.findEpisodeByFileName(fileName);
     final storedHash = episode?.textHash;
-    if (episode == null ||
-        storedHash == null ||
-        storedHash == computeContentHash(text)) {
-      return true;
+    if (storedHash == null || storedHash == computeContentHash(text)) {
+      return null;
     }
-    if (!target.rebuild) return false;
-    if (!_cancelled.isCompleted) await _repository.deleteEpisode(episode.id);
-    return true;
+    return episode!.id;
   }
 
+  /// [discard] is the stored episode to delete first, or null.
   Future<TtsGenerationOutcome> _generate(
     BulkTarget target,
     String text, {
+    required int? discard,
     required TtsEngineConfig config,
     required String Function(String fileName)? resolveRefWavPath,
     required void Function(int sentence, int sentenceCount) report,
   }) async {
-    if (_cancelled.isCompleted) return const TtsGenerationCancelled();
-    final generator = _generator = TtsEpisodeGenerator(
-      session: _session,
-      repository: _repository,
-      dictionaryRepository: _dictionaryRepository,
-      textSegmenter: _segmenter,
-    );
-    await generator.load(
-      text: text,
-      fileName: target.fileName,
-      sampleRate: config.sampleRate,
-      stripTextTags: config.stripsTextTags,
-    );
-
+    var stale = discard;
+    TtsEpisodeGenerator? generator;
     while (true) {
       if (_cancelled.isCompleted) return const TtsGenerationCancelled();
-      var sentence = 0;
-      final outcome = await generator.generateAll(
-        config: config,
-        resolveRefWavPath: resolveRefWavPath,
-        onSegmentStart: (index) => sentence = index + 1,
-        // Before the load and again before the synthesis: the app may have
-        // left the front while the model was loading.
-        beforeWork: () async {
-          await Future.any([_gate.whenForeground(), _cancelled.future]);
-          _backgroundCount = _gate.backgroundCount;
-          report(sentence, generator.segments.length);
-        },
-      );
+      TtsGenerationOutcome? outcome;
+      if (stale != null) {
+        // What is stored goes only once its replacement can be made.
+        outcome = await _loadModel(
+          config,
+          () => report(1, _segmenter.splitIntoSentences(text).length),
+        );
+        if (outcome == null) {
+          await _repository.deleteEpisode(stale);
+          stale = null;
+        }
+      }
+      if (outcome == null) {
+        if (generator == null) {
+          generator = _generator = TtsEpisodeGenerator(
+            session: _session,
+            repository: _repository,
+            dictionaryRepository: _dictionaryRepository,
+            textSegmenter: _segmenter,
+          );
+          await generator.load(
+            text: text,
+            fileName: target.fileName,
+            sampleRate: config.sampleRate,
+            stripTextTags: config.stripsTextTags,
+          );
+          if (_cancelled.isCompleted) return const TtsGenerationCancelled();
+        }
+        final episode = generator;
+        var sentence = 0;
+        outcome = await episode.generateAll(
+          config: config,
+          resolveRefWavPath: resolveRefWavPath,
+          onSegmentStart: (index) => sentence = index + 1,
+          // Before the load and again before the synthesis: the app may have
+          // left the front while the model was loading.
+          beforeWork: () async {
+            await _comeToFront();
+            report(sentence, episode.segments.length);
+          },
+        );
+      }
       if (outcome is! TtsGenerationFailed || !_leftTheFront) return outcome;
 
       // iOS refuses GPU work in the background, which may be what failed.
-      // Whether the native engine is usable after that is not assumed: a new
-      // session continues from the same sentence once the app is back.
       _log.info('Generation cut off by the background; retrying');
+      // A load may be overdue only because the app was suspended, with the
+      // worker still inside it. The same worker loads again after that one;
+      // another would hold a second model beside it.
+      if (outcome.kind == TtsGenerationFailureKind.modelLoad &&
+          !_session.workerDied) {
+        continue;
+      }
+      // Whether the native engine is usable after a refused synthesis is not
+      // assumed: a new session continues from the same sentence.
       final old = _session;
-      generator.session = _session = _sessionFactory();
+      _session = _sessionFactory();
+      generator?.session = _session;
       await old.dispose();
     }
+  }
+
+  /// Loads the model with the app in front, before and after. Returns null
+  /// once it is loaded.
+  Future<TtsGenerationOutcome?> _loadModel(
+    TtsEngineConfig config,
+    void Function() report,
+  ) async {
+    await _comeToFront();
+    if (_cancelled.isCompleted) return const TtsGenerationCancelled();
+    report();
+    final loaded = await _session.ensureModelLoaded(config);
+    if (_cancelled.isCompleted) return const TtsGenerationCancelled();
+    if (!loaded) {
+      return TtsGenerationFailed(
+        TtsGenerationFailureKind.modelLoad,
+        _session.lastModelLoadError,
+      );
+    }
+    await _comeToFront();
+    return _cancelled.isCompleted ? const TtsGenerationCancelled() : null;
+  }
+
+  /// Waits for the app to be in front, or for a cancel.
+  Future<void> _comeToFront() async {
+    if (!_gate.isForeground) {
+      await Future.any([_gate.whenForeground(), _cancelled.future]);
+    }
+    _backgroundCount = _gate.backgroundCount;
   }
 
   bool get _leftTheFront =>

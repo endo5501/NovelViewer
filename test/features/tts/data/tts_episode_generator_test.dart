@@ -9,6 +9,7 @@ import 'package:novel_viewer/features/tts/data/tts_language.dart';
 import 'package:novel_viewer/features/tts/data/tts_session.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
+import 'package:novel_viewer/features/tts/domain/tts_segment.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support/scripted_tts_isolate.dart';
@@ -18,6 +19,14 @@ const _config = Qwen3EngineConfig(
   sampleRate: 24000,
   languageId: TtsLanguage.defaultLanguageId,
 );
+
+class _NoAudioReads extends TtsAudioRepository {
+  _NoAudioReads(super.database);
+
+  @override
+  Future<List<TtsSegment>> getSegments(int episodeId) =>
+      throw StateError('read the audio of every sentence');
+}
 
 void main() {
   late Directory tempDir;
@@ -53,6 +62,20 @@ void main() {
     await generator.load(text: text, fileName: fileName, sampleRate: 24000);
     return generator;
   }
+
+  test('loading an episode reads none of its audio', () async {
+    final session = TtsSession(isolate: ScriptedTtsIsolate());
+    addTearDown(session.dispose);
+    await (await load(
+      session,
+    )).generateAll(config: _config, resolveRefWavPath: null);
+
+    // A long episode is tens of megabytes, beside a loaded model.
+    repository = _NoAudioReads(database);
+    final generator = await load(session);
+
+    expect(generator.segments.map((s) => s.hasAudio), everyElement(isTrue));
+  });
 
   test('two episodes share one session and one model load', () async {
     final isolate = ScriptedTtsIsolate();

@@ -362,6 +362,34 @@ void main() {
       expect(await storedTexts('b.txt'), ['改稿前。']);
     });
 
+    test('keep their audio when the model does not load', () async {
+      final target = episode('a', rebuild: true);
+      await storeRevised('a.txt');
+
+      final outcome = await run(
+        runnerWith([ScriptedTtsIsolate(loadError: 'unreadable model')]),
+        [target],
+      );
+
+      expect(outcome.stoppedBy?.reason, 'unreadable model');
+      expect(await storedTexts('a.txt'), ['改稿前。']);
+    });
+
+    test('keep their audio when cancelled during the model load', () async {
+      final target = episode('a', rebuild: true);
+      await storeRevised('a.txt');
+      final worker = ScriptedTtsIsolate(loadPending: true);
+      final runner = runnerWith([worker]);
+
+      final running = run(runner, [target]);
+      await waitUntil(() => worker.loads == 1);
+      expect(progress.last.loadingModel, isTrue);
+      runner.cancel();
+
+      expect((await running).cancelled, isTrue);
+      expect(await storedTexts('a.txt'), ['改稿前。']);
+    });
+
     test('are left alone when the text changed after selection', () async {
       final targets = [episode('a'), episode('b')];
       await storeRevised('a.txt');
@@ -425,6 +453,33 @@ void main() {
       expect(second.spoken, ['a二。']);
       expect(second.disposed, isTrue);
     });
+
+    for (final rebuild in [false, true]) {
+      // The worker may still be inside the native load when its answer is
+      // overdue: a second worker would hold a second model beside it.
+      test('a load it cut off is retried by the same worker '
+          '(rebuild: $rebuild)', () async {
+        final target = episode('a', rebuild: rebuild);
+        if (rebuild) await storeRevised('a.txt');
+        final worker = ScriptedTtsIsolate();
+        worker.onLoad = () {
+          worker.loadError = worker.loads == 1 ? 'Model load timed out' : null;
+          if (worker.loads == 1) goBack();
+        };
+        final runner = runnerWith([worker], gate: gate);
+
+        final running = run(runner, [target]);
+        await waitUntil(() => worker.loads == 1);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(worker.loads, 1);
+        expect(worker.disposed, isFalse);
+
+        goFront();
+        expect((await running).completed, ['a.txt']);
+        expect(worker.loads, 2);
+        expect(await storedTexts('a.txt'), ['a一。', 'a二。']);
+      });
+    }
 
     test('a failure in front is still a failure', () async {
       goBack();

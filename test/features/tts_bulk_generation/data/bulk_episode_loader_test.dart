@@ -104,6 +104,39 @@ void main() {
     expect(episodes.first.path, p.join(folder.path, '001.txt'));
   });
 
+  test(
+    'gives an episode without a text hash the one it is judged by',
+    () async {
+      // Playback discards an episode without one, as if its text had changed.
+      File(p.join(folder.path, '001.txt')).writeAsStringSync(text);
+      await store('001.txt', audio: 3, hashOf: null);
+
+      await load();
+
+      final episode = await repository.findEpisodeByFileName('001.txt');
+      expect(episode?.textHash, computeContentHash(text));
+    },
+  );
+
+  test('one episode is judged as in the list', () async {
+    for (final name in ['001.txt', '002.txt']) {
+      File(p.join(folder.path, name)).writeAsStringSync(text);
+    }
+    await store('002.txt', audio: 1);
+
+    Future<BulkEpisode?> one(String fileName) => loadBulkEpisode(
+      folderPath: folder.path,
+      fileName: fileName,
+      repository: repository,
+      segmenter: const TextSegmenter(),
+    );
+
+    final episode = await one('002.txt');
+    expect(episode?.state, BulkEpisodeState.partial);
+    expect((episode?.satisfied, episode?.total), (1, 3));
+    expect(await one('gone.txt'), isNull);
+  });
+
   test('orders by episode number like the file browser', () async {
     for (final name in ['10_c.txt', '2_b.txt', '1_a.txt']) {
       File(p.join(folder.path, name)).writeAsStringSync(text);

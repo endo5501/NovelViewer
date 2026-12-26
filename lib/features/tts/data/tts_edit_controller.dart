@@ -54,6 +54,11 @@ class TtsEditController {
 
   /// Ends playback. Generation has its own flag in [_generator].
   bool _playbackStopped = false;
+
+  /// The exit of the workers cancelled so far. A cancelled generation ends
+  /// only after it, since the screen then offers the next one, whose model
+  /// must not load beside the old.
+  Future<void> _workerExit = Future.value();
   bool _stripTextTags = false;
   final _writtenFiles = <String>[];
 
@@ -216,6 +221,7 @@ class TtsEditController {
       resolveRefWavPath: resolveRefWavPath,
       onSegmentGenerated: onSegmentGenerated,
     );
+    await _workerExit;
     _reportFailure(outcome);
     return outcome is TtsGenerationCompleted;
   }
@@ -227,15 +233,15 @@ class TtsEditController {
     required String Function(String fileName)? resolveRefWavPath,
     void Function(int segmentIndex)? onSegmentStart,
   }) async {
-    _reportFailure(
-      await _generator.generateAll(
-        config: config,
-        resolveRefWavPath: resolveRefWavPath,
-        onSegmentStart: onSegmentStart,
-        onSegmentGenerated: onSegmentGenerated,
-        onProgress: onProgress,
-      ),
+    final outcome = await _generator.generateAll(
+      config: config,
+      resolveRefWavPath: resolveRefWavPath,
+      onSegmentStart: onSegmentStart,
+      onSegmentGenerated: onSegmentGenerated,
+      onProgress: onProgress,
     );
+    await _workerExit;
+    _reportFailure(outcome);
   }
 
   /// The localized headline belongs to the widget layer; this reports only
@@ -383,7 +389,8 @@ class TtsEditController {
     final old = _generator.session;
     // Replaced so a subsequent generateSegment can reload the model.
     _generator.session = TtsSession(isolate: _ttsIsolateFactory());
-    await old.dispose();
+    _workerExit = Future.wait([_workerExit, old.dispose()]);
+    await _workerExit;
   }
 
   Future<void> dispose() async {

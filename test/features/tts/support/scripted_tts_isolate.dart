@@ -16,10 +16,13 @@ class ScriptedTtsIsolate implements TtsIsolate {
     this.pending = const {},
     this.deadly = const {},
     this.onSynthesize,
+    this.onLoad,
+    this.loadPending = false,
+    this.exit,
   });
 
   /// Why the model load fails, or null for one that succeeds.
-  final String? loadError;
+  String? loadError;
 
   /// Sentences that fail, with the engine's reason.
   final Map<String, String?> failures;
@@ -32,6 +35,15 @@ class ScriptedTtsIsolate implements TtsIsolate {
 
   /// Called as each sentence is asked for, before it is answered.
   final void Function(String text)? onSynthesize;
+
+  /// Called as each load is asked for, before it is answered.
+  void Function()? onLoad;
+
+  /// Leaves loads unanswered, until an abort.
+  final bool loadPending;
+
+  /// Holds [dispose] until it completes, as a worker busy in native code does.
+  final Future<void>? exit;
 
   final _responses = StreamController<TtsIsolateResponse>.broadcast();
   final spoken = <String>[];
@@ -78,6 +90,8 @@ class ScriptedTtsIsolate implements TtsIsolate {
     String? irodoriCodecDecoder,
   }) {
     loads++;
+    onLoad?.call();
+    if (loadPending) return;
     _answer(ModelLoadedResponse(success: loadError == null, error: loadError));
   }
 
@@ -117,6 +131,7 @@ class ScriptedTtsIsolate implements TtsIsolate {
 
   @override
   Future<void> dispose() async {
+    await exit;
     disposed = true;
     await _responses.close();
   }

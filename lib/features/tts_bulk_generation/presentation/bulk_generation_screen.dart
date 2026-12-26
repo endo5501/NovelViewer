@@ -98,6 +98,9 @@ class _BulkGenerationViewState extends ConsumerState<BulkGenerationView>
   /// While a dialog of this screen is up, so that a second one is not opened.
   bool _asking = false;
 
+  /// From the reader agreeing to leave until the run has ended.
+  bool _closing = false;
+
   bool get _running => _run != null;
 
   @override
@@ -142,6 +145,23 @@ class _BulkGenerationViewState extends ConsumerState<BulkGenerationView>
     } catch (e) {
       if (!mounted || load != _loads) return;
       setState(() => _loadError = e);
+    }
+  }
+
+  /// Reads one episode again. The others are as they were, and reading them
+  /// all after each would add up over a long novel.
+  Future<void> _refresh(String fileName) async {
+    final load = _loads;
+    try {
+      final episode = await _generator.loadEpisode(fileName);
+      if (episode == null || !mounted || load != _loads) return;
+      setState(() {
+        _episodes = [
+          for (final e in _episodes!) e.fileName == fileName ? episode : e,
+        ];
+      });
+    } catch (_) {
+      // Only the display: the list is read again when the run ends.
     }
   }
 
@@ -235,9 +255,7 @@ class _BulkGenerationViewState extends ConsumerState<BulkGenerationView>
         onProgress: (progress) {
           if (mounted) setState(() => _progress = progress);
         },
-        onEpisodeDone: (_) {
-          if (mounted) _load();
-        },
+        onEpisodeDone: _refresh,
       );
       if (!mounted) return;
       messages = _describe(outcome);
@@ -260,7 +278,7 @@ class _BulkGenerationViewState extends ConsumerState<BulkGenerationView>
 
   /// Leaves the screen, after asking whether to end the run that is going on.
   Future<void> _close() async {
-    if (_asking) return;
+    if (_asking || _closing) return;
     if (_running) {
       final l10n = AppLocalizations.of(context)!;
       final agreed = await _ask(
@@ -270,13 +288,17 @@ class _BulkGenerationViewState extends ConsumerState<BulkGenerationView>
         no: l10n.ttsBulk_keepGoing,
       );
       if (!agreed || !mounted) return;
+      _closing = true;
       if (_run case final run?) {
         _cancel();
         await run;
       }
       if (!mounted) return;
     }
-    Navigator.of(context).pop();
+    // The reader may have left by themselves once the run had ended.
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<bool> _ask({

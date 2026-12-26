@@ -14,6 +14,10 @@ enum BulkStartBlock {
 abstract interface class BulkGenerator {
   Future<List<BulkEpisode>> loadEpisodes();
 
+  /// The episode of [fileName] as [loadEpisodes] lists it, or null when it
+  /// cannot be read.
+  Future<BulkEpisode?> loadEpisode(String fileName);
+
   /// The file name of the episode being read, or read last, or null.
   Future<String?> currentEpisode();
 

@@ -31,6 +31,9 @@ class _EmptyGenerator implements BulkGenerator {
   Future<List<BulkEpisode>> loadEpisodes() async => [];
 
   @override
+  Future<BulkEpisode?> loadEpisode(String fileName) async => null;
+
+  @override
   Future<String?> currentEpisode() async => null;
 
   @override

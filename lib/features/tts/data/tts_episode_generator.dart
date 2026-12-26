@@ -2,7 +2,7 @@ import '../../../shared/utils/content_hash.dart';
 import '../domain/tts_engine_config.dart';
 import '../domain/tts_episode_status.dart';
 import '../domain/tts_ref_wav_resolver.dart';
-import '../domain/tts_segment.dart';
+import '../domain/tts_segment_summary.dart';
 import 'text_segmenter.dart';
 import 'tts_audio_repository.dart';
 import 'tts_dictionary_repository.dart';
@@ -85,11 +85,11 @@ class TtsEpisodeGenerator {
     final originalSegments = _textSegmenter.splitIntoSentences(text);
 
     final episode = await _repository.findEpisodeByFileName(fileName);
-    List<TtsSegment> dbSegments = [];
+    List<TtsSegmentSummary> dbSegments = [];
 
     if (episode != null) {
       _episodeId = episode.id;
-      dbSegments = await _repository.getSegments(episode.id);
+      dbSegments = await _repository.getSegmentSummaries(episode.id);
 
       // Backfill text_hash for episodes created before this fix
       if (episode.textHash == null) {
