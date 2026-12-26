@@ -54,6 +54,11 @@ final ttsBufferDrainDelayProvider = Provider<Duration>(
   (ref) => const Duration(milliseconds: 500),
 );
 
+/// Measures how long an episode has sounded.
+final ttsStopwatchFactoryProvider = Provider<Stopwatch Function()>(
+  (ref) => Stopwatch.new,
+);
+
 /// Why playback ended, where the reader is to be told.
 sealed class TtsPlaybackNotice {
   const TtsPlaybackNotice();
@@ -130,6 +135,15 @@ class _Run {
 
   /// The episode playback was last to move on into.
   FileEntry? next;
+
+  /// The episode a move is leading to, until it is entered.
+  String? target;
+
+  /// Where the next move starts from.
+  String get heading => target ?? path;
+
+  /// The moves asked for, each taken up after the one before.
+  Future<void> moves = Future.value();
 
   TtsStreamingController? controller;
   bool stopped = false;
@@ -236,6 +250,7 @@ class TtsPlaybackSession with WidgetsBindingObserver {
       foregroundGate: _ref.read(synthesisForegroundGateProvider),
       systemPauseRequests: systemAudioPauseRequests(),
       nextEpisode: () => _following(run),
+      soundingTime: _ref.read(ttsStopwatchFactoryProvider)(),
     );
   }
 
@@ -243,21 +258,75 @@ class TtsPlaybackSession with WidgetsBindingObserver {
   /// to end there.
   Future<TtsFollowingEpisode?> _following(_Run run) async {
     if (!_ref.read(ttsContinuousPlaybackProvider)) return null;
+    final next = await _neighbour(run.path, 1);
+    if (next == null) return null;
+    final following = await _complete(run, next);
+    // A move made meanwhile decides instead.
+    if (run.stopped || run.controller!.isMoving) return null;
+    if (following == null) _notifyIncomplete(next);
+    return following;
+  }
+
+  /// The episode [step] places from [path] in its folder, if there is one.
+  Future<FileEntry?> _neighbour(String path, int step) async {
     final episodes = await _ref.read(readingEpisodesProvider.future);
-    final index = episodes.indexWhere((e) => e.path == run.path);
-    if (index < 0 || index + 1 >= episodes.length) return null;
-    final next = run.next = episodes[index + 1];
-    final judged = await _judge(next);
-    if (run.stopped) return null;
-    if (judged?.state != EpisodeAudioState.completed) {
-      _notifyIncomplete(next);
-      return null;
-    }
+    final index = episodes.indexWhere((e) => e.path == path);
+    if (index < 0) return null;
+    return episodes.elementAtOrNull(index + step);
+  }
+
+  /// [episode] as [run] may go on to it, or null if its audio is incomplete.
+  Future<TtsFollowingEpisode?> _complete(_Run run, FileEntry episode) async {
+    final judged = await _judge(episode);
+    if (judged?.state != EpisodeAudioState.completed) return null;
+    run.next = episode;
     return TtsFollowingEpisode(
-      fileName: next.name,
+      fileName: episode.name,
       text: judged!.text,
-      onEnter: () => _enter(run, next),
+      onEnter: () => _enter(run, episode),
     );
+  }
+
+  /// Moves to the beginning of the next episode. Does nothing when its audio
+  /// is not complete.
+  Future<void> next() => _move((run) => _moveBy(run, 1));
+
+  /// Moves to the beginning of the episode, or from there to the one before,
+  /// where its audio is complete.
+  Future<void> previous() => _move((run) async {
+    final controller = run.controller!;
+    if (controller.isNearBeginning && await _moveBy(run, -1)) return true;
+    if (run.stopped) return false;
+    controller.restart();
+    return true;
+  });
+
+  /// Takes [move] up once those asked for before it are decided.
+  Future<void> _move(Future<bool> Function(_Run run) move) async {
+    final run = _run;
+    if (run == null) return;
+    final before = run.moves;
+    final done = Completer<void>();
+    run.moves = done.future;
+    try {
+      await before;
+      if (run.stopped || run.controller == null) return;
+      await move(run);
+    } finally {
+      done.complete();
+    }
+  }
+
+  /// Judged before anything is interrupted, so a move that leads nowhere
+  /// leaves the playback as it is.
+  Future<bool> _moveBy(_Run run, int step) async {
+    final episode = await _neighbour(run.heading, step);
+    if (episode == null) return false;
+    final following = await _complete(run, episode);
+    if (following == null || run.stopped) return false;
+    run.target = episode.path;
+    run.controller!.moveTo(following);
+    return true;
   }
 
   Future<JudgedEpisode?> _judge(FileEntry episode) async {
@@ -274,6 +343,7 @@ class TtsPlaybackSession with WidgetsBindingObserver {
   void _enter(_Run run, FileEntry episode) {
     final left = run.path;
     run.path = episode.path;
+    if (run.target == episode.path) run.target = null;
     _ref.read(activeStreamingFileProvider.notifier).set(episode.path);
     // The intent must land before the selection changes, so the viewer sees
     // it on its first build of the new episode.

@@ -42,6 +42,13 @@ class SegmentPlayer {
   /// pause is not taken for one made by the system.
   bool _pauseRequested = false;
 
+  /// True while the segment being played is held by a pause the system made.
+  bool _systemPaused = false;
+
+  /// Set by [skip] until [endSkip].
+  bool _skipped = false;
+  Future<void>? _skipping;
+
   bool _stopped = false;
   Completer<void>? _activeDrainSignal;
   Completer<void>? _activePlayCompleter;
@@ -50,17 +57,18 @@ class SegmentPlayer {
   /// AND the audio output buffer has drained. Throws if the underlying
   /// player throws synchronously or via `play().catchError`.
   Future<void> playSegment(String filePath, {required bool isLast}) async {
-    if (_stopped) return;
+    if (_stopped || _skipped) return;
 
     // (1) setFilePath BEFORE listen — see class doc.
     await _player.setFilePath(filePath);
+    if (_skipped) return;
 
     final playCompleter = Completer<void>();
     _activePlayCompleter = playCompleter;
     // Pauses and resumes are judged only once this segment has been heard
     // playing: the stream first replays the state left by `setFilePath`.
     var started = false;
-    var systemPaused = false;
+    _systemPaused = false;
     late StreamSubscription<TtsPlayerState> sub;
     sub = _player.playerStateStream.listen((state) {
       switch (state) {
@@ -68,13 +76,17 @@ class SegmentPlayer {
           if (!playCompleter.isCompleted) playCompleter.complete();
         case TtsPlayerState.playing:
           started = true;
-          if (systemPaused && !_pauseRequested) {
-            systemPaused = false;
+          if (_systemPaused && !_pauseRequested && !_skipped) {
+            _systemPaused = false;
             onSystemResume?.call();
           }
         case TtsPlayerState.paused:
-          if (started && !systemPaused && !_pauseRequested && !_stopped) {
-            systemPaused = true;
+          if (started &&
+              !_systemPaused &&
+              !_pauseRequested &&
+              !_skipped &&
+              !_stopped) {
+            _systemPaused = true;
             onSystemPause?.call();
           }
         case TtsPlayerState.stopped:
@@ -93,7 +105,9 @@ class SegmentPlayer {
       await sub.cancel();
     }
 
-    // (4) Drain delay — abortable via stop().
+    if (_skipped) return;
+
+    // (4) Drain delay — abortable via stop() and skip().
     if (bufferDrainDelay > Duration.zero) {
       final drainSignal = Completer<void>();
       _activeDrainSignal = drainSignal;
@@ -107,7 +121,7 @@ class SegmentPlayer {
       }
     }
 
-    if (_stopped) return;
+    if (_stopped || _skipped) return;
 
     // (3) pause() between segments — NOT stop().
     if (!isLast) {
@@ -118,7 +132,28 @@ class SegmentPlayer {
   /// Readies the player for more after a segment played as the last one,
   /// which leaves the player running: `play()` does nothing on a player that
   /// already plays.
-  Future<void> settle() => _player.pause();
+  Future<void> settle() async {
+    await _skipping;
+    await _player.pause();
+  }
+
+  /// Lets segments play again after a [skip]. Not part of [settle]: a skip
+  /// may land after that, and must hold until its own move is taken up.
+  void endSkip() => _skipped = false;
+
+  /// Leaves the current segment at once, and any other asked for before
+  /// [endSkip], for a move to another place. A [pause] stays in force.
+  Future<void> skip() => _skipping = _skip();
+
+  Future<void> _skip() async {
+    _skipped = true;
+    final interrupted = _systemPaused;
+    _systemPaused = false;
+    _releasePending();
+    // just_audio plays on by itself at the end of an interruption, even after
+    // a pause made meanwhile. Only a stop makes it forget the segment.
+    await (interrupted ? _player.stop() : _player.pause());
+  }
 
   /// Interrupts the current segment without permanently disabling this
   /// player. Skips any pending drain delay. After [interrupt], a fresh

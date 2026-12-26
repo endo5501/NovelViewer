@@ -8,6 +8,9 @@ import 'package:novel_viewer/features/tts/data/tts_playback_controller.dart';
 class _RecordingAudioPlayer implements TtsAudioPlayer {
   final _stateController = StreamController<TtsPlayerState>.broadcast();
   final calls = <String>[];
+
+  void emit(TtsPlayerState state) => _stateController.add(state);
+
   bool isDisposed = false;
   bool autoComplete = false;
 
@@ -228,6 +231,77 @@ void main() {
         () => segmentPlayer.playSegment('/tmp/a.wav', isLast: false),
         throwsA(isA<StateError>()),
       );
+    });
+
+    group('skip', () {
+      late _RecordingAudioPlayer player;
+      late SegmentPlayer segmentPlayer;
+      late List<String> system;
+
+      setUp(() {
+        player = _RecordingAudioPlayer();
+        system = [];
+        segmentPlayer =
+            SegmentPlayer(
+                player: player,
+                bufferDrainDelay: const Duration(seconds: 5),
+              )
+              ..onSystemPause = (() => system.add('pause'))
+              ..onSystemResume = (() => system.add('resume'));
+      });
+
+      Future<void> turn() =>
+          Future<void>.delayed(const Duration(milliseconds: 5));
+
+      Future<void> endsAtOnce(Future<void> playing) =>
+          playing.timeout(const Duration(seconds: 1));
+
+      test('ends the segment without the drain, as no system pause', () async {
+        final playing = segmentPlayer.playSegment('/a.wav', isLast: false);
+        await turn();
+        player.emit(TtsPlayerState.playing);
+        await segmentPlayer.skip();
+        player.emit(TtsPlayerState.paused);
+        await endsAtOnce(playing);
+        expect(player.calls, contains('pause'));
+        expect(system, isEmpty);
+      });
+
+      test('ends a drain that is pending', () async {
+        final playing = segmentPlayer.playSegment('/a.wav', isLast: true);
+        await turn();
+        player.emit(TtsPlayerState.completed);
+        await turn();
+        await segmentPlayer.skip();
+        await endsAtOnce(playing);
+      });
+
+      test('a segment asked for before the skip ends does not sound', () async {
+        await segmentPlayer.skip();
+        await endsAtOnce(segmentPlayer.playSegment('/a.wav', isLast: false));
+        expect(player.calls, isNot(contains('play')));
+
+        await segmentPlayer.settle();
+        segmentPlayer.endSkip();
+        final playing = segmentPlayer.playSegment('/b.wav', isLast: false);
+        await turn();
+        expect(player.calls, contains('play'));
+        await segmentPlayer.stop();
+        await playing;
+      });
+
+      test('stops a player the system paused, so that the end of the '
+          'interruption does not sound the segment again', () async {
+        final playing = segmentPlayer.playSegment('/a.wav', isLast: false);
+        await turn();
+        player.emit(TtsPlayerState.playing);
+        player.emit(TtsPlayerState.paused);
+        await turn();
+        expect(system, ['pause']);
+        await segmentPlayer.skip();
+        await endsAtOnce(playing);
+        expect(player.calls, contains('stop'));
+      });
     });
   });
 }

@@ -3975,6 +3975,35 @@ void main() {
       await future;
     });
 
+    test('a move that lands as playback leaves for another is made', () async {
+      await store('1.txt', 10);
+      await store('2.txt', 20);
+      await store('3.txt', 30);
+      final deleting = Completer<void>();
+      final release = Completer<void>();
+      final future = IOOverrides.runZoned(
+        start,
+        createFile: (path) => _HeldFile(
+          Zone.root.run(() => File(path)),
+          writing: Completer<void>()..complete(),
+          release: Future.value(),
+          deleting: deleting,
+          releaseDelete: release.future,
+        ),
+      );
+      await played(1);
+      controller.moveTo(episode('2.txt'));
+      await deleting.future;
+      controller.moveTo(episode('3.txt'));
+      release.complete();
+
+      await played(2);
+      expect(File(player.playedFiles.last).readAsBytesSync().first, 30);
+      expect(entered, ['3.txt']);
+      await controller.stop();
+      expect(await future, TtsStartOutcome.stopped);
+    });
+
     group('only stored audio is used', () {
       /// Plays episode 1 to its end and expects the run to end there.
       Future<void> expectEndsAfterFirst() async {
@@ -4037,11 +4066,19 @@ void main() {
 
 /// A file whose write waits for [release], as on a busy disk.
 class _HeldFile implements File {
-  _HeldFile(this._file, {required this.writing, required this.release});
+  _HeldFile(
+    this._file, {
+    required this.writing,
+    required this.release,
+    this.deleting,
+    this.releaseDelete,
+  });
 
   final File _file;
   final Completer<void> writing;
   final Future<void> release;
+  final Completer<void>? deleting;
+  final Future<void>? releaseDelete;
 
   @override
   Future<File> writeAsBytes(
@@ -4058,8 +4095,11 @@ class _HeldFile implements File {
   Future<bool> exists() => _file.exists();
 
   @override
-  Future<FileSystemEntity> delete({bool recursive = false}) =>
-      _file.delete(recursive: recursive);
+  Future<FileSystemEntity> delete({bool recursive = false}) async {
+    if (deleting?.isCompleted == false) deleting!.complete();
+    await releaseDelete;
+    return _file.delete(recursive: recursive);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

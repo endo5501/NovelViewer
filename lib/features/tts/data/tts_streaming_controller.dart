@@ -64,6 +64,49 @@ class TtsFollowingEpisode {
 
 /// How the generation/playback loop ended, before the caller folds in a user
 /// stop and the resulting episode status.
+/// One episode of a run, and how it is to be played.
+class _Play {
+  const _Play({
+    required this.text,
+    required this.fileName,
+    this.startOffset,
+    this.storedOnly = false,
+    this.isEntered = false,
+    this.onEnter,
+  });
+
+  _Play.following(TtsFollowingEpisode episode)
+    : this(
+        text: episode.text,
+        fileName: episode.fileName,
+        storedOnly: true,
+        isEntered: true,
+        onEnter: episode.onEnter,
+      );
+
+  final String text;
+  final String fileName;
+
+  /// Where in [text] to start, or null for its beginning.
+  final int? startOffset;
+
+  /// Whether to play stored audio only, generating nothing.
+  final bool storedOnly;
+
+  /// Whether the episode is come to from another place, which the display is
+  /// then to leave.
+  final bool isEntered;
+  final void Function()? onEnter;
+
+  /// The same episode again, from its beginning.
+  _Play fromBeginning() => _Play(
+    text: text,
+    fileName: fileName,
+    storedOnly: storedOnly,
+    isEntered: true,
+  );
+}
+
 enum _PlaybackResult { finished, failed, modelNotReady, audioMissing }
 
 class TtsStreamingController {
@@ -83,8 +126,10 @@ class TtsStreamingController {
     TtsIsolate Function() isolateFactory = TtsIsolate.new,
     Stream<void>? systemPauseRequests,
     Future<TtsFollowingEpisode?> Function()? nextEpisode,
+    Stopwatch? soundingTime,
   }) : _read = read,
        _nextEpisode = nextEpisode,
+       _soundingTime = soundingTime ?? Stopwatch(),
        _systemPauseRequests = systemPauseRequests,
        _foregroundGate = foregroundGate,
        _isolateFactory = isolateFactory,
@@ -112,6 +157,18 @@ class TtsStreamingController {
 
   /// Asked at the end of each episode for the one to play on into.
   final Future<TtsFollowingEpisode?> Function()? _nextEpisode;
+
+  /// How long the current episode has sounded; time paused is left out.
+  final Stopwatch _soundingTime;
+
+  /// Whether the current episode began at its first sentence.
+  bool _fromBeginning = false;
+
+  /// What is being played.
+  _Play? _current;
+
+  /// Where a move asked for leads, until playback gets there.
+  _Play? _move;
 
   /// Makes the worker for a fresh session, after one was given up because
   /// the app went to the background in the middle of its work.
@@ -173,37 +230,47 @@ class TtsStreamingController {
     _heldForForeground = false;
     _generating = false;
     _lastFailureReason = null;
+    _current = null;
+    _move = null;
     _episodeNumber = 0;
     final systemPauses = _systemPauseRequests?.listen(
       (_) => _onSystemPauseRequest(),
     );
     try {
-      var outcome = await _playEpisode(
+      var play = _Play(
         text: text,
         fileName: fileName,
-        config: config,
-        modelsReady: modelsReady,
-        resolveRefWavPath: resolveRefWavPath,
         startOffset: startOffset,
       );
-      while (!_stopped && outcome == TtsStartOutcome.completed) {
-        final next = await _nextEpisode?.call();
-        if (_stopped || next == null) break;
-        await _segmentPlayer.settle();
-        await _cleanupFiles();
-        if (_stopped) break;
-        _episodeNumber++;
-        outcome = await _playEpisode(
-          text: next.text,
-          fileName: next.fileName,
+      while (true) {
+        _current = play;
+        final outcome = await _playEpisode(
+          play,
           config: config,
           modelsReady: modelsReady,
           resolveRefWavPath: resolveRefWavPath,
-          storedOnly: true,
-          onEnter: next.onEnter,
         );
+        if (_stopped) return TtsStartOutcome.stopped;
+        // A move leaves the episode whatever became of it.
+        if (_move == null) {
+          if (outcome != TtsStartOutcome.completed) return outcome;
+          final next = await _nextEpisode?.call();
+          if (_stopped) return TtsStartOutcome.stopped;
+          if (_move == null) {
+            if (next == null) return outcome;
+            _move = _Play.following(next);
+          }
+        }
+        await _segmentPlayer.settle();
+        await _cleanupFiles();
+        if (_stopped) return TtsStartOutcome.stopped;
+        _episodeNumber++;
+        // Together, with nothing awaited between: a move that lands from here
+        // on is a new one, and its skip has to hold.
+        play = _move!;
+        _move = null;
+        _segmentPlayer.endSkip();
       }
-      return _stopped ? TtsStartOutcome.stopped : outcome;
     } finally {
       if (!_stopped) {
         _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.stopped);
@@ -222,6 +289,46 @@ class TtsStreamingController {
     }
   }
 
+  /// Within this much of an episode's beginning, a move back leads to the
+  /// episode before rather than to the beginning again.
+  static const _nearBeginning = Duration(seconds: 3);
+
+  /// Whether playback stands at the beginning of an episode, or is about to.
+  bool get isNearBeginning =>
+      _move != null ||
+      (_fromBeginning && _soundingTime.elapsed < _nearBeginning);
+
+  /// Whether a move was asked for and playback has not got there yet.
+  bool get isMoving => _move != null;
+
+  /// Leaves the current episode for [episode], whose audio is to be complete.
+  /// A paused playback stays paused.
+  void moveTo(TtsFollowingEpisode episode) =>
+      _leaveFor(_Play.following(episode));
+
+  /// Goes back to the beginning of the current episode, or of the one a move
+  /// is leading to.
+  void restart() {
+    final current = _current;
+    if (current == null || _move != null) return;
+    _leaveFor(current.fromBeginning());
+  }
+
+  /// A sentence being generated is waited for and stored: cutting it off
+  /// would cost the worker, and with it the loaded model.
+  void _leaveFor(_Play play) {
+    if (_stopped) return;
+    _move = play;
+    _soundingTime.stop();
+    // What it waited to generate is no longer what is to be played.
+    _heldForForeground = false;
+    unawaited(_segmentPlayer.skip());
+    _releaseWaiters();
+  }
+
+  /// Whether the loop is to leave the current episode.
+  bool get _leaving => _stopped || _move != null;
+
   void _enter(void Function()? onEnter) {
     _read(ttsHighlightRangeProvider.notifier).set(null);
     _read(
@@ -230,22 +337,23 @@ class TtsStreamingController {
     onEnter?.call();
   }
 
-  /// Plays one episode. With [storedOnly] it is left untouched, and not
-  /// entered, unless every sentence of [text] has audio or is skipped.
-  Future<TtsStartOutcome> _playEpisode({
-    required String text,
-    required String fileName,
+  /// Plays one episode. With [_Play.storedOnly] it is left untouched, and not
+  /// entered, unless every sentence has audio or is skipped.
+  Future<TtsStartOutcome> _playEpisode(
+    _Play play, {
     required TtsEngineConfig config,
     required bool modelsReady,
     required String Function(String fileName)? resolveRefWavPath,
-    int? startOffset,
-    bool storedOnly = false,
-    void Function()? onEnter,
   }) async {
+    final _Play(:text, :fileName, :startOffset, :storedOnly, :onEnter) = play;
+    _soundingTime
+      ..stop()
+      ..reset();
+    _fromBeginning = false;
     final textHash = computeContentHash(text);
     final segments = _textSegmenter.splitIntoSentences(text);
     if (segments.isEmpty) {
-      if (storedOnly) _enter(onEnter);
+      if (play.isEntered) _enter(onEnter);
       return TtsStartOutcome.completed;
     }
 
@@ -294,10 +402,10 @@ class TtsStreamingController {
           return TtsStartOutcome.nextIncomplete;
         }
       }
-      // A stop leaves the reader at the episode they stopped.
-      if (_stopped) return TtsStartOutcome.stopped;
-      _enter(onEnter);
     }
+    // A stop leaves the reader at the episode they stopped.
+    if (_stopped) return TtsStartOutcome.stopped;
+    if (play.isEntered) _enter(onEnter);
 
     // Start playback with on-demand generation.
     //
@@ -394,6 +502,7 @@ class TtsStreamingController {
     // segments that already have a DB row, which on a partially generated
     // episode means the last generated one.
     final startIndex = startSegmentIndexForOffset(segments, startOffset);
+    _fromBeginning = startIndex == 0;
 
     // Count segments needing generation for progress tracking
     int totalToGenerate = 0;
@@ -419,7 +528,7 @@ class TtsStreamingController {
     final gone = <int>{};
 
     for (var i = startIndex; i < segments.length; i++) {
-      if (_stopped) break;
+      if (_leaving) break;
 
       final dbRow = dbSegmentMap[i];
 
@@ -431,7 +540,7 @@ class TtsStreamingController {
       final storedAudio = dbRow != null && dbRow.hasAudio
           ? await _repository.getSegmentAudio(episodeId, i)
           : null;
-      if (_stopped) break;
+      if (_leaving) break;
       if (storedAudio == null && storedOnly) {
         playbackResult = _PlaybackResult.audioMissing;
         break;
@@ -461,7 +570,7 @@ class TtsStreamingController {
         final rawText = dbRow?.text ?? segments[i].text;
         if (dbRow == null && dict != null) {
           dictEntries ??= await dict.getEntriesSortedByLength();
-          if (_stopped) break;
+          if (_leaving) break;
         }
         final synthText = dbRow == null
             ? TtsDictionaryRepository.prepareSpeechText(
@@ -540,7 +649,10 @@ class TtsStreamingController {
           playbackResult = _PlaybackResult.failed;
           break;
         }
-        if (_stopped) break;
+        if (_leaving) {
+          _generating = false;
+          break;
+        }
         // The load may have ended after the app went to the background:
         // hold before synthesizing, keeping the loaded model.
         if (!_foregroundGate.isForeground) {
@@ -633,12 +745,12 @@ class TtsStreamingController {
       await file.writeAsBytes(audioData);
       _writtenFiles.add(filePath);
 
-      if (_stopped) break;
+      if (_leaving) break;
 
       // Held here, not inside the player: a pause between segments has no
       // sounding segment to pause.
       await _waitWhilePaused();
-      if (_stopped) break;
+      if (_leaving) break;
 
       // Update highlight
       _read(
@@ -656,9 +768,11 @@ class TtsStreamingController {
         segments.length,
         dbSegmentMap,
       );
+      _soundingTime.start();
       await _segmentPlayer.playSegment(filePath, isLast: isLast);
+      _soundingTime.stop();
 
-      if (_stopped) break;
+      if (_leaving) break;
     }
 
     return playbackResult;
@@ -717,7 +831,7 @@ class TtsStreamingController {
     _heldForForeground = true;
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
     await _waitWhilePaused();
-    return !_stopped;
+    return !_leaving;
   }
 
   /// A load or synthesis failed after the app went to the background, which
@@ -728,12 +842,12 @@ class TtsStreamingController {
     final old = _session;
     _session = TtsSession(isolate: _isolateFactory());
     await old.dispose();
-    if (_stopped) return false;
+    if (_leaving) return false;
     return _holdForForeground();
   }
 
   Future<void> _waitWhilePaused() async {
-    while (_paused && !_stopped) {
+    while (_paused && !_leaving) {
       final signal = _resumeSignal ??= Completer<void>();
       await signal.future;
     }
@@ -747,6 +861,7 @@ class TtsStreamingController {
 
   Future<void> pause() async {
     _paused = true;
+    _soundingTime.stop();
     await _segmentPlayer.pause();
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
   }
@@ -761,6 +876,7 @@ class TtsStreamingController {
     // the loop starts the next one, and resuming the player would sound the
     // finished segment again.
     if (_segmentPlayer.isMidSegment) {
+      _soundingTime.start();
       await _segmentPlayer.resume();
     } else {
       _segmentPlayer.clearPauseRequest();
@@ -786,6 +902,7 @@ class TtsStreamingController {
   void _onSystemPause() {
     if (_stopped) return;
     _paused = true;
+    _soundingTime.stop();
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
   }
 
@@ -793,6 +910,7 @@ class TtsStreamingController {
   void _onSystemResume() {
     if (_stopped) return;
     _paused = false;
+    _soundingTime.start();
     _releaseWaiters();
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.playing);
   }

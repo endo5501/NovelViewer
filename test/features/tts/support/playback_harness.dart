@@ -11,12 +11,14 @@ import 'package:novel_viewer/features/novel_metadata_db/data/novel_database.dart
 import 'package:novel_viewer/features/novel_metadata_db/domain/novel_metadata.dart';
 import 'package:novel_viewer/features/novel_metadata_db/providers/novel_metadata_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
+import 'package:novel_viewer/features/tts/data/synthesis_foreground_gate.dart';
 import 'package:novel_viewer/features/tts/data/text_segmenter.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_playback_controller.dart';
 import 'package:novel_viewer/features/tts/data/wav_writer.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
+import 'package:novel_viewer/features/tts/providers/synthesis_foreground_gate_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_model_readiness_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
@@ -77,6 +79,27 @@ class ManualAudioPlayer implements TtsAudioPlayer {
   }
 }
 
+/// A stopwatch whose time a test sets.
+class ManualStopwatch implements Stopwatch {
+  @override
+  Duration elapsed = Duration.zero;
+
+  @override
+  bool isRunning = false;
+
+  @override
+  void start() => isRunning = true;
+
+  @override
+  void stop() => isRunning = false;
+
+  @override
+  void reset() => elapsed = Duration.zero;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// A novel folder on disk and the providers read-aloud playback works with.
 class PlaybackHarness {
   PlaybackHarness._(this.root, this.folder, this._novels);
@@ -93,6 +116,12 @@ class PlaybackHarness {
   TtsModelReadiness readiness = TtsModelReadiness.ready;
 
   ManualAudioPlayer get player => players.last;
+
+  /// Follows the app's lifecycle only as far as a test tells it to.
+  final gate = AppLifecycleForegroundGate();
+
+  /// Measures how long the current episode has sounded.
+  final stopwatch = ManualStopwatch();
 
   /// Creates episodes named [episodes], each reading `<name>一。<name>二。`.
   /// Makes no container: a widget test hands [overrides] to its own scope and
@@ -128,6 +157,8 @@ class PlaybackHarness {
       ttsIsolateFactoryProvider.overrideWithValue(() => h.worker),
       ttsTemporaryDirectoryProvider.overrideWithValue(() async => root),
       ttsBufferDrainDelayProvider.overrideWithValue(Duration.zero),
+      synthesisForegroundGateProvider.overrideWithValue(h.gate),
+      ttsStopwatchFactoryProvider.overrideWithValue(() => h.stopwatch),
     ];
     return h;
   }
