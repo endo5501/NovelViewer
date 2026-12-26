@@ -63,7 +63,11 @@ class TtsStreamingController {
            SegmentPlayer(
              player: audioPlayer,
              bufferDrainDelay: bufferDrainDelay,
-           );
+           ) {
+    _segmentPlayer
+      ..onSystemPause = _onSystemPause
+      ..onSystemResume = _onSystemResume;
+  }
 
   final Reader _read;
   final TtsSession _session;
@@ -542,11 +546,29 @@ class TtsStreamingController {
     // finished segment again.
     if (_segmentPlayer.isMidSegment) {
       await _segmentPlayer.resume();
+    } else {
+      _segmentPlayer.clearPauseRequest();
     }
     _releaseWaiters();
     _read(
       ttsPlaybackStateProvider.notifier,
     ).set(_generating ? TtsPlaybackState.waiting : TtsPlaybackState.playing);
+  }
+
+  /// The system paused the player (a call, unplugged headphones) or it
+  /// could not start. Held like a reader's pause, so the reader can resume.
+  void _onSystemPause() {
+    if (_stopped) return;
+    _paused = true;
+    _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
+  }
+
+  /// The system let a segment it paused play on.
+  void _onSystemResume() {
+    if (_stopped) return;
+    _paused = false;
+    _releaseWaiters();
+    _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.playing);
   }
 
   Future<void> stop() async {

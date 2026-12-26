@@ -29,6 +29,19 @@ class SegmentPlayer {
   final TtsAudioPlayer _player;
   final Duration bufferDrainDelay;
 
+  /// Called when the segment being played stops sounding without [pause] or
+  /// [stop] having asked for it: the system paused the player (a call,
+  /// unplugged headphones) or it could not start.
+  void Function()? onSystemPause;
+
+  /// Called when the system starts a segment it paused again, without
+  /// [resume] having asked for it.
+  void Function()? onSystemResume;
+
+  /// True from [pause] until [resume], so the player's own report of the
+  /// pause is not taken for one made by the system.
+  bool _pauseRequested = false;
+
   bool _stopped = false;
   Completer<void>? _activeDrainSignal;
   Completer<void>? _activePlayCompleter;
@@ -44,10 +57,28 @@ class SegmentPlayer {
 
     final playCompleter = Completer<void>();
     _activePlayCompleter = playCompleter;
+    // Pauses and resumes are judged only once this segment has been heard
+    // playing: the stream first replays the state left by `setFilePath`.
+    var started = false;
+    var systemPaused = false;
     late StreamSubscription<TtsPlayerState> sub;
     sub = _player.playerStateStream.listen((state) {
-      if (state == TtsPlayerState.completed && !playCompleter.isCompleted) {
-        playCompleter.complete();
+      switch (state) {
+        case TtsPlayerState.completed:
+          if (!playCompleter.isCompleted) playCompleter.complete();
+        case TtsPlayerState.playing:
+          started = true;
+          if (systemPaused && !_pauseRequested) {
+            systemPaused = false;
+            onSystemResume?.call();
+          }
+        case TtsPlayerState.paused:
+          if (started && !systemPaused && !_pauseRequested && !_stopped) {
+            systemPaused = true;
+            onSystemPause?.call();
+          }
+        case TtsPlayerState.stopped:
+          break;
       }
     });
 
@@ -113,10 +144,21 @@ class SegmentPlayer {
 
   /// Pauses the underlying player. Use this for "pause/resume" semantics
   /// driven by the user; for the inter-segment drain handling, see [playSegment].
-  Future<void> pause() => _player.pause();
+  Future<void> pause() {
+    _pauseRequested = true;
+    return _player.pause();
+  }
 
-  /// Resumes the underlying player after [pause].
-  Future<void> resume() => _player.play();
+  /// Resumes the underlying player after [pause], or after a pause made by
+  /// the system.
+  Future<void> resume() {
+    _pauseRequested = false;
+    return _player.play();
+  }
+
+  /// Forgets a [pause] that will not be followed by [resume] on this
+  /// segment, because the next one starts afresh.
+  void clearPauseRequest() => _pauseRequested = false;
 
   Future<void> dispose() async {
     _stopped = true;
