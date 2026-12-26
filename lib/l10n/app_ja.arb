@@ -1175,5 +1175,15 @@
   "ttsBulk_closeTitle": "生成を中断しますか？",
   "ttsBulk_closeBody": "生成済みの文は残ります。",
   "ttsBulk_closeConfirm": "中断して閉じる",
-  "ttsBulk_keepGoing": "生成を続ける"
+  "ttsBulk_keepGoing": "生成を続ける",
+  "settings_ttsContinuousPlayback": "次の話を続けて再生",
+  "settings_ttsContinuousPlaybackDescription": "話の終わりまで再生したら、音声がすべて揃っている次の話へ進みます。",
+  "tts_nextEpisodeIncomplete": "「{episode}」の音声が揃っていないため、読み上げを終了しました。",
+  "@tts_nextEpisodeIncomplete": {
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  }
 }

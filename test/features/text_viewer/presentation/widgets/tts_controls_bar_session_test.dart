@@ -101,4 +101,49 @@ void main() {
     );
     expect(h.container.read(ttsPlaybackNoticeProvider), isNull);
   });
+
+  group('why playback ended before the next episode', () {
+    final message = find.textContaining('「第8話」の音声が揃っていない');
+
+    void leave() => h.container
+        .read(ttsPlaybackNoticeProvider.notifier)
+        .set(const TtsPlaybackNextIncomplete('第8話'));
+
+    void move(AppLifecycleState state) => TestWidgetsFlutterBinding.instance
+        .handleAppLifecycleStateChanged(state);
+
+    testBar('is shown at once in front', (tester) async {
+      await pumpBar(tester);
+      leave();
+      await tester.pump();
+      expect(message, findsOneWidget);
+      expect(h.container.read(ttsPlaybackNoticeProvider), isNull);
+    });
+
+    testBar('waits for the reader to come back', (tester) async {
+      await pumpBar(tester);
+      move(AppLifecycleState.inactive);
+      move(AppLifecycleState.hidden);
+      move(AppLifecycleState.paused);
+      addTearDown(() => move(AppLifecycleState.resumed));
+      leave();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(h.container.read(ttsPlaybackNoticeProvider), isNotNull);
+
+      move(AppLifecycleState.hidden);
+      move(AppLifecycleState.inactive);
+      move(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+      expect(message, findsOneWidget);
+      expect(h.container.read(ttsPlaybackNoticeProvider), isNull);
+    });
+
+    testBar('is shown by a bar made after it was left', (tester) async {
+      leave();
+      await pumpBar(tester);
+      await tester.pump();
+      expect(message, findsOneWidget);
+    });
+  });
 }

@@ -40,9 +40,12 @@ class TtsControlsBar extends ConsumerStatefulWidget {
 class _TtsControlsBarState extends ConsumerState<TtsControlsBar> {
   TtsPlaybackSession get _session => ref.read(ttsPlaybackSessionProvider);
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onStateChange: (_) => _showNotice());
     // Mirrors playback on the lock screen and routes its play and pause
     // commands back here through the toggle request.
     ref.read(ttsNowPlayingProvider);
@@ -60,6 +63,12 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar> {
     });
     // One may have been left while no bar was there to show it.
     WidgetsBinding.instance.addPostFrameCallback((_) => _showNotice());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   void _onToggleRequest() {
@@ -81,9 +90,18 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar> {
 
   Future<void> _startPlayback() => _session.start(widget.content);
 
-  /// Tells the reader why playback ended, once.
+  /// Tells the reader why playback ended, once. While the app is out of
+  /// sight the notice is kept for when they come back.
   void _showNotice() {
     if (!mounted) return;
+    switch (WidgetsBinding.instance.lifecycleState) {
+      case AppLifecycleState.hidden ||
+          AppLifecycleState.paused ||
+          AppLifecycleState.detached:
+        return;
+      // Inactive is a desktop window without the focus, still in sight.
+      case null || AppLifecycleState.resumed || AppLifecycleState.inactive:
+    }
     final notice = ref.read(ttsPlaybackNoticeProvider);
     if (notice == null) return;
     ref.read(ttsPlaybackNoticeProvider.notifier).clear();
@@ -93,6 +111,12 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar> {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(l10n.tts_modelNeedsRedownload)));
+      case TtsPlaybackNextIncomplete():
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.tts_nextEpisodeIncomplete(notice.episode)),
+          ),
+        );
       case TtsPlaybackFailed():
         showFailureSnackBar(
           context,

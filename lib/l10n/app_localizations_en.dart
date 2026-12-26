@@ -1656,4 +1656,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ttsBulk_keepGoing => 'Keep generating';
+
+  @override
+  String get settings_ttsContinuousPlayback => 'Continue into the next episode';
+
+  @override
+  String get settings_ttsContinuousPlaybackDescription =>
+      'At the end of an episode, moves on to the next one if all of its audio has been generated.';
+
+  @override
+  String tts_nextEpisodeIncomplete(String episode) {
+    return 'Read-aloud ended because the audio of \"$episode\" is not complete.';
+  }
 }

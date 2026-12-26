@@ -716,5 +716,8 @@
   "ttsBulk_closeTitle": "Stop generating?",
   "ttsBulk_closeBody": "The sentences already generated are kept.",
   "ttsBulk_closeConfirm": "Stop and close",
-  "ttsBulk_keepGoing": "Keep generating"
+  "ttsBulk_keepGoing": "Keep generating",
+  "settings_ttsContinuousPlayback": "Continue into the next episode",
+  "settings_ttsContinuousPlaybackDescription": "At the end of an episode, moves on to the next one if all of its audio has been generated.",
+  "tts_nextEpisodeIncomplete": "Read-aloud ended because the audio of \"{episode}\" is not complete."
 }

@@ -8,9 +8,13 @@ import 'package:path/path.dart' as p;
 
 import '../../../shared/database/folder_db_key.dart';
 import '../../../shared/utils/temp_directory_utils.dart';
+import '../../episode_navigation/domain/file_entry_start_intent.dart';
+import '../../episode_navigation/providers/pending_file_entry_intent_provider.dart';
+import '../../file_browser/data/file_system_service.dart';
 import '../../file_browser/providers/file_browser_providers.dart';
 import '../../reading_context/providers/reading_context_providers.dart';
 import '../../text_viewer/providers/text_viewer_providers.dart';
+import '../data/episode_audio_judge.dart';
 import '../data/tts_adapters.dart';
 import '../data/tts_audio_repository.dart';
 import '../data/tts_dictionary_repository.dart';
@@ -18,9 +22,11 @@ import '../data/tts_engine_type.dart';
 import '../data/tts_isolate.dart';
 import '../data/tts_playback_controller.dart';
 import '../data/tts_streaming_controller.dart';
+import '../domain/episode_audio_state.dart';
 import '../domain/tts_engine_config.dart';
 import 'bulk_generation_running_provider.dart';
 import 'synthesis_foreground_gate_provider.dart';
+import 'text_segmenter_provider.dart';
 import 'tts_audio_database_provider.dart';
 import 'tts_audio_state_provider.dart';
 import 'tts_model_readiness_provider.dart';
@@ -73,6 +79,13 @@ class TtsPlaybackFailed extends TtsPlaybackNotice {
   final String fileName;
 }
 
+/// Playback ended before [episode], whose audio is not complete.
+class TtsPlaybackNextIncomplete extends TtsPlaybackNotice {
+  const TtsPlaybackNextIncomplete(this.episode);
+
+  final String episode;
+}
+
 /// The notice waiting to be shown, or null. Whoever shows it clears it.
 final ttsPlaybackNoticeProvider =
     NotifierProvider<TtsPlaybackNoticeNotifier, TtsPlaybackNotice?>(
@@ -111,8 +124,12 @@ final ttsPlaybackSessionProvider = Provider<TtsPlaybackSession>((ref) {
 class _Run {
   _Run(this.path);
 
-  /// The episode being played.
-  final String path;
+  /// The episode being played. Changed before the open episode is when
+  /// playback moves on, so that the change is known for its own.
+  String path;
+
+  /// The episode playback was last to move on into.
+  FileEntry? next;
 
   TtsStreamingController? controller;
   bool stopped = false;
@@ -179,10 +196,10 @@ class TtsPlaybackSession with WidgetsBindingObserver {
       );
       if (run.stopped || !_ref.mounted) return;
       switch (outcome) {
-        case TtsStartOutcome.completed ||
-            TtsStartOutcome.stopped ||
-            TtsStartOutcome.nextIncomplete:
+        case TtsStartOutcome.completed || TtsStartOutcome.stopped:
           break;
+        case TtsStartOutcome.nextIncomplete:
+          _notifyIncomplete(run.next!);
         case TtsStartOutcome.modelNotReady:
           _notify(const TtsPlaybackModelNotReady());
         case TtsStartOutcome.failed:
@@ -204,25 +221,80 @@ class TtsPlaybackSession with WidgetsBindingObserver {
 
   TtsStreamingController _controller(_Run run, String tempDirPath) {
     final folder = p.dirname(run.path);
-    final key = folderDbKey(folder);
-    final lifecycle = _ref.read(vacuumLifecycleProvider);
     final isolateFactory = _ref.read(ttsIsolateFactoryProvider);
     return TtsStreamingController(
       read: _ref.read,
       ttsIsolate: isolateFactory(),
       isolateFactory: isolateFactory,
       audioPlayer: _ref.read(ttsAudioPlayerFactoryProvider)(),
-      repository: TtsAudioRepository(
-        _ref.read(ttsAudioDatabaseProvider(key)),
-        onEpisodeDeleted: () => lifecycle.markDirty(folder),
-      ),
+      repository: _repository(folder),
       tempDirPath: tempDirPath,
       bufferDrainDelay: _ref.read(ttsBufferDrainDelayProvider),
       dictionaryRepository: TtsDictionaryRepository(
-        _ref.read(ttsDictionaryDatabaseProvider(key)),
+        _ref.read(ttsDictionaryDatabaseProvider(folderDbKey(folder))),
       ),
       foregroundGate: _ref.read(synthesisForegroundGateProvider),
       systemPauseRequests: systemAudioPauseRequests(),
+      nextEpisode: () => _following(run),
+    );
+  }
+
+  /// The episode to play on into from the end of the one [run] plays, or null
+  /// to end there.
+  Future<TtsFollowingEpisode?> _following(_Run run) async {
+    if (!_ref.read(ttsContinuousPlaybackProvider)) return null;
+    final episodes = await _ref.read(readingEpisodesProvider.future);
+    final index = episodes.indexWhere((e) => e.path == run.path);
+    if (index < 0 || index + 1 >= episodes.length) return null;
+    final next = run.next = episodes[index + 1];
+    final judged = await _judge(next);
+    if (run.stopped) return null;
+    if (judged?.state != EpisodeAudioState.completed) {
+      _notifyIncomplete(next);
+      return null;
+    }
+    return TtsFollowingEpisode(
+      fileName: next.name,
+      text: judged!.text,
+      onEnter: () => _enter(run, next),
+    );
+  }
+
+  Future<JudgedEpisode?> _judge(FileEntry episode) async {
+    final repository = _repository(p.dirname(episode.path));
+    return judgeEpisodeAudio(
+      path: episode.path,
+      coverage: await repository.getEpisodeCoverage(),
+      repository: repository,
+      segmenter: _ref.read(textSegmenterProvider),
+    );
+  }
+
+  /// Opens [episode] as the one [run] plays from here on.
+  void _enter(_Run run, FileEntry episode) {
+    final left = run.path;
+    run.path = episode.path;
+    _ref.read(activeStreamingFileProvider.notifier).set(episode.path);
+    // The intent must land before the selection changes, so the viewer sees
+    // it on its first build of the new episode.
+    _ref
+        .read(pendingFileEntryIntentProvider.notifier)
+        .set(FileEntryStartIntent.fromStart);
+    _ref.read(selectedFileProvider.notifier).follow(episode);
+    // The episode left behind may have been generated while it played.
+    _ref.invalidate(ttsAudioStateProvider(left));
+    invalidateEpisodeListings(_ref.invalidate);
+  }
+
+  void _notifyIncomplete(FileEntry episode) => _notify(
+    TtsPlaybackNextIncomplete(p.basenameWithoutExtension(episode.path)),
+  );
+
+  TtsAudioRepository _repository(String folder) {
+    final lifecycle = _ref.read(vacuumLifecycleProvider);
+    return TtsAudioRepository(
+      _ref.read(ttsAudioDatabaseProvider(folderDbKey(folder))),
+      onEpisodeDeleted: () => lifecycle.markDirty(folder),
     );
   }
 

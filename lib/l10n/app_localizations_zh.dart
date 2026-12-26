@@ -1602,4 +1602,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ttsBulk_keepGoing => '继续生成';
+
+  @override
+  String get settings_ttsContinuousPlayback => '连续播放下一话';
+
+  @override
+  String get settings_ttsContinuousPlaybackDescription =>
+      '播放到一话结尾时，如果下一话的音频已全部生成，则继续播放。';
+
+  @override
+  String tts_nextEpisodeIncomplete(String episode) {
+    return '由于“$episode”的音频不完整，朗读已结束。';
+  }
 }

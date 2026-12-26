@@ -8,6 +8,7 @@ import 'package:novel_viewer/features/settings/presentation/sections/llm_setting
 import 'package:novel_viewer/features/settings/presentation/sections/piper_settings_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/qwen3_settings_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/tts_engine_selector.dart';
+import 'package:novel_viewer/features/settings/presentation/sections/tts_playback_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/voice_reference_section.dart';
 import 'package:novel_viewer/features/keyboard_shortcuts/presentation/shortcut_settings_section.dart';
 import 'package:novel_viewer/features/llm_summary/providers/llm_summary_providers.dart';
@@ -159,6 +160,8 @@ class _TtsTab extends ConsumerWidget {
               child: VoiceReferenceSection(),
             ),
           ],
+          const Divider(),
+          const TtsPlaybackSection(),
         ],
       ),
     );

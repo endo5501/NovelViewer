@@ -225,6 +225,12 @@ class SelectedFileNotifier extends Notifier<FileEntry?> {
   /// reader who had only just renamed a folder in it.
   void rebase(FileEntry file) => state = file;
 
+  /// Moves on to [file] with read-aloud playback.
+  ///
+  /// Not a file-open request either: the reader may be looking for something
+  /// in the drawer while the episodes go by.
+  void follow(FileEntry file) => state = file;
+
   void clear() => state = null;
 }
 
