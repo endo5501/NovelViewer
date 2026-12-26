@@ -855,29 +855,38 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
     _hoverPopup.hide();
   }
 
-  void _scrollToTtsHighlight(
-    String content,
-    TextRange range,
-    TextStyle? textStyle,
-  ) {
+  /// The scroll offset that puts the line holding [bodyOffset] at the top of
+  /// the horizontal viewer, or null before the text is laid out.
+  ///
+  /// Capture clamps painter-y at 0, so every scroll offset in the padding band
+  /// reports the first line. Leading to the very top there (rather than
+  /// y + padding = 16) picks the smallest offset that captures back to the
+  /// same line and keeps the document's top padding visible.
+  double? _scrollOffsetForBody(int bodyOffset) {
+    final painter = _ensurePositionPainter();
+    if (painter == null || !_scrollController.hasClients) return null;
+    final y = painter
+        .getOffsetForCaret(
+          TextPosition(offset: _bodyMap!.toDisplayOffset(bodyOffset)),
+          Rect.zero,
+        )
+        .dy;
+    return (y <= 0 ? 0.0 : y + _scrollPadding).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+  }
+
+  void _scrollToTtsHighlight(String content, TextRange range) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-
-      final textBefore = content.substring(
-        0,
-        range.start.clamp(0, content.length),
-      );
-      final lineNumber = '\n'.allMatches(textBefore).length;
-
-      final fs = textStyle?.fontSize ?? 14.0;
-      final lineHeight = (textStyle?.height ?? 1.5) * fs;
-      final maxOffset = _scrollController.position.maxScrollExtent;
-      final clampedOffset = (lineNumber * lineHeight).clamp(0.0, maxOffset);
+      if (!mounted || !identical(widget.content, content)) return;
+      final target = _scrollOffsetForBody(range.start);
+      if (target == null) return;
 
       _isTtsScrolling = true;
       _scrollController
           .animateTo(
-            clampedOffset,
+            target,
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeInOut,
           )
@@ -1182,7 +1191,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         ttsHighlightRange != _lastTtsScrolledRange) {
       _cancelPositionRestore();
       _lastTtsScrolledRange = ttsHighlightRange;
-      _scrollToTtsHighlight(widget.content, ttsHighlightRange, textStyle);
+      _scrollToTtsHighlight(widget.content, ttsHighlightRange);
     }
 
     final scrollView = NotificationListener<ScrollNotification>(
@@ -1349,26 +1358,12 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
                   _positionAdjusting = false;
                   return;
                 }
-                final painter = _ensurePositionPainter();
-                if (painter == null) {
+                final target = _scrollOffsetForBody(anchor);
+                if (target == null) {
                   _positionAdjusting = false;
                   return;
                 }
-                final y = painter
-                    .getOffsetForCaret(
-                      TextPosition(offset: _bodyMap!.toDisplayOffset(anchor)),
-                      Rect.zero,
-                    )
-                    .dy;
-                // Capture clamps painter-y at 0, so every scroll offset in the
-                // padding band reports the first line. Restoring it to the very
-                // top (rather than y + padding = 16) picks the smallest offset
-                // that captures back to the same anchor and keeps the document's
-                // top padding visible.
-                final target = y <= 0 ? 0.0 : y + _scrollPadding;
-                _scrollController.jumpTo(
-                  target.clamp(0, _scrollController.position.maxScrollExtent),
-                );
+                _scrollController.jumpTo(target);
                 _positionAdjusting = false;
                 _saveBodyAnchor();
               });

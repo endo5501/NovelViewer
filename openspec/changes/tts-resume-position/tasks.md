@@ -4,8 +4,8 @@
 
 ## 1. 横書きの追従スクロール（D5）
 
-- [ ] 1.1 `tts_auto_scroll_test.dart` に、折り返す段落の後の文、ルビの後の文、長い段落の中の文で、文の始まる行がビューポート内に入るテストを加え、失敗を確認する
-- [ ] 1.2 `_scrollToTtsHighlight` を実際のレイアウトで測る方法に直し、1.1 と、既存の `tts_continuous_display_test.dart`・`tts_background_catch_up_test.dart`・`reading_position_restore_test.dart` が通ることを確認する
+- [x] 1.1 `tts_auto_scroll_test.dart` に、折り返す段落の後の文、ルビの後の文、長い段落の中の文で、文の始まる行がビューポート内に入るテストを加え、失敗を確認する
+- [x] 1.2 `_scrollToTtsHighlight` を実際のレイアウトで測る方法に直し、1.1 と、既存の `tts_continuous_display_test.dart`・`tts_background_catch_up_test.dart`・`reading_position_restore_test.dart` が通ることを確認する
 
 ## 2. 見えている範囲の公開（D2）
 
