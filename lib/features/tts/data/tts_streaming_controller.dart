@@ -20,7 +20,7 @@ import 'wav_writer.dart';
 import '../domain/tts_engine_config.dart';
 import '../domain/tts_episode_status.dart';
 import '../domain/tts_ref_wav_resolver.dart';
-import '../domain/tts_segment.dart';
+import '../domain/tts_segment_summary.dart';
 import '../providers/tts_playback_providers.dart';
 
 /// Reads a Riverpod provider value. Compatible with both
@@ -193,9 +193,11 @@ class TtsStreamingController {
       textHash: textHash,
     );
 
-    // Load existing segments into a map for quick lookup
-    final dbSegments = await _repository.getSegments(episodeId);
-    final dbSegmentMap = <int, TtsSegment>{
+    // Without the audio, which is read as each segment's turn comes: a whole
+    // episode's WAVs run to tens of megabytes, and reading them all would
+    // leave a silence where playback moves on to another episode.
+    final dbSegments = await _repository.getSegmentSummaries(episodeId);
+    final dbSegmentMap = <int, TtsSegmentSummary>{
       for (final row in dbSegments) row.segmentIndex: row,
     };
 
@@ -286,7 +288,7 @@ class TtsStreamingController {
   Future<_PlaybackResult> _startPlayback({
     required int episodeId,
     required List<TextSegment> segments,
-    required Map<int, TtsSegment> dbSegmentMap,
+    required Map<int, TtsSegmentSummary> dbSegmentMap,
     required TtsEngineConfig config,
     required String? fallbackRefWavPath,
     required bool modelsReady,
@@ -306,7 +308,7 @@ class TtsStreamingController {
     for (var i = startIndex; i < segments.length; i++) {
       final dbRow = dbSegmentMap[i];
       if (dbRow != null && dbRow.skip) continue;
-      if (dbRow == null || dbRow.audioData == null) {
+      if (dbRow == null || !dbRow.hasAudio) {
         totalToGenerate++;
       }
     }
@@ -318,11 +320,11 @@ class TtsStreamingController {
       ).set(TtsGenerationProgress(current: 0, total: totalToGenerate));
     }
 
-    // Pre-load dictionary entries once to avoid N+1 DB queries in the segment loop.
+    // Loaded once, when first needed, to avoid N+1 DB queries in the segment
+    // loop.
     final dict = _dictionaryRepository;
-    final dictEntries = dict != null && totalToGenerate > 0
-        ? await dict.getEntriesSortedByLength()
-        : null;
+    List<TtsDictionaryEntry>? dictEntries;
+    final gone = <int>{};
 
     for (var i = startIndex; i < segments.length; i++) {
       if (_stopped) break;
@@ -330,19 +332,30 @@ class TtsStreamingController {
       final dbRow = dbSegmentMap[i];
 
       // Excluded from reading aloud: neither generate nor play, and leave the
-      // highlight where it is. Checked before `hasAudio` because skipping
+      // highlight where it is. Checked before the audio because skipping
       // keeps any recording the segment already had.
       if (dbRow != null && dbRow.skip) continue;
 
-      final hasAudio = dbRow != null && dbRow.audioData != null;
+      final storedAudio = dbRow != null && dbRow.hasAudio
+          ? await _repository.getSegmentAudio(episodeId, i)
+          : null;
+      if (_stopped) break;
+      // Its audio went away since the episode was opened, so it was not
+      // counted as one to generate.
+      if (storedAudio == null &&
+          dbRow != null &&
+          dbRow.hasAudio &&
+          gone.add(i)) {
+        totalToGenerate++;
+      }
 
       Uint8List audioData;
       int textOffset;
       int textLength;
 
-      if (hasAudio) {
+      if (dbRow != null && storedAudio != null) {
         // Play existing audio
-        audioData = dbRow.audioData!;
+        audioData = storedAudio;
         textOffset = dbRow.textOffset;
         textLength = dbRow.textLength;
       } else {
@@ -350,6 +363,10 @@ class TtsStreamingController {
         // original (tag brackets out for an engine that reads tags, then the
         // dictionary).
         final rawText = dbRow?.text ?? segments[i].text;
+        if (dbRow == null && dict != null) {
+          dictEntries ??= await dict.getEntriesSortedByLength();
+          if (_stopped) break;
+        }
         final synthText = dbRow == null
             ? TtsDictionaryRepository.prepareSpeechText(
                 dictEntries ?? const [],
@@ -567,7 +584,7 @@ class TtsStreamingController {
   bool _hasPlayableSegmentAfter(
     int index,
     int segmentCount,
-    Map<int, TtsSegment> dbSegmentMap,
+    Map<int, TtsSegmentSummary> dbSegmentMap,
   ) {
     for (var j = index + 1; j < segmentCount; j++) {
       if (dbSegmentMap[j]?.skip ?? false) continue;
@@ -582,7 +599,7 @@ class TtsStreamingController {
   Future<void> _recordBlankSegmentAsSkipped({
     required int episodeId,
     required int segmentIndex,
-    required TtsSegment? dbRow,
+    required TtsSegmentSummary? dbRow,
     required String text,
     required TextSegment segment,
   }) async {

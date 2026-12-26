@@ -3660,6 +3660,85 @@ void main() {
       expect(state(), TtsPlaybackState.stopped);
     });
   });
+
+  group('audio read one sentence at a time', () {
+    const text = '文1。文2。';
+    const fileName = 'one_by_one.txt';
+    late _FakeTtsIsolate isolate;
+    late _ManualAudioPlayer player;
+    late TtsStreamingController controller;
+    late int episodeId;
+
+    setUp(() async {
+      isolate = _FakeTtsIsolate();
+      player = _ManualAudioPlayer();
+      controller = TtsStreamingController(
+        read: container.read,
+        ttsIsolate: isolate,
+        audioPlayer: player,
+        repository: repository,
+        tempDirPath: tempDir.path,
+        bufferDrainDelay: Duration.zero,
+      );
+      episodeId = await repository.createEpisode(
+        fileName: fileName,
+        sampleRate: 24000,
+        status: TtsEpisodeStatus.completed,
+        textHash: _computeTextHash(text),
+      );
+      for (var i = 0; i < 2; i++) {
+        await repository.insertSegment(
+          episodeId: episodeId,
+          segmentIndex: i,
+          text: '文${i + 1}。',
+          textOffset: i * 3,
+          textLength: 3,
+          audioData: _makeWavBytes(),
+          sampleCount: 5,
+        );
+      }
+    });
+
+    Future<TtsStartOutcome> start() => controller.start(
+      resolveRefWavPath: null,
+      modelsReady: true,
+      text: text,
+      fileName: fileName,
+      config: _qwen3Config(),
+    );
+
+    test('a sentence is read when its turn comes, not at the start', () async {
+      final future = start();
+      await _pumpUntil(() => player.isPlaying);
+      final replaced = Uint8List.fromList(List.filled(60, 7));
+      await repository.updateSegmentAudio(episodeId, 1, replaced, 8);
+
+      player.simulateCompletion();
+      await _pumpUntil(() => player.playedFiles.length == 2);
+      expect(File(player.playedFiles.last).readAsBytesSync(), replaced);
+
+      player.simulateCompletion();
+      expect(await future, TtsStartOutcome.completed);
+      expect(isolate.synthesizeRequests, isEmpty);
+    });
+
+    test('a sentence whose audio went away meanwhile is generated', () async {
+      final future = start();
+      await _pumpUntil(() => player.isPlaying);
+      await (await database.database).update('tts_segments', {
+        'audio_data': null,
+        'sample_count': null,
+      }, where: 'segment_index = 1');
+
+      player.simulateCompletion();
+      await _pumpUntil(() => player.playedFiles.length == 2);
+      expect(isolate.synthesizeRequests, ['文2。']);
+
+      player.simulateCompletion();
+      expect(await future, TtsStartOutcome.completed);
+      expect(await repository.getAudioSegmentCount(episodeId), 2);
+    });
+  });
 }
 
 Future<void> _pumpUntil(

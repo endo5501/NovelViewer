@@ -125,6 +125,19 @@ class TtsAudioRepository {
     return TtsSegment.fromRow(rows.first);
   }
 
+  /// The WAV of one segment, or null when it has none.
+  Future<Uint8List?> getSegmentAudio(int episodeId, int segmentIndex) async {
+    final db = await _database.database;
+    final rows = await db.query(
+      'tts_segments',
+      columns: ['audio_data'],
+      where: 'episode_id = ? AND segment_index = ?',
+      whereArgs: [episodeId, segmentIndex],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['audio_data'] as Uint8List?;
+  }
+
   Future<int> getSegmentCount(int episodeId) async {
     final db = await _database.database;
     final result = await db.rawQuery(
