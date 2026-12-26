@@ -52,8 +52,16 @@ void main() {
 
   Future<void> stop(WidgetTester tester) async {
     await tester.tap(find.byIcon(Icons.stop));
+    // Until it is over, the button to resume shows the same icon as the one
+    // to play.
+    await waitUntil(
+      () =>
+          h.container.read(ttsPlaybackStateProvider) ==
+          TtsPlaybackState.stopped,
+    );
     await settle(tester);
     expect(highlighted(), isNull);
+    expect(find.byIcon(Icons.stop), findsNothing);
   }
 
   for (final mode in TextDisplayMode.values) {
