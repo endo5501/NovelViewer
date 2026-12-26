@@ -179,7 +179,9 @@ class TtsPlaybackSession with WidgetsBindingObserver {
       );
       if (run.stopped || !_ref.mounted) return;
       switch (outcome) {
-        case TtsStartOutcome.completed || TtsStartOutcome.stopped:
+        case TtsStartOutcome.completed ||
+            TtsStartOutcome.stopped ||
+            TtsStartOutcome.nextIncomplete:
           break;
         case TtsStartOutcome.modelNotReady:
           _notify(const TtsPlaybackModelNotReady());

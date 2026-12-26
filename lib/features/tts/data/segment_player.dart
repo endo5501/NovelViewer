@@ -115,6 +115,11 @@ class SegmentPlayer {
     }
   }
 
+  /// Readies the player for more after a segment played as the last one,
+  /// which leaves the player running: `play()` does nothing on a player that
+  /// already plays.
+  Future<void> settle() => _player.pause();
+
   /// Interrupts the current segment without permanently disabling this
   /// player. Skips any pending drain delay. After [interrupt], a fresh
   /// [playSegment] call still works — use this for "user pressed stop, but

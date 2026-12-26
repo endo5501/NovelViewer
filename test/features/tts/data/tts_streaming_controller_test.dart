@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show TextRange;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -3737,6 +3738,280 @@ void main() {
       player.simulateCompletion();
       expect(await future, TtsStartOutcome.completed);
       expect(await repository.getAudioSegmentCount(episodeId), 2);
+    });
+  });
+
+  group('continuing into following episodes', () {
+    late _FakeTtsIsolate isolate;
+    late _ManualAudioPlayer player;
+    late TtsStreamingController controller;
+    late List<TtsFollowingEpisode> following;
+    late List<String> entered;
+    late List<TtsPlaybackState> states;
+
+    /// Holds the answer about the next episode back while set.
+    Completer<void>? deciding;
+
+    setUp(() {
+      isolate = _FakeTtsIsolate();
+      player = _ManualAudioPlayer();
+      following = [];
+      entered = [];
+      states = [];
+      deciding = null;
+      container.listen(ttsPlaybackStateProvider, (_, s) => states.add(s));
+      controller = TtsStreamingController(
+        read: container.read,
+        ttsIsolate: isolate,
+        audioPlayer: player,
+        repository: repository,
+        tempDirPath: tempDir.path,
+        bufferDrainDelay: Duration.zero,
+        nextEpisode: () async {
+          await deciding?.future;
+          return following.isEmpty ? null : following.removeAt(0);
+        },
+      );
+    });
+
+    TtsPlaybackState state() => container.read(ttsPlaybackStateProvider);
+
+    Uint8List wav(int value) => Uint8List.fromList(List.filled(60, value));
+
+    /// An episode of two sentences; [audio] of them have audio.
+    Future<int> store(
+      String name,
+      int value, {
+      int audio = 2,
+      int skipped = 0,
+      String text = '文1。文2。',
+    }) async {
+      final id = await repository.createEpisode(
+        fileName: name,
+        sampleRate: 24000,
+        status: TtsEpisodeStatus.partial,
+        textHash: _computeTextHash(text),
+      );
+      for (var i = 0; i < audio + skipped; i++) {
+        await repository.insertSegment(
+          episodeId: id,
+          segmentIndex: i,
+          text: '文${i + 1}。',
+          textOffset: i * 3,
+          textLength: 3,
+          audioData: i < audio ? wav(value + i) : null,
+          sampleCount: 8,
+          skip: i >= audio,
+        );
+      }
+      return id;
+    }
+
+    TtsFollowingEpisode episode(String name, {String text = '文1。文2。'}) =>
+        TtsFollowingEpisode(
+          fileName: name,
+          text: text,
+          onEnter: () => entered.add(name),
+        );
+
+    Future<TtsStartOutcome> start() => controller.start(
+      resolveRefWavPath: null,
+      modelsReady: true,
+      text: '文1。文2。',
+      fileName: '1.txt',
+      config: _qwen3Config(),
+    );
+
+    Future<void> played(int count) =>
+        _pumpUntil(() => player.playedFiles.length == count);
+
+    test('plays on with the same player and never shows as stopped', () async {
+      await store('1.txt', 10);
+      final second = await store('2.txt', 20);
+      following = [episode('2.txt')];
+      final future = start();
+
+      final sounded = <int>[];
+      for (var i = 1; i <= 4; i++) {
+        await played(i);
+        sounded.add(File(player.playedFiles.last).readAsBytesSync().first);
+        expect(player.isDisposed, isFalse);
+        expect(states, isNot(contains(TtsPlaybackState.stopped)));
+        player.simulateCompletion();
+      }
+
+      expect(await future, TtsStartOutcome.completed);
+      expect(sounded, [10, 11, 20, 21]);
+      expect(entered, ['2.txt']);
+      expect(state(), TtsPlaybackState.stopped);
+      expect(player.isDisposed, isTrue);
+      final stored = await repository.findEpisodeByFileName('2.txt');
+      expect(stored!.id, second);
+      expect(stored.status, TtsEpisodeStatus.completed);
+      expect(tempDir.listSync().where((f) => f.path.endsWith('.wav')), isEmpty);
+    });
+
+    test(
+      'the highlight goes away before the next episode is entered',
+      () async {
+        await store('1.txt', 10);
+        await store('2.txt', 20);
+        TextRange? atEntry = const TextRange(start: 0, end: 1);
+        following = [
+          TtsFollowingEpisode(
+            fileName: '2.txt',
+            text: '文1。文2。',
+            onEnter: () => atEntry = container.read(ttsHighlightRangeProvider),
+          ),
+        ];
+        final future = start();
+        for (var i = 1; i <= 2; i++) {
+          await played(i);
+          player.simulateCompletion();
+        }
+        await played(3);
+        expect(atEntry, isNull);
+        expect(
+          container.read(ttsHighlightRangeProvider),
+          const TextRange(start: 0, end: 3),
+        );
+        await controller.stop();
+        await future;
+      },
+    );
+
+    test('a pause between the episodes holds the next one', () async {
+      await store('1.txt', 10);
+      await store('2.txt', 20);
+      following = [episode('2.txt')];
+      deciding = Completer();
+      final future = start();
+      await played(1);
+      player.simulateCompletion();
+      await played(2);
+      player.simulateCompletion();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      await controller.pause();
+      deciding!.complete();
+      await _pumpUntil(() => entered.isNotEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(player.playedFiles, hasLength(2));
+      expect(state(), TtsPlaybackState.paused);
+
+      await controller.resume();
+      await played(3);
+      expect(state(), TtsPlaybackState.playing);
+      await controller.stop();
+      expect(await future, TtsStartOutcome.stopped);
+    });
+
+    test('a stop between the episodes keeps the next one closed', () async {
+      await store('1.txt', 10);
+      await store('2.txt', 20);
+      following = [episode('2.txt')];
+      deciding = Completer();
+      final future = start();
+      await played(1);
+      player.simulateCompletion();
+      await played(2);
+      player.simulateCompletion();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      await controller.stop();
+      deciding!.complete();
+      expect(await future, TtsStartOutcome.stopped);
+      expect(entered, isEmpty);
+      expect(player.playedFiles, hasLength(2));
+      expect(state(), TtsPlaybackState.stopped);
+    });
+
+    test('a failure does not go on to the next episode', () async {
+      following = [episode('2.txt')];
+      await store('2.txt', 20);
+      isolate.failSynthesisOnCall = 1;
+      expect(await start(), TtsStartOutcome.failed);
+      expect(entered, isEmpty);
+      expect(state(), TtsPlaybackState.stopped);
+    });
+
+    test('an episode with nothing to sound is passed through', () async {
+      await store('1.txt', 10);
+      await store('2.txt', 20, audio: 0, skipped: 2);
+      await store('4.txt', 40);
+      following = [
+        episode('2.txt'),
+        episode('3.txt', text: ''),
+        episode('4.txt'),
+      ];
+      final future = start();
+      for (var i = 1; i <= 2; i++) {
+        await played(i);
+        player.simulateCompletion();
+      }
+      await played(3);
+      expect(File(player.playedFiles.last).readAsBytesSync().first, 40);
+      expect(entered, ['2.txt', '3.txt', '4.txt']);
+      await controller.stop();
+      await future;
+    });
+
+    group('only stored audio is used', () {
+      /// Plays episode 1 to its end and expects the run to end there.
+      Future<void> expectEndsAfterFirst() async {
+        final future = start();
+        for (var i = 1; i <= 2; i++) {
+          await played(i);
+          player.simulateCompletion();
+        }
+        expect(await future, TtsStartOutcome.nextIncomplete);
+        expect(entered, isEmpty);
+        expect(isolate.loadModelCalls, isEmpty);
+        expect(player.playedFiles, hasLength(2));
+        expect(state(), TtsPlaybackState.stopped);
+      }
+
+      test('a revised episode keeps its audio and is not entered', () async {
+        await store('1.txt', 10);
+        final id = await store('2.txt', 20);
+        following = [episode('2.txt', text: '改稿。文2。')];
+        await expectEndsAfterFirst();
+        expect(await repository.getAudioSegmentCount(id), 2);
+      });
+
+      test('a missing sentence is not generated', () async {
+        await store('1.txt', 10);
+        final id = await store('2.txt', 20, audio: 1);
+        following = [episode('2.txt')];
+        await expectEndsAfterFirst();
+        expect(await repository.getAudioSegmentCount(id), 1);
+      });
+
+      test('an episode without audio is not created', () async {
+        await store('1.txt', 10);
+        following = [episode('2.txt')];
+        await expectEndsAfterFirst();
+        expect(await repository.findEpisodeByFileName('2.txt'), isNull);
+      });
+
+      test('audio that goes away while the episode plays ends it', () async {
+        await store('1.txt', 10);
+        await store('2.txt', 20);
+        following = [episode('2.txt')];
+        final future = start();
+        for (var i = 1; i <= 2; i++) {
+          await played(i);
+          player.simulateCompletion();
+        }
+        await played(3);
+        await (await database.database).update('tts_segments', {
+          'audio_data': null,
+          'sample_count': null,
+        }, where: 'segment_index = 1');
+        player.simulateCompletion();
+        expect(await future, TtsStartOutcome.nextIncomplete);
+        expect(isolate.loadModelCalls, isEmpty);
+      });
     });
   });
 }

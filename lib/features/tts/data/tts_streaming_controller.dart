@@ -36,11 +36,35 @@ typedef Reader = T Function<T>(ProviderListenable<T> provider);
 /// [modelNotReady] means synthesis was required but the engine's models are
 /// missing or predate the current pinned revision. Playback of already
 /// generated audio never reports it: that path loads no model.
-enum TtsStartOutcome { completed, stopped, failed, modelNotReady }
+/// [nextIncomplete] means a following episode turned out not to have all its
+/// audio, so playback ended there.
+enum TtsStartOutcome {
+  completed,
+  stopped,
+  failed,
+  modelNotReady,
+  nextIncomplete,
+}
+
+/// An episode to play on into. Only its stored audio is played: nothing is
+/// generated for it, and nothing stored is thrown away.
+class TtsFollowingEpisode {
+  const TtsFollowingEpisode({
+    required this.fileName,
+    required this.text,
+    this.onEnter,
+  });
+
+  final String fileName;
+  final String text;
+
+  /// Called once its audio is found complete, before any of it sounds.
+  final void Function()? onEnter;
+}
 
 /// How the generation/playback loop ended, before the caller folds in a user
 /// stop and the resulting episode status.
-enum _PlaybackResult { finished, failed, modelNotReady }
+enum _PlaybackResult { finished, failed, modelNotReady, audioMissing }
 
 class TtsStreamingController {
   static final _log = Logger('tts.streaming');
@@ -58,7 +82,9 @@ class TtsStreamingController {
     SynthesisForegroundGate foregroundGate = const AlwaysForegroundGate(),
     TtsIsolate Function() isolateFactory = TtsIsolate.new,
     Stream<void>? systemPauseRequests,
+    Future<TtsFollowingEpisode?> Function()? nextEpisode,
   }) : _read = read,
+       _nextEpisode = nextEpisode,
        _systemPauseRequests = systemPauseRequests,
        _foregroundGate = foregroundGate,
        _isolateFactory = isolateFactory,
@@ -83,6 +109,9 @@ class TtsStreamingController {
   /// including those that land between segments, where the player has
   /// nothing to pause and would not report them.
   final Stream<void>? _systemPauseRequests;
+
+  /// Asked at the end of each episode for the one to play on into.
+  final Future<TtsFollowingEpisode?> Function()? _nextEpisode;
 
   /// Makes the worker for a fresh session, after one was given up because
   /// the app went to the background in the middle of its work.
@@ -114,6 +143,10 @@ class TtsStreamingController {
   /// `waiting` rather than claim something is playing.
   bool _generating = false;
   final _writtenFiles = <String>[];
+
+  /// Counts the episodes of a run, to keep their temporary files apart: the
+  /// player may still hold the last file of the one before.
+  int _episodeNumber = 0;
   String? _lastFailureReason;
 
   /// Why the last [start] failed, or `null` if it completed, was stopped, or
@@ -124,6 +157,9 @@ class TtsStreamingController {
   /// wrong rather than just *that* something did.
   String? get lastFailureReason => _lastFailureReason;
 
+  /// Plays the episode [text] of [fileName], and then those `nextEpisode`
+  /// names, all with one player and one session: playback is not stopped
+  /// between them, so a pause or an interruption there is held like any other.
   Future<TtsStartOutcome> start({
     required String text,
     required String fileName,
@@ -137,11 +173,12 @@ class TtsStreamingController {
     _heldForForeground = false;
     _generating = false;
     _lastFailureReason = null;
+    _episodeNumber = 0;
     final systemPauses = _systemPauseRequests?.listen(
       (_) => _onSystemPauseRequest(),
     );
     try {
-      return await _run(
+      var outcome = await _playEpisode(
         text: text,
         fileName: fileName,
         config: config,
@@ -149,22 +186,66 @@ class TtsStreamingController {
         resolveRefWavPath: resolveRefWavPath,
         startOffset: startOffset,
       );
+      while (!_stopped && outcome == TtsStartOutcome.completed) {
+        final next = await _nextEpisode?.call();
+        if (_stopped || next == null) break;
+        await _segmentPlayer.settle();
+        await _cleanupFiles();
+        if (_stopped) break;
+        _episodeNumber++;
+        outcome = await _playEpisode(
+          text: next.text,
+          fileName: next.fileName,
+          config: config,
+          modelsReady: modelsReady,
+          resolveRefWavPath: resolveRefWavPath,
+          storedOnly: true,
+          onEnter: next.onEnter,
+        );
+      }
+      return _stopped ? TtsStartOutcome.stopped : outcome;
     } finally {
+      if (!_stopped) {
+        _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.stopped);
+        _read(ttsHighlightRangeProvider.notifier).set(null);
+      }
       await systemPauses?.cancel();
+      // Always release isolate + segment-player resources and clear temp
+      // files, even on early exit (model-load failure, exception).
+      await _session.dispose();
+      if (!_stopped) {
+        await _segmentPlayer.dispose();
+        await _cleanupFiles();
+      }
     }
   }
 
-  Future<TtsStartOutcome> _run({
+  void _enter(void Function()? onEnter) {
+    _read(ttsHighlightRangeProvider.notifier).set(null);
+    _read(
+      ttsGenerationProgressProvider.notifier,
+    ).set(TtsGenerationProgress.zero);
+    onEnter?.call();
+  }
+
+  /// Plays one episode. With [storedOnly] it is left untouched, and not
+  /// entered, unless every sentence of [text] has audio or is skipped.
+  Future<TtsStartOutcome> _playEpisode({
     required String text,
     required String fileName,
     required TtsEngineConfig config,
     required bool modelsReady,
     required String Function(String fileName)? resolveRefWavPath,
     int? startOffset,
+    bool storedOnly = false,
+    void Function()? onEnter,
   }) async {
     final textHash = computeContentHash(text);
     final segments = _textSegmenter.splitIntoSentences(text);
-    if (segments.isEmpty) return TtsStartOutcome.completed;
+    if (segments.isEmpty) {
+      if (storedOnly) _enter(onEnter);
+      return TtsStartOutcome.completed;
+    }
 
     // Engine-config-derived values used for episode bookkeeping. The fallback
     // refWavPath only applies to Qwen3 (Piper does not do voice cloning).
@@ -174,6 +255,9 @@ class TtsStreamingController {
     var episode = await _repository.findEpisodeByFileName(fileName);
     int? episodeId;
 
+    if (storedOnly && (episode == null || episode.textHash != textHash)) {
+      return TtsStartOutcome.nextIncomplete;
+    }
     if (episode != null) {
       if (episode.textHash != null && episode.textHash == textHash) {
         // Text unchanged - reuse existing data
@@ -201,6 +285,18 @@ class TtsStreamingController {
       for (final row in dbSegments) row.segmentIndex: row,
     };
 
+    if (storedOnly) {
+      for (var i = 0; i < segments.length; i++) {
+        final row = dbSegmentMap[i];
+        if (row == null || !(row.skip || row.hasAudio)) {
+          return TtsStartOutcome.nextIncomplete;
+        }
+      }
+      // A stop leaves the reader at the episode they stopped.
+      if (_stopped) return TtsStartOutcome.stopped;
+      _enter(onEnter);
+    }
+
     // Start playback with on-demand generation.
     //
     // Note: failure detection here assumes `ensureModelLoaded`/`synthesize`
@@ -208,79 +304,72 @@ class TtsStreamingController {
     // resolves, this loop hangs and the status is never updated. That hang
     // (missing timeout / isolate liveness monitoring) is tracked separately as
     // F144 and is out of scope for this change.
-    try {
-      final result = await _startPlayback(
-        episodeId: episodeId,
-        segments: segments,
-        dbSegmentMap: dbSegmentMap,
-        config: config,
-        fallbackRefWavPath: fallbackRefWavPath,
-        modelsReady: modelsReady,
-        startOffset: startOffset,
-        resolveRefWavPath: resolveRefWavPath,
-      );
+    final result = await _startPlayback(
+      episodeId: episodeId,
+      segments: segments,
+      dbSegmentMap: dbSegmentMap,
+      config: config,
+      fallbackRefWavPath: fallbackRefWavPath,
+      modelsReady: modelsReady,
+      startOffset: startOffset,
+      resolveRefWavPath: resolveRefWavPath,
+      storedOnly: storedOnly,
+    );
 
-      // Resolve the terminal status. A user stop and an engine failure both
-      // exit the loop early, but only a failure (F101) is surfaced as an
-      // error: a stop keeps `partial`, while a failure with no usable audio
-      // deletes the episode so the file reverts to `none` instead of showing
-      // a phantom "ready" episode.
-      if (_stopped) {
+    // Resolve the terminal status. A user stop and an engine failure both
+    // exit the loop early, but only a failure (F101) is surfaced as an
+    // error: a stop keeps `partial`, while a failure with no usable audio
+    // deletes the episode so the file reverts to `none` instead of showing
+    // a phantom "ready" episode.
+    if (_stopped) {
+      await _repository.updateEpisodeStatus(
+        episodeId,
+        TtsEpisodeStatus.partial,
+      );
+      return TtsStartOutcome.stopped;
+    }
+    if (result != _PlaybackResult.finished) {
+      // Read the cause before `finally` disposes the session: the caller
+      // only gets a TtsStartOutcome enum back, so the reason has to be
+      // stashed here or it is gone by the time the UI can ask for it.
+      // A run fails either loading the model or synthesizing; each clears
+      // its own reason when it starts, so at most one of these is set.
+      _lastFailureReason =
+          _session.lastSynthesisError ?? _session.lastModelLoadError;
+      // Use a COUNT query rather than loading every segment's WAV blob just
+      // to test for presence of audio on this (failure) path. Audio-only,
+      // NOT the satisfied-count: an episode whose only rows are skipped
+      // holds nothing playable, and keeping it would show a "partially
+      // generated" badge for a file with no audio in it.
+      final hasAudio = await _repository.getAudioSegmentCount(episodeId) > 0;
+      if (hasAudio || storedOnly) {
         await _repository.updateEpisodeStatus(
           episodeId,
           TtsEpisodeStatus.partial,
         );
-        return TtsStartOutcome.stopped;
+      } else {
+        await _repository.deleteEpisode(episodeId);
       }
-      if (result != _PlaybackResult.finished) {
-        // Read the cause before `finally` disposes the session: the caller
-        // only gets a TtsStartOutcome enum back, so the reason has to be
-        // stashed here or it is gone by the time the UI can ask for it.
-        // A run fails either loading the model or synthesizing; each clears
-        // its own reason when it starts, so at most one of these is set.
-        _lastFailureReason =
-            _session.lastSynthesisError ?? _session.lastModelLoadError;
-        // Use a COUNT query rather than loading every segment's WAV blob just
-        // to test for presence of audio on this (failure) path. Audio-only,
-        // NOT the satisfied-count: an episode whose only rows are skipped
-        // holds nothing playable, and keeping it would show a "partially
-        // generated" badge for a file with no audio in it.
-        final hasAudio = await _repository.getAudioSegmentCount(episodeId) > 0;
-        if (hasAudio) {
-          await _repository.updateEpisodeStatus(
-            episodeId,
-            TtsEpisodeStatus.partial,
-          );
-        } else {
-          await _repository.deleteEpisode(episodeId);
-        }
-        return result == _PlaybackResult.modelNotReady
-            ? TtsStartOutcome.modelNotReady
-            : TtsStartOutcome.failed;
-      }
-      // The loop only covers `startOffset` onward, so a run that starts
-      // mid-episode can finish with earlier segments still ungenerated.
-      // Claiming `completed` there would show the file as fully generated and
-      // let an MP3 export silently drop the missing prefix.
-      final generatedCount = await _repository.getGeneratedSegmentCount(
-        episodeId,
-      );
-      await _repository.updateEpisodeStatus(
-        episodeId,
-        generatedCount >= segments.length
-            ? TtsEpisodeStatus.completed
-            : TtsEpisodeStatus.partial,
-      );
-      return TtsStartOutcome.completed;
-    } finally {
-      // Always release isolate + segment-player resources and clear temp
-      // files, even on early exit (model-load failure, exception).
-      await _session.dispose();
-      if (!_stopped) {
-        await _segmentPlayer.dispose();
-        await _cleanupFiles();
-      }
+      return switch (result) {
+        _PlaybackResult.modelNotReady => TtsStartOutcome.modelNotReady,
+        _PlaybackResult.audioMissing => TtsStartOutcome.nextIncomplete,
+        _ => TtsStartOutcome.failed,
+      };
     }
+    // The loop only covers `startOffset` onward, so a run that starts
+    // mid-episode can finish with earlier segments still ungenerated.
+    // Claiming `completed` there would show the file as fully generated and
+    // let an MP3 export silently drop the missing prefix.
+    final generatedCount = await _repository.getGeneratedSegmentCount(
+      episodeId,
+    );
+    await _repository.updateEpisodeStatus(
+      episodeId,
+      generatedCount >= segments.length
+          ? TtsEpisodeStatus.completed
+          : TtsEpisodeStatus.partial,
+    );
+    return TtsStartOutcome.completed;
   }
 
   /// Runs the generation/playback loop. A user stop (`_stopped`) also exits
@@ -293,6 +382,7 @@ class TtsStreamingController {
     required String? fallbackRefWavPath,
     required bool modelsReady,
     required String Function(String fileName)? resolveRefWavPath,
+    required bool storedOnly,
     int? startOffset,
   }) async {
     var playbackResult = _PlaybackResult.finished;
@@ -340,6 +430,10 @@ class TtsStreamingController {
           ? await _repository.getSegmentAudio(episodeId, i)
           : null;
       if (_stopped) break;
+      if (storedAudio == null && storedOnly) {
+        playbackResult = _PlaybackResult.audioMissing;
+        break;
+      }
       // Its audio went away since the episode was opened, so it was not
       // counted as one to generate.
       if (storedAudio == null &&
@@ -531,7 +625,8 @@ class TtsStreamingController {
       }
 
       // Write to temp file
-      final filePath = '$tempDirPath/tts_streaming_$i.wav';
+      final episodeMark = _episodeNumber == 0 ? '' : '${_episodeNumber}_';
+      final filePath = '$tempDirPath/tts_streaming_$episodeMark$i.wav';
       final file = File(filePath);
       await file.writeAsBytes(audioData);
       _writtenFiles.add(filePath);
@@ -562,14 +657,6 @@ class TtsStreamingController {
       await _segmentPlayer.playSegment(filePath, isLast: isLast);
 
       if (_stopped) break;
-    }
-
-    if (!_stopped) {
-      // All segments played — clear UI state. The segment player and temp
-      // files are disposed by `start()`'s outer finally so this branch and
-      // the exception path stay symmetric.
-      _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.stopped);
-      _read(ttsHighlightRangeProvider.notifier).set(null);
     }
 
     return playbackResult;
@@ -741,12 +828,16 @@ class TtsStreamingController {
   }
 
   Future<void> _cleanupFiles() async {
-    for (final path in _writtenFiles) {
+    for (final path in List.of(_writtenFiles)) {
       final file = File(path);
-      if (await file.exists()) {
-        await file.delete();
+      try {
+        if (await file.exists()) await file.delete();
+        _writtenFiles.remove(path);
+      } on FileSystemException catch (e) {
+        // Windows does not delete the file the player still holds. It stays
+        // listed, for the cleanup after the next episode or the player's end.
+        _log.fine('Left a temporary file for later: $e');
       }
     }
-    _writtenFiles.clear();
   }
 }
