@@ -32,7 +32,7 @@
 - [x] 5.1 Dart 側のチャネルのテスト（`update` / `clear` の引数、受けた操作の振り分け、iOS 以外では何もしないこと）を書き、失敗することを確認する
 - [x] 5.2 Dart 側のチャネルを実装し、5.1 が通ることを確認する
 - [x] 5.3 `tts_controls_bar` のテストに、開始時の作品名と話名、題名が無いときのフォルダ名、状態の変化に合わせた更新、停止・終了での消去、再生していないときの操作の無視を加え、失敗を確認してから実装して通す
-- [ ] 5.4 `AppDelegate.swift` に `novel_viewer/now_playing` を実装し、`scripts/build_app.sh ios` が成功することを確認する
+- [x] 5.4 `AppDelegate.swift` に `novel_viewer/now_playing` を実装し、`scripts/build_app.sh ios` が成功することを確認する
 
 ## 6. 画面の追従と文書（D6）
 
