@@ -137,7 +137,13 @@ final class NowPlayingBridge {
     if MPNowPlayingInfoCenter.default().nowPlayingInfo == nil {
       return .noActionableNowPlayingItem
     }
-    channel.invokeMethod(method, arguments: nil)
+    // A platform channel must be used from the main thread. Remote command
+    // handlers are not promised to run there.
+    if Thread.isMainThread {
+      channel.invokeMethod(method, arguments: nil)
+    } else {
+      DispatchQueue.main.async { [channel] in channel.invokeMethod(method, arguments: nil) }
+    }
     return .success
   }
 }
