@@ -124,13 +124,13 @@ class TtsStreamingController {
     SegmentPlayer? segmentPlayer,
     SynthesisForegroundGate foregroundGate = const AlwaysForegroundGate(),
     TtsIsolate Function() isolateFactory = TtsIsolate.new,
-    Stream<void>? systemPauseRequests,
+    Stream<SystemAudioEvent>? systemAudioEvents,
     Future<TtsFollowingEpisode?> Function()? nextEpisode,
     Stopwatch? soundingTime,
   }) : _read = read,
        _nextEpisode = nextEpisode,
        _soundingTime = soundingTime ?? Stopwatch(),
-       _systemPauseRequests = systemPauseRequests,
+       _systemAudioEvents = systemAudioEvents,
        _foregroundGate = foregroundGate,
        _isolateFactory = isolateFactory,
        _repository = repository,
@@ -150,10 +150,9 @@ class TtsStreamingController {
   final Reader _read;
   final SynthesisForegroundGate _foregroundGate;
 
-  /// Pauses the system asks for (an interruption, unplugged headphones),
-  /// including those that land between segments, where the player has
-  /// nothing to pause and would not report them.
-  final Stream<void>? _systemPauseRequests;
+  /// What the system does to the audio, including between segments, where the
+  /// player has nothing to pause and would not report it.
+  final Stream<SystemAudioEvent>? _systemAudioEvents;
 
   /// Asked at the end of each episode for the one to play on into.
   final Future<TtsFollowingEpisode?> Function()? _nextEpisode;
@@ -196,6 +195,10 @@ class TtsStreamingController {
   /// come to the front. A resume in the background keeps it paused.
   bool _heldForForeground = false;
 
+  /// Set while the loop is paused only because an interruption began between
+  /// two segments, so that its end may let playback go on.
+  bool _gapInterrupted = false;
+
   /// Whether the loop is generating a segment, so [resume] can report
   /// `waiting` rather than claim something is playing.
   bool _generating = false;
@@ -233,9 +236,8 @@ class TtsStreamingController {
     _current = null;
     _move = null;
     _episodeNumber = 0;
-    final systemPauses = _systemPauseRequests?.listen(
-      (_) => _onSystemPauseRequest(),
-    );
+    _gapInterrupted = false;
+    final systemEvents = _systemAudioEvents?.listen(_onSystemAudioEvent);
     try {
       var play = _Play(
         text: text,
@@ -276,7 +278,7 @@ class TtsStreamingController {
         _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.stopped);
         _read(ttsHighlightRangeProvider.notifier).set(null);
       }
-      await systemPauses?.cancel();
+      await systemEvents?.cancel();
       // Always release isolate + segment-player resources and clear temp
       // files, even on early exit (model-load failure, exception).
       await _session.dispose();
@@ -322,6 +324,7 @@ class TtsStreamingController {
     _soundingTime.stop();
     // What it waited to generate is no longer what is to be played.
     _heldForForeground = false;
+    _gapInterrupted = false;
     unawaited(_segmentPlayer.skip());
     _releaseWaiters();
   }
@@ -828,6 +831,7 @@ class TtsStreamingController {
   /// Returns false when the run was stopped instead.
   Future<bool> _holdForForeground() async {
     _paused = true;
+    _gapInterrupted = false;
     _heldForForeground = true;
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
     await _waitWhilePaused();
@@ -861,12 +865,14 @@ class TtsStreamingController {
 
   Future<void> pause() async {
     _paused = true;
+    _gapInterrupted = false;
     _soundingTime.stop();
     await _segmentPlayer.pause();
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
   }
 
   Future<void> resume() async {
+    _gapInterrupted = false;
     if (_heldForForeground) {
       if (!_foregroundGate.isForeground) return;
       _heldForForeground = false;
@@ -887,12 +893,28 @@ class TtsStreamingController {
     ).set(_generating ? TtsPlaybackState.waiting : TtsPlaybackState.playing);
   }
 
-  /// The system asked for a pause. While a segment sounds, the player pauses
-  /// itself and the segment player reports it, and pausing the player here
-  /// would keep it from resuming after a call. Otherwise nothing sounds, and
-  /// the next segment is held.
-  void _onSystemPauseRequest() {
-    if (_stopped || _segmentPlayer.isMidSegment) return;
+  /// While a segment sounds, the player pauses itself and the segment player
+  /// reports it, and pausing the player here would keep it from resuming
+  /// after a call. Otherwise nothing sounds, and the next segment is held.
+  void _onSystemAudioEvent(SystemAudioEvent event) {
+    if (_stopped) return;
+    switch (event) {
+      case SystemAudioEvent.interruptionBegan:
+        if (_segmentPlayer.isMidSegment) return;
+        final wasPaused = _paused;
+        _holdBetweenSegments();
+        if (!wasPaused) _gapInterrupted = true;
+      case SystemAudioEvent.interruptionEndedMayResume:
+        if (_gapInterrupted) unawaited(resume());
+      case SystemAudioEvent.interruptionEnded:
+        _gapInterrupted = false;
+      case SystemAudioEvent.outputLost:
+        _gapInterrupted = false;
+        if (!_segmentPlayer.isMidSegment) _holdBetweenSegments();
+    }
+  }
+
+  void _holdBetweenSegments() {
     _segmentPlayer.holdNextSegment();
     _onSystemPause();
   }

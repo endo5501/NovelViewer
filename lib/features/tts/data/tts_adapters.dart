@@ -49,29 +49,40 @@ class JustAudioPlayer implements TtsAudioPlayer {
   Future<void> dispose() => _player.dispose();
 }
 
-/// Whether [event] asks for playback to pause.
+/// What [event] means for playback, or null for one that does not pause it.
 @visibleForTesting
-bool isPauseInterruption(AudioInterruptionEvent event) =>
-    event.begin && event.type != AudioInterruptionType.duck;
+SystemAudioEvent? systemAudioEventOf(AudioInterruptionEvent event) => switch ((
+  event.begin,
+  event.type,
+)) {
+  (_, AudioInterruptionType.duck) => null,
+  (true, _) => SystemAudioEvent.interruptionBegan,
+  (false, AudioInterruptionType.pause) =>
+    SystemAudioEvent.interruptionEndedMayResume,
+  (false, AudioInterruptionType.unknown) => SystemAudioEvent.interruptionEnded,
+};
 
-/// The pauses the system asks for: an interruption such as a call, or the
-/// headphones in use being unplugged. just_audio pauses a playing segment
-/// for these itself; this also reports those that land between segments.
-Stream<void> systemAudioPauseRequests() {
+/// Interruptions such as a call, and the headphones in use being unplugged.
+/// just_audio answers these itself for a segment that is playing; this also
+/// reports those that land between segments.
+Stream<SystemAudioEvent> systemAudioEvents() {
   final subscriptions = <StreamSubscription<void>>[];
-  late final StreamController<void> controller;
-  controller = StreamController<void>.broadcast(
+  late final StreamController<SystemAudioEvent> controller;
+  controller = StreamController<SystemAudioEvent>.broadcast(
     onListen: () async {
       final session = await AudioSession.instance;
       if (!controller.hasListener) return;
       subscriptions
         ..add(
-          session.becomingNoisyEventStream.listen((_) => controller.add(null)),
+          session.becomingNoisyEventStream.listen(
+            (_) => controller.add(SystemAudioEvent.outputLost),
+          ),
         )
         ..add(
-          session.interruptionEventStream
-              .where(isPauseInterruption)
-              .listen((_) => controller.add(null)),
+          session.interruptionEventStream.listen((event) {
+            final meaning = systemAudioEventOf(event);
+            if (meaning != null) controller.add(meaning);
+          }),
         );
     },
     onCancel: () async {

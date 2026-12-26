@@ -22,8 +22,8 @@ import UIKit
   private var nowPlaying: NowPlayingBridge?
 
   /// Shows read-aloud playback on the lock screen and in Control Center, and
-  /// passes their play and pause commands, and those of headphone buttons, to
-  /// Dart (lib/features/tts/data/now_playing_center.dart).
+  /// passes their play, pause and track commands, and those of headphone
+  /// buttons and cars, to Dart (lib/features/tts/data/now_playing_center.dart).
   private func registerNowPlayingChannel(with registry: FlutterPluginRegistry) {
     guard let registrar = registry.registrar(forPlugin: "NovelViewerNowPlaying") else {
       return
@@ -108,7 +108,9 @@ import UIKit
 
 /// The now playing display and the remote commands for read-aloud playback.
 ///
-/// Only play, pause and the play/pause toggle are offered. The player knows
+/// Play, pause, their toggle, and next and previous track are offered. The
+/// track commands stay enabled where they would lead nowhere: Dart decides
+/// that when one arrives. The player knows
 /// the length of the current sentence alone, so neither a position nor a
 /// duration is published: shown as the episode's progress, it would be wrong.
 final class NowPlayingBridge {
@@ -122,9 +124,11 @@ final class NowPlayingBridge {
     center.togglePlayPauseCommand.addTarget { [weak self] _ in
       self?.send("toggle") ?? .commandFailed
     }
+    center.nextTrackCommand.addTarget { [weak self] _ in self?.send("next") ?? .commandFailed }
+    center.previousTrackCommand.addTarget { [weak self] _ in
+      self?.send("previous") ?? .commandFailed
+    }
     for command in [
-      center.nextTrackCommand,
-      center.previousTrackCommand,
       center.skipForwardCommand,
       center.skipBackwardCommand,
       center.seekForwardCommand,
@@ -157,6 +161,8 @@ final class NowPlayingBridge {
     center.playCommand.isEnabled = enabled
     center.pauseCommand.isEnabled = enabled
     center.togglePlayPauseCommand.isEnabled = enabled
+    center.nextTrackCommand.isEnabled = enabled
+    center.previousTrackCommand.isEnabled = enabled
   }
 
   private func send(_ method: String) -> MPRemoteCommandHandlerStatus {

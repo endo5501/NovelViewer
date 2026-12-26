@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' show TextRange;
+import 'dart:ui' show AppLifecycleState, TextRange;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -3570,7 +3570,7 @@ void main() {
 
     TtsStreamingController build(
       TtsAudioPlayer player, {
-      Stream<void>? systemPauseRequests,
+      Stream<SystemAudioEvent>? systemAudioEvents,
     }) => TtsStreamingController(
       read: container.read,
       ttsIsolate: isolate,
@@ -3578,7 +3578,7 @@ void main() {
       repository: repository,
       tempDirPath: tempDir.path,
       bufferDrainDelay: Duration.zero,
-      systemPauseRequests: systemPauseRequests,
+      systemAudioEvents: systemAudioEvents,
     );
 
     setUp(() => isolate = _FakeTtsIsolate());
@@ -3640,12 +3640,9 @@ void main() {
 
     test('a system pause between segments holds the next one', () async {
       final player = _ManualAudioPlayer();
-      final systemPauses = StreamController<void>.broadcast();
-      addTearDown(systemPauses.close);
-      final controller = build(
-        player,
-        systemPauseRequests: systemPauses.stream,
-      );
+      final systemEvents = StreamController<SystemAudioEvent>.broadcast();
+      addTearDown(systemEvents.close);
+      final controller = build(player, systemAudioEvents: systemEvents.stream);
       final future = startTwo(controller);
       await _pumpUntil(() => player.isPlaying);
       isolate.holdSynthesis = true;
@@ -3653,7 +3650,7 @@ void main() {
       await _pumpUntil(() => state() == TtsPlaybackState.waiting);
 
       // Headphones unplugged while segment 2 is being generated.
-      systemPauses.add(null);
+      systemEvents.add(SystemAudioEvent.outputLost);
       await _pumpUntil(() => state() == TtsPlaybackState.paused);
       isolate.releaseSynthesis();
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -3667,17 +3664,142 @@ void main() {
 
     test('a system pause after playback ended changes nothing', () async {
       final player = _AutoCompleteAudioPlayer();
-      final systemPauses = StreamController<void>.broadcast();
-      addTearDown(systemPauses.close);
-      final controller = build(
-        player,
-        systemPauseRequests: systemPauses.stream,
-      );
+      final systemEvents = StreamController<SystemAudioEvent>.broadcast();
+      addTearDown(systemEvents.close);
+      final controller = build(player, systemAudioEvents: systemEvents.stream);
       await startTwo(controller);
 
-      systemPauses.add(null);
+      systemEvents.add(SystemAudioEvent.outputLost);
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(state(), TtsPlaybackState.stopped);
+    });
+  });
+
+  group('an interruption between two segments', () {
+    late _FakeTtsIsolate isolate;
+    late _ManualAudioPlayer player;
+    late StreamController<SystemAudioEvent> events;
+    late AppLifecycleForegroundGate gate;
+    late TtsStreamingController controller;
+    late Future<TtsStartOutcome> future;
+
+    TtsPlaybackState state() => container.read(ttsPlaybackStateProvider);
+
+    Future<void> send(SystemAudioEvent event) async {
+      events.add(event);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    /// Lets the generation end, and time pass for a segment to start.
+    Future<void> generated() async {
+      isolate.releaseSynthesis();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
+
+    /// Plays the first of two segments; the second is being generated.
+    setUp(() async {
+      isolate = _FakeTtsIsolate();
+      player = _ManualAudioPlayer();
+      events = StreamController.broadcast();
+      gate = AppLifecycleForegroundGate();
+      controller = TtsStreamingController(
+        read: container.read,
+        ttsIsolate: isolate,
+        isolateFactory: _FakeTtsIsolate.new,
+        audioPlayer: player,
+        repository: repository,
+        tempDirPath: tempDir.path,
+        bufferDrainDelay: Duration.zero,
+        foregroundGate: gate,
+        systemAudioEvents: events.stream,
+      );
+      future = controller.start(
+        resolveRefWavPath: null,
+        modelsReady: true,
+        text: '文1。文2。',
+        fileName: 'gap.txt',
+        config: _qwen3Config(),
+      );
+      await _pumpUntil(() => player.isPlaying);
+      isolate.holdSynthesis = true;
+      player.simulateCompletion();
+      await _pumpUntil(() => state() == TtsPlaybackState.waiting);
+    });
+
+    tearDown(() async {
+      await controller.stop();
+      isolate.releaseSynthesis();
+      await future;
+      await events.close();
+    });
+
+    test('ends with the next segment playing by itself', () async {
+      await send(SystemAudioEvent.interruptionBegan);
+      expect(state(), TtsPlaybackState.paused);
+      await generated();
+      expect(player.playedFiles, hasLength(1));
+
+      await send(SystemAudioEvent.interruptionEndedMayResume);
+      await _pumpUntil(() => player.playedFiles.length == 2);
+      expect(state(), TtsPlaybackState.playing);
+    });
+
+    test('stays paused when the system does not allow resuming', () async {
+      await send(SystemAudioEvent.interruptionBegan);
+      await generated();
+      await send(SystemAudioEvent.interruptionEnded);
+      expect(state(), TtsPlaybackState.paused);
+      expect(player.playedFiles, hasLength(1));
+
+      await controller.resume();
+      await _pumpUntil(() => player.playedFiles.length == 2);
+    });
+
+    test('does not resume what the reader had paused', () async {
+      await controller.pause();
+      await send(SystemAudioEvent.interruptionBegan);
+      await generated();
+      await send(SystemAudioEvent.interruptionEndedMayResume);
+      expect(state(), TtsPlaybackState.paused);
+      expect(player.playedFiles, hasLength(1));
+    });
+
+    test('does not resume after the reader pauses during it', () async {
+      await send(SystemAudioEvent.interruptionBegan);
+      await controller.pause();
+      await generated();
+      await send(SystemAudioEvent.interruptionEndedMayResume);
+      expect(state(), TtsPlaybackState.paused);
+      expect(player.playedFiles, hasLength(1));
+    });
+
+    test('does not resume after the headphones are unplugged', () async {
+      await send(SystemAudioEvent.interruptionBegan);
+      await send(SystemAudioEvent.outputLost);
+      await generated();
+      await send(SystemAudioEvent.interruptionEndedMayResume);
+      expect(state(), TtsPlaybackState.paused);
+      expect(player.playedFiles, hasLength(1));
+    });
+
+    test('unplugged headphones alone wait for the reader', () async {
+      await send(SystemAudioEvent.outputLost);
+      await generated();
+      await send(SystemAudioEvent.interruptionEndedMayResume);
+      expect(state(), TtsPlaybackState.paused);
+      expect(player.playedFiles, hasLength(1));
+    });
+
+    test('does not resume a playback waiting for the front', () async {
+      gate.didChangeAppLifecycleState(AppLifecycleState.paused);
+      isolate.failSynthesisOnCall = 2;
+      await generated();
+      await _pumpUntil(() => state() == TtsPlaybackState.paused);
+      await send(SystemAudioEvent.interruptionBegan);
+      gate.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await send(SystemAudioEvent.interruptionEndedMayResume);
+      expect(state(), TtsPlaybackState.paused);
+      expect(player.playedFiles, hasLength(1));
     });
   });
 

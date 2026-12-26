@@ -60,35 +60,35 @@ void main() {
     });
   });
 
-  group('isPauseInterruption', () {
-    test('a pausing interruption that begins asks for a pause', () {
+  group('systemAudioEventOf', () {
+    SystemAudioEvent? of(bool begin, AudioInterruptionType type) =>
+        systemAudioEventOf(AudioInterruptionEvent(begin, type));
+
+    test('an interruption that pauses begins', () {
       expect(
-        isPauseInterruption(
-          AudioInterruptionEvent(true, AudioInterruptionType.pause),
-        ),
-        isTrue,
+        of(true, AudioInterruptionType.pause),
+        SystemAudioEvent.interruptionBegan,
       );
       expect(
-        isPauseInterruption(
-          AudioInterruptionEvent(true, AudioInterruptionType.unknown),
-        ),
-        isTrue,
+        of(true, AudioInterruptionType.unknown),
+        SystemAudioEvent.interruptionBegan,
       );
     });
 
-    test('ducking and the end of an interruption do not', () {
+    test('its end tells whether audio may resume', () {
       expect(
-        isPauseInterruption(
-          AudioInterruptionEvent(true, AudioInterruptionType.duck),
-        ),
-        isFalse,
+        of(false, AudioInterruptionType.pause),
+        SystemAudioEvent.interruptionEndedMayResume,
       );
       expect(
-        isPauseInterruption(
-          AudioInterruptionEvent(false, AudioInterruptionType.pause),
-        ),
-        isFalse,
+        of(false, AudioInterruptionType.unknown),
+        SystemAudioEvent.interruptionEnded,
       );
+    });
+
+    test('ducking is no interruption', () {
+      expect(of(true, AudioInterruptionType.duck), isNull);
+      expect(of(false, AudioInterruptionType.duck), isNull);
     });
   });
 }

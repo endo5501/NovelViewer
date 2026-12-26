@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 
-/// A command the system sends from the lock screen, Control Center or a
-/// headphone button.
-enum NowPlayingCommand { play, pause, toggle }
+/// A command the system sends from the lock screen, Control Center, a
+/// headphone button or a car's controls.
+enum NowPlayingCommand { play, pause, toggle, next, previous }
 
 /// The system's now playing display and its remote commands.
 abstract interface class NowPlayingCenter {

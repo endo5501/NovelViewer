@@ -248,7 +248,7 @@ class TtsPlaybackSession with WidgetsBindingObserver {
         _ref.read(ttsDictionaryDatabaseProvider(folderDbKey(folder))),
       ),
       foregroundGate: _ref.read(synthesisForegroundGateProvider),
-      systemPauseRequests: systemAudioPauseRequests(),
+      systemAudioEvents: systemAudioEvents(),
       nextEpisode: () => _following(run),
       soundingTime: _ref.read(ttsStopwatchFactoryProvider)(),
     );
