@@ -26,6 +26,8 @@ import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
 import 'package:novel_viewer/shared/database/folder_db_key.dart';
+import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
+import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
 
 import '../../../../test_utils/fake_file_picker_platform.dart';
 import '../../../../test_utils/pump_until.dart';
@@ -67,6 +69,7 @@ void main() {
     bool fileSelected = true,
     bool audioExportSupported = true,
     NowPlayingCenter nowPlayingCenter = const NoNowPlayingCenter(),
+    PlatformCapabilities? capabilities,
   }) async {
     final filePath = fileSelected ? '${tempDir.path}/test.txt' : null;
     await tester.pumpWidget(
@@ -80,6 +83,8 @@ void main() {
             audioExportSupported,
           ),
           nowPlayingCenterProvider.overrideWithValue(nowPlayingCenter),
+          if (capabilities != null)
+            platformCapabilitiesProvider.overrideWithValue(capabilities),
         ],
         child: MaterialApp(
           locale: const Locale('ja'),
@@ -154,8 +159,21 @@ void main() {
         tester,
         audioState: TtsAudioState.ready,
         playbackState: TtsPlaybackState.stopped,
+        capabilities: const PlatformCapabilities.forPlatform(
+          isIOS: true,
+          isMacOS: false,
+        ),
       );
-      expect(container.exists(synthesisForegroundGateProvider), isTrue);
+      // A trip to the background and back before any playback is counted,
+      // which it is only if the gate was already watching.
+      final binding = TestWidgetsFlutterBinding.instance;
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+
+      expect(
+        container.read(synthesisForegroundGateProvider).backgroundCount,
+        1,
+      );
     });
   });
 

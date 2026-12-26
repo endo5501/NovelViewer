@@ -57,6 +57,9 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
     // Mirrors this bar's playback on the lock screen and routes its play and
     // pause commands back here through the toggle request.
     ref.read(ttsNowPlayingProvider);
+    // Created now, not at the first playback, so a move to the background
+    // just before playback starts is not missed.
+    ref.read(synthesisForegroundGateProvider);
     // Stop active streaming when the user switches files.
     ref.listenManual(selectedFileProvider, (prev, next) {
       if (prev?.path != next?.path && _streamingController != null) {
@@ -178,6 +181,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
       tempDirPath: tempDir.path,
       dictionaryRepository: dictRepo,
       foregroundGate: ref.read(synthesisForegroundGateProvider),
+      systemPauseRequests: systemAudioPauseRequests(),
     );
     _streamingController = controller;
 

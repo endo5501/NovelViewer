@@ -1,3 +1,4 @@
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart' as just_audio;
 import 'package:novel_viewer/features/tts/data/tts_adapters.dart';
@@ -55,6 +56,38 @@ void main() {
       expect(
         map(false, just_audio.ProcessingState.completed),
         TtsPlayerState.completed,
+      );
+    });
+  });
+
+  group('isPauseInterruption', () {
+    test('a pausing interruption that begins asks for a pause', () {
+      expect(
+        isPauseInterruption(
+          AudioInterruptionEvent(true, AudioInterruptionType.pause),
+        ),
+        isTrue,
+      );
+      expect(
+        isPauseInterruption(
+          AudioInterruptionEvent(true, AudioInterruptionType.unknown),
+        ),
+        isTrue,
+      );
+    });
+
+    test('ducking and the end of an interruption do not', () {
+      expect(
+        isPauseInterruption(
+          AudioInterruptionEvent(true, AudioInterruptionType.duck),
+        ),
+        isFalse,
+      );
+      expect(
+        isPauseInterruption(
+          AudioInterruptionEvent(false, AudioInterruptionType.pause),
+        ),
+        isFalse,
       );
     });
   });
