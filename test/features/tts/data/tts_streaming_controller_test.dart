@@ -65,6 +65,20 @@ class _FakeTtsIsolate implements TtsIsolate {
   int? failSynthesisOnCall;
   String synthesisErrorMessage = 'synthesis failed';
 
+  /// When true, synthesis responses are queued in [heldSyntheses] instead of
+  /// being sent, until [releaseSynthesis] sends them — a synthesis that is
+  /// still running.
+  bool holdSynthesis = false;
+  final heldSyntheses = <void Function()>[];
+
+  void releaseSynthesis() {
+    final pending = List.of(heldSyntheses);
+    heldSyntheses.clear();
+    for (final send in pending) {
+      send();
+    }
+  }
+
   @override
   Stream<TtsIsolateResponse> get responses => _responseController.stream;
 
@@ -130,7 +144,7 @@ class _FakeTtsIsolate implements TtsIsolate {
     synthesizeRefWavPaths.add(refWavPath);
     synthesizeCaptions.add(caption);
     final callNumber = synthesizeRequests.length;
-    Future.microtask(() {
+    void respond() {
       if (_responseController.isClosed) return;
       if (failSynthesisOnCall != null && callNumber == failSynthesisOnCall) {
         _responseController.add(
@@ -148,7 +162,13 @@ class _FakeTtsIsolate implements TtsIsolate {
           ),
         );
       }
-    });
+    }
+
+    if (holdSynthesis) {
+      heldSyntheses.add(respond);
+    } else {
+      Future.microtask(respond);
+    }
   }
 
   @override
@@ -2926,6 +2946,130 @@ void main() {
           expect(call.languageId, 2050);
           expect(call.embeddingCacheDir, '/cache/embeddings');
         },
+      );
+    });
+  });
+
+  // A pause that lands while no segment is sounding must hold the loop until
+  // resume. Before this, the loop went on to the next segment once the drain
+  // delay ran out, so a pause from the lock screen between two sentences was
+  // ignored.
+  group('pause between segments', () {
+    late _FakeTtsIsolate isolate;
+    late _ManualAudioPlayer player;
+    late TtsStreamingController controller;
+
+    String segmentFile(int index) => '${tempDir.path}/tts_streaming_$index.wav';
+
+    setUp(() {
+      isolate = _FakeTtsIsolate();
+      player = _ManualAudioPlayer();
+      controller = TtsStreamingController(
+        read: container.read,
+        ttsIsolate: isolate,
+        audioPlayer: player,
+        repository: repository,
+        tempDirPath: tempDir.path,
+        bufferDrainDelay: const Duration(milliseconds: 50),
+      );
+    });
+
+    Future<TtsStartOutcome> startTwoSegments() => controller.start(
+      resolveRefWavPath: null,
+      modelsReady: true,
+      text: '文1。文2。',
+      fileName: 'gap.txt',
+      config: _qwen3Config(),
+    );
+
+    /// Finishes segment 0 and pauses while its drain delay is pending, i.e.
+    /// after it has stopped sounding and before segment 1 starts.
+    Future<void> pauseInGap() async {
+      await _pumpUntil(() => player.isPlaying);
+      player.simulateCompletion();
+      await controller.pause();
+    }
+
+    test('a pause in the gap keeps the next segment from starting', () async {
+      final future = startTwoSegments();
+      await pauseInGap();
+
+      // Well past the drain delay and segment 1's synthesis.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(player.playedFiles, [segmentFile(0)]);
+      expect(container.read(ttsPlaybackStateProvider), TtsPlaybackState.paused);
+
+      await controller.stop();
+      await future;
+    });
+
+    test('resume from a held gap starts the next segment once', () async {
+      final future = startTwoSegments();
+      await pauseInGap();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      await controller.resume();
+      await _pumpUntil(() => player.playedFiles.length >= 2);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // Segment 0 is not sounded again by the resume.
+      expect(player.playedFiles, [segmentFile(0), segmentFile(1)]);
+      expect(
+        container.read(ttsPlaybackStateProvider),
+        TtsPlaybackState.playing,
+      );
+
+      player.simulateCompletion();
+      expect(await future, TtsStartOutcome.completed);
+    });
+
+    test('a pause while waiting for synthesis stores the segment but holds '
+        'it', () async {
+      final future = startTwoSegments();
+      await _pumpUntil(() => player.isPlaying);
+      isolate.holdSynthesis = true;
+      player.simulateCompletion();
+      await _pumpUntil(
+        () =>
+            container.read(ttsPlaybackStateProvider) ==
+            TtsPlaybackState.waiting,
+      );
+
+      await controller.pause();
+      isolate.releaseSynthesis();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      final episode = await repository.findEpisodeByFileName('gap.txt');
+      final segments = await repository.getSegments(episode!.id);
+      expect(segments.where((s) => s.audioData != null), hasLength(2));
+      expect(player.playedFiles, [segmentFile(0)]);
+      expect(container.read(ttsPlaybackStateProvider), TtsPlaybackState.paused);
+
+      await controller.resume();
+      await _pumpUntil(() => player.playedFiles.length == 2);
+      player.simulateCompletion();
+      expect(await future, TtsStartOutcome.completed);
+    });
+
+    test('stop during a held pause ends playback and cleans up', () async {
+      final future = startTwoSegments();
+      await pauseInGap();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+
+      await controller.stop();
+      expect(
+        await future.timeout(const Duration(seconds: 2)),
+        TtsStartOutcome.stopped,
+      );
+      expect(
+        container.read(ttsPlaybackStateProvider),
+        TtsPlaybackState.stopped,
+      );
+      expect(
+        tempDir.listSync().where(
+          (f) => f.uri.pathSegments.last.startsWith('tts_streaming_'),
+        ),
+        isEmpty,
       );
     });
   });
