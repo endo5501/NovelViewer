@@ -5,7 +5,7 @@
 - [x] 1.1 `test/platform/ios_project_config_test.dart` に、`UIBackgroundModes` が `audio` だけであることのテストを書き、失敗することを確認する
 - [x] 1.2 `ios/Runner/Info.plist` に `UIBackgroundModes: audio` を加え、1.1 のテストが通ることを確認する
 - [x] 1.3 `scripts/install_ios.sh --backup` で iPhone と iPad に入れ、データが取り出されて端末の小説も残っていることを確認する
-- [ ] 1.4 （利用者の実機確認）ケーブルとデバッガを外し、ロックしたまま10分以上の生成済みの話を各端末で2回再生する。最後まで途切れなければ合格とし、結果を `measurements/background-playback.md` に記録する。**不合格なら以降に進まず、design の D1 に従って設計と spec を改める**
+- [x] 1.4 （利用者の実機確認）ケーブルとデバッガを外し、ロックしたまま10分以上の生成済みの話を各端末で2回再生する。最後まで途切れなければ合格とし、結果を `measurements/background-playback.md` に記録する。**不合格なら以降に進まず、design の D1 に従って設計と spec を改める**
 
 ## 2. 一時停止のゲート（D2）
 
