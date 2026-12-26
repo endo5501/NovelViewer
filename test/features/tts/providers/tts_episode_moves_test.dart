@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:flutter/widgets.dart' show AppLifecycleState, TextRange;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
@@ -73,6 +73,19 @@ void main() {
       h.player.finish();
       await expectSounds(3, '3_c', 1);
       expect(h.players, hasLength(1));
+    });
+
+    test('starts at the beginning whatever part is on screen', () async {
+      await storeAll();
+      h.container
+          .read(visibleTextProvider)
+          .attach(() => const TextRange(start: 5, end: 10));
+      start('1_a');
+      await expectSounds(1, '1_a', 1);
+      await session.next();
+      await expectSounds(2, '2_b', 0);
+      await session.previous();
+      await expectSounds(3, '1_a', 0);
     });
 
     test('an incomplete next episode leaves playback alone', () async {

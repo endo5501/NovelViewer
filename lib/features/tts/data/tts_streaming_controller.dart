@@ -245,6 +245,8 @@ class TtsStreamingController {
     _move = null;
     _episodeNumber = 0;
     _gapInterrupted = false;
+    _hasSounded = false;
+    _resumeOffset = null;
     final systemEvents = _systemAudioEvents?.listen(_onSystemAudioEvent);
     try {
       var play = _Play(
@@ -264,6 +266,7 @@ class TtsStreamingController {
         // A move leaves the episode whatever became of it.
         if (_move == null) {
           if (outcome != TtsStartOutcome.completed) return outcome;
+          _resumeOffset = null;
           final next = await _nextEpisode?.call();
           if (_stopped) return TtsStartOutcome.stopped;
           if (_move == null) {
@@ -298,6 +301,16 @@ class TtsStreamingController {
       await _cleanupFiles();
     }
   }
+
+  /// Whether any sentence has begun to sound in this run.
+  bool get hasSounded => _hasSounded;
+  bool _hasSounded = false;
+
+  /// Where playback of the current episode would go on, in plain-text
+  /// coordinates: the sentence that began to sound last, or the beginning of
+  /// an episode just entered. Null once the episode is read to its end.
+  int? get resumeOffset => _resumeOffset;
+  int? _resumeOffset;
 
   /// Within this much of an episode's beginning, a move back leads to the
   /// episode before rather than to the beginning again.
@@ -341,6 +354,7 @@ class TtsStreamingController {
   bool get _leaving => _stopped || _move != null;
 
   void _enter(void Function()? onEnter) {
+    _resumeOffset = 0;
     _read(ttsHighlightRangeProvider.notifier).set(null);
     _read(
       ttsGenerationProgressProvider.notifier,
@@ -425,7 +439,19 @@ class TtsStreamingController {
     }
     // A stop leaves the reader at the episode they stopped.
     if (_stopped) return TtsStartOutcome.stopped;
-    if (play.isEntered) _enter(onEnter);
+    if (play.isEntered) {
+      _enter(onEnter);
+      // The episode stays open when it is played from its beginning again, so
+      // only this leads the view there. While paused no sentence would.
+      if (onEnter == null) {
+        _read(ttsHighlightRangeProvider.notifier).set(
+          TextRange(
+            start: segments.first.offset,
+            end: segments.first.offset + segments.first.length,
+          ),
+        );
+      }
+    }
 
     // Start playback with on-demand generation.
     //
@@ -779,6 +805,9 @@ class TtsStreamingController {
       // sounding segment to pause.
       await _waitWhilePaused();
       if (_leaving) break;
+
+      _hasSounded = true;
+      _resumeOffset = segments[i].offset;
 
       // Update highlight
       _read(

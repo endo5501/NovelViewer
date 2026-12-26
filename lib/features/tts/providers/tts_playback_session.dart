@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../shared/database/folder_db_key.dart';
+import '../../../shared/utils/content_hash.dart';
 import '../../../shared/utils/temp_directory_utils.dart';
 import '../../episode_navigation/domain/file_entry_start_intent.dart';
 import '../../episode_navigation/providers/pending_file_entry_intent_provider.dart';
@@ -16,6 +17,7 @@ import '../../reading_context/providers/reading_context_providers.dart';
 import '../../text_viewer/data/text_file_reader.dart';
 import '../../text_viewer/providers/text_viewer_providers.dart';
 import '../data/episode_audio_judge.dart';
+import '../data/text_segmenter.dart';
 import '../data/tts_adapters.dart';
 import '../data/tts_audio_repository.dart';
 import '../data/tts_dictionary_repository.dart';
@@ -133,11 +135,17 @@ final ttsPlaybackSessionProvider = Provider<TtsPlaybackSession>((ref) {
 
 /// One playback, from its start until everything it used is released.
 class _Run {
-  _Run(this.path);
+  _Run(this.path, this.text, this.selection);
 
   /// The episode being played. Changed before the open episode is when
   /// playback moves on, so that the change is known for its own.
   String path;
+
+  /// The text of [path].
+  String text;
+
+  /// The selection playback started from, if it did.
+  final ViewerSelection? selection;
 
   /// The episode playback was last to move on into.
   FileEntry? next;
@@ -159,6 +167,10 @@ class _Run {
   final _ended = Completer<void>();
 }
 
+/// The sentence playback was stopped at, starting at [offset] in the episode
+/// at [path] whose text hashed to [textHash].
+typedef _StoppedAt = ({String path, String textHash, int offset});
+
 class TtsPlaybackSession with WidgetsBindingObserver {
   TtsPlaybackSession(this._ref);
 
@@ -172,8 +184,17 @@ class TtsPlaybackSession with WidgetsBindingObserver {
   /// it, because a run that is ending still writes the shared state.
   Future<void> _lastEnded = Future.value();
 
-  /// Plays the open episode, whose file holds [content], from the selection
-  /// or its beginning. Completes when the playback is over.
+  /// Where the latest playback stopped, unless it read the episode to its end
+  /// or another episode has been opened since.
+  _StoppedAt? _stoppedAt;
+
+  /// The selection playback has already started from. The very instance: the
+  /// same range selected anew is equal to it, and is to be used again.
+  ViewerSelection? _usedSelection;
+
+  /// Plays the open episode, whose file holds [content], from the selection,
+  /// from the sentence it was stopped at, or from what is on screen. Completes
+  /// when the playback is over.
   Future<void> start(String content) async {
     if (_run != null) return;
 
@@ -186,11 +207,12 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     final config = TtsEngineConfig.resolveFromReader(_ref.read, engine);
     if (file == null || config.modelDir.isEmpty) return;
 
-    // The selection carries its position in plain-text coordinates, the space
-    // the segments' offsets live in.
-    final startOffset = _ref.read(selectedTextProvider)?.plainTextOffset;
+    final selected = _ref.read(selectedTextProvider);
+    final selection = identical(selected, _usedSelection) ? null : selected;
+    final startOffset =
+        selection?.plainTextOffset ?? _unselectedStart(file.path, content);
 
-    final run = _run = _Run(file.path);
+    final run = _run = _Run(file.path, content, selection);
     final previous = _lastEnded;
     _lastEnded = run._ended.future;
     _ref.read(ttsPlaybackNoticeProvider.notifier).clear();
@@ -239,6 +261,7 @@ class TtsPlaybackSession with WidgetsBindingObserver {
           );
       }
     } finally {
+      if (!run.stopped) _remember(run);
       if (identical(_run, run)) _run = null;
       // Over only when both this and a stop are: either may still write the
       // shared state, or a file the next run would use.
@@ -249,6 +272,43 @@ class TtsPlaybackSession with WidgetsBindingObserver {
         run._ended.complete();
       }
     }
+  }
+
+  /// Where to start in the episode at [path] with nothing selected: at the
+  /// sentence stopped at while it starts on screen, or else at the first
+  /// sentence that does. Null for the beginning.
+  int? _unselectedStart(String path, String text) {
+    final view = _ref.read(visibleTextProvider).measure();
+    if (view == null) return null;
+    final stopped = _stoppedAt;
+    if (stopped != null &&
+        stopped.path == path &&
+        stopped.offset >= view.start &&
+        stopped.offset < view.end &&
+        stopped.textHash == computeContentHash(text)) {
+      return stopped.offset;
+    }
+    return startOffsetInView(
+      _ref.read(textSegmenterProvider).splitIntoSentences(text),
+      view.start,
+      view.end,
+    );
+  }
+
+  /// Notes where [run] ends. One that ends before anything sounded changes
+  /// nothing, so that the next begins where it did.
+  void _remember(_Run run) {
+    final controller = run.controller;
+    if (controller == null || !controller.hasSounded) return;
+    _usedSelection = run.selection ?? _usedSelection;
+    final offset = controller.resumeOffset;
+    _stoppedAt = offset == null
+        ? null
+        : (
+            path: run.path,
+            textHash: computeContentHash(run.text),
+            offset: offset,
+          );
   }
 
   TtsStreamingController _controller(_Run run, String tempDirPath) {
@@ -303,7 +363,7 @@ class TtsPlaybackSession with WidgetsBindingObserver {
       fileName: episode.name,
       text: text,
       isUnchanged: () => _holds(episode, text),
-      onEnter: () => _enter(run, episode),
+      onEnter: () => _enter(run, episode, text),
     );
   }
 
@@ -386,10 +446,11 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     );
   }
 
-  /// Opens [episode] as the one [run] plays from here on.
-  void _enter(_Run run, FileEntry episode) {
+  /// Opens [episode], which reads [text], as the one [run] plays from here on.
+  void _enter(_Run run, FileEntry episode, String text) {
     final left = run.path;
     run.path = episode.path;
+    run.text = text;
     if (run.target == episode.path) run.target = null;
     _ref.read(activeStreamingFileProvider.notifier).set(episode.path);
     // The intent must land before the selection changes, so the viewer sees
@@ -441,6 +502,8 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     if (run == null) return;
     _run = null;
     run.stopped = true;
+    // Before anything is awaited: the next playback may start meanwhile.
+    _remember(run);
     try {
       await (run.stopping = run.controller?.stop());
     } finally {
@@ -458,8 +521,18 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     invalidateEpisodeListings(_ref.invalidate);
   }
 
+  /// Takes note that the file at [from] is about to become the one at [to],
+  /// its text unchanged. Ends playback of it.
+  void followRename({required String from, required String to}) {
+    if (_run?.path == from) unawaited(stop());
+    final stopped = _stoppedAt;
+    if (stopped == null || stopped.path != from) return;
+    _stoppedAt = (path: to, textHash: stopped.textHash, offset: stopped.offset);
+  }
+
   void _onOpened(String? path) {
     if (_run != null && _run!.path != path) stop();
+    if (_stoppedAt?.path != path) _stoppedAt = null;
   }
 
   /// Ends playback before the app exits.

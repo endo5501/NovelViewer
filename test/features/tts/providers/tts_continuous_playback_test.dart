@@ -1,10 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show TextRange;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/episode_navigation/domain/file_entry_start_intent.dart';
 import 'package:novel_viewer/features/episode_navigation/providers/pending_file_entry_intent_provider.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/reading_context/providers/reading_context_providers.dart';
+import 'package:novel_viewer/features/text_viewer/providers/text_viewer_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
@@ -87,6 +89,23 @@ void main() {
     expect(paths, [h.path('1_a'), h.path('2_b'), h.path('3_c'), null]);
     // The end of the novel is no surprise.
     expect(notice(), isNull);
+  });
+
+  test('plays on from the beginning whatever part is on screen', () async {
+    await turn(true);
+    await h.store('1_a');
+    await h.store('2_b');
+    h.container
+        .read(visibleTextProvider)
+        .attach(() => const TextRange(start: 5, end: 10));
+    final run = start('1_a');
+    await playThrough(3);
+    await run;
+    expect(h.player.played, [
+      PlaybackHarness.wav('1_a', 1),
+      PlaybackHarness.wav('2_b', 0),
+      PlaybackHarness.wav('2_b', 1),
+    ]);
   });
 
   test('ends after one episode when turned off', () async {

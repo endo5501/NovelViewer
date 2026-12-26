@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show lowerBound;
 import 'package:flutter/widgets.dart' show Characters;
 import 'package:novel_viewer/features/text_viewer/data/text_segment.dart';
 import 'package:novel_viewer/shared/utils/content_hash.dart';
@@ -27,6 +28,13 @@ class BodyPositionMap {
     }
     return result;
   }
+
+  /// The 1-based line of the file that [offset] is on.
+  int lineOf(int offset) => lowerBound(_lineBreaks, offset) + 1;
+
+  late final List<int> _lineBreaks = [
+    for (var i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) i,
+  ];
 
   int normalize(int offset) {
     var low = 0;

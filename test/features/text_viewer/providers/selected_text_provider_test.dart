@@ -47,6 +47,21 @@ void main() {
       expect(selection?.plainTextOffset, 120);
     });
 
+    test('holds the latest of two equal selections', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(selectedTextProvider.notifier);
+      // Not const, which would make them one instance.
+      ViewerSelection make() =>
+          ViewerSelection(text: '太郎', plainTextOffset: [120].single);
+
+      notifier.setSelection(make());
+      final again = make();
+      notifier.setSelection(again);
+
+      expect(container.read(selectedTextProvider), same(again));
+    });
+
     test('clears the selection', () {
       final container = ProviderContainer();
       addTearDown(container.dispose);

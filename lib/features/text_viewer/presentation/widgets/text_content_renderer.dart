@@ -6,6 +6,7 @@ import 'package:novel_viewer/features/reading_progress/providers/reading_positio
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show RenderEditable;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -211,31 +212,22 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
   bool _positionCapturePending = false;
   int? _bodyAnchor;
   Object? _positionLayout;
-  TextPainter? _positionPainter;
-  InlineSpan? _positionSpan;
-  double? _positionMaxWidth;
-  double _positionFontSize = 14.0;
 
-  /// Lays out a second copy of the document only when a body position actually
-  /// has to be resolved. Measuring the whole chapter is as expensive as the
-  /// SelectableText layout itself, so doing it unconditionally on every layout
-  /// key change (font-size drag, window resize) would double that cost even
-  /// when nothing is restoring or capturing.
-  TextPainter? _ensurePositionPainter() {
-    final existing = _positionPainter;
-    if (existing != null) return existing;
-    final span = _positionSpan;
-    final maxWidth = _positionMaxWidth;
-    if (span == null || maxWidth == null) return null;
-    final painter = TextPainter(
-      text: span,
-      textDirection: TextDirection.ltr,
-      textWidthBasis: TextWidthBasis.parent,
-    );
-    final dims = _placeholderDimensionsFor(span, _positionFontSize);
-    if (dims.isNotEmpty) painter.setPlaceholderDimensions(dims);
-    painter.layout(maxWidth: maxWidth);
-    return _positionPainter = painter;
+  /// Of the horizontal text, to measure it by.
+  final _horizontalTextKey = GlobalKey();
+
+  /// The horizontal text as it is on screen, or null before it is.
+  ///
+  /// Positions are asked of it rather than of a layout of our own: any
+  /// difference in width, text scale or weight moves every line break, which
+  /// adds up over an episode.
+  RenderEditable? get _horizontalText {
+    final state = _horizontalTextKey.currentState;
+    if (state is! TextSelectionGestureDetectorBuilderDelegate) return null;
+    return (state as TextSelectionGestureDetectorBuilderDelegate)
+        .editableTextKey
+        .currentState
+        ?.renderEditable;
   }
 
   /// Set while a restoration the reader asked for is pending. Unlike the one
@@ -264,6 +256,57 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         );
   }
 
+  late final VisibleText _visibleText;
+
+  /// The page the vertical viewer last laid out: its start, and the start of
+  /// the next page unless it is the last.
+  (int, int?)? _verticalPage;
+
+  /// See [VisibleText.measure].
+  TextRange? _measureVisibleText() {
+    final body = _bodyMap;
+    if (!mounted ||
+        body == null ||
+        !_positionLoaded ||
+        ref.read(selectedFileProvider)?.path != _positionFile) {
+      return null;
+    }
+    if (ref.read(displayModeProvider) == TextDisplayMode.vertical) {
+      final page = _verticalPage;
+      if (page == null) return null;
+      final (start, next) = page;
+      return TextRange(start: start, end: next ?? body.text.length);
+    }
+    if (_positionAdjusting || !_scrollController.hasClients) return null;
+    final first = _bodyLineAt(0);
+    final last = _bodyLineAt(_scrollController.position.viewportDimension);
+    if (first == null || last == null) return null;
+    return TextRange(start: first.start, end: last.end);
+  }
+
+  /// The line [fromTop] below the top of the horizontal viewport, in body
+  /// coordinates. At 0 it is the first line shown, and at the height of the
+  /// viewport the last.
+  TextRange? _bodyLineAt(double fromTop) {
+    final text = _horizontalText;
+    if (text == null) return null;
+    final half = text.preferredLineHeight / 2;
+    final top = (_scrollController.offset - _scrollPadding).clamp(
+      0.0,
+      double.infinity,
+    );
+    final y = fromTop == 0
+        ? top + half
+        : _scrollController.offset - _scrollPadding + fromTop - half;
+    final line = text.getLineAtOffset(
+      text.getPositionForPoint(text.localToGlobal(Offset(0, y))),
+    );
+    return TextRange(
+      start: _bodyMap!.fromDisplayOffset(line.start),
+      end: _bodyMap!.fromDisplayOffset(line.end),
+    );
+  }
+
   void _captureBodyPosition() {
     // Runs from the _scrollController listener, which can fire after the
     // element is gone; every `ref.read` below would throw then.
@@ -274,20 +317,10 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         !_scrollController.hasClients) {
       return;
     }
-    final body = _bodyMap;
-    if (body == null) return;
-    final painter = _ensurePositionPainter();
-    if (painter == null) return;
-    final position = painter.getPositionForOffset(
-      Offset(
-        0,
-        (_scrollController.offset - _scrollPadding).clamp(0, double.infinity) +
-            painter.preferredLineHeight / 2,
-      ),
-    );
-    _bodyAnchor = body.fromDisplayOffset(
-      painter.getLineBoundary(position).start,
-    );
+    if (_bodyMap == null) return;
+    final line = _bodyLineAt(0);
+    if (line == null) return;
+    _bodyAnchor = line.start;
     _saveBodyAnchor();
   }
 
@@ -404,6 +437,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
     // not usable then. The notifier outlives the widget, so the popup is
     // still put away properly.
     _hoverPopup = ref.read(hoverPopupProvider.notifier);
+    _visibleText = ref.read(visibleTextProvider)..attach(_measureVisibleText);
     _scrollController.addListener(_updateCurrentViewLine);
     _boundaryPrompt.addListener(_onBoundaryPromptChanged);
     // One State serves both modes, so the prompt would otherwise survive a
@@ -494,7 +528,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
 
   @override
   void dispose() {
-    _positionPainter?.dispose();
+    _visibleText.detach(_measureVisibleText);
     _boundaryPrompt.removeListener(_onBoundaryPromptChanged);
     _boundaryPrompt.dispose();
     _scrollController.dispose();
@@ -855,29 +889,40 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
     _hoverPopup.hide();
   }
 
-  void _scrollToTtsHighlight(
-    String content,
-    TextRange range,
-    TextStyle? textStyle,
-  ) {
+  /// The scroll offset that puts the line holding [bodyOffset] at the top of
+  /// the horizontal viewer, or null before the text is laid out.
+  ///
+  /// Capture clamps text-y at 0, so every scroll offset in the padding band
+  /// reports the first line. Leading to the very top there (rather than
+  /// y + padding = 16) picks the smallest offset that captures back to the
+  /// same line and keeps the document's top padding visible.
+  double? _scrollOffsetForBody(int bodyOffset) {
+    final text = _horizontalText;
+    if (text == null || !_scrollController.hasClients) return null;
+    final position = _bodyMap!.toDisplayOffset(bodyOffset);
+    final y =
+        text
+            .getEndpointsForSelection(TextSelection.collapsed(offset: position))
+            .single
+            .point
+            .dy -
+        text.preferredLineHeight;
+    return (y <= 0 ? 0.0 : y + _scrollPadding).clamp(
+      0.0,
+      _scrollController.position.maxScrollExtent,
+    );
+  }
+
+  void _scrollToTtsHighlight(String content, TextRange range) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-
-      final textBefore = content.substring(
-        0,
-        range.start.clamp(0, content.length),
-      );
-      final lineNumber = '\n'.allMatches(textBefore).length;
-
-      final fs = textStyle?.fontSize ?? 14.0;
-      final lineHeight = (textStyle?.height ?? 1.5) * fs;
-      final maxOffset = _scrollController.position.maxScrollExtent;
-      final clampedOffset = (lineNumber * lineHeight).clamp(0.0, maxOffset);
+      if (!mounted || !identical(widget.content, content)) return;
+      final target = _scrollOffsetForBody(range.start);
+      if (target == null) return;
 
       _isTtsScrolling = true;
       _scrollController
           .animateTo(
-            clampedOffset,
+            target,
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeInOut,
           )
@@ -889,17 +934,10 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
 
   void _updateCurrentViewLine() {
     _captureBodyPosition();
-    if (!mounted || !_scrollController.hasClients) return;
-    final fontSize = ref.read(fontSizeProvider);
-    final fontFamily = ref.read(fontFamilyProvider);
-    final textStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      fontSize: fontSize,
-      fontFamily: fontFamily.effectiveFontFamilyName,
-    );
-    final fs = textStyle?.fontSize ?? 14.0;
-    final lineHeight = (textStyle?.height ?? 1.5) * fs;
-    if (lineHeight <= 0) return;
-    final lineNumber = (_scrollController.offset / lineHeight).floor() + 1;
+    if (!mounted || _bodyMap == null || !_scrollController.hasClients) return;
+    final top = _bodyLineAt(0);
+    if (top == null) return;
+    final lineNumber = _bodyMap!.lineOf(top.start);
     if (lineNumber != _lastReportedViewLine) {
       _lastReportedViewLine = lineNumber;
       ref.read(currentViewLineProvider.notifier).set(lineNumber);
@@ -1064,6 +1102,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
       _positionCancelled =
           ref.read(pendingFileEntryIntentProvider) != null || _jumpToEndPending;
       _positionLayout = null;
+      _verticalPage = null;
     }
     // The sentence being read outranks the saved position, which may load
     // only after the viewer has moved to the sentence.
@@ -1131,6 +1170,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         onCenterDoubleTap: () {
           ref.read(fileBrowserOpenRequestProvider.notifier).request();
         },
+        onPageLaidOut: (start, next) => _verticalPage = (start, next),
         onPageLineChanged: (lineNumber) {
           ref.read(currentViewLineProvider.notifier).set(lineNumber);
         },
@@ -1182,7 +1222,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         ttsHighlightRange != _lastTtsScrolledRange) {
       _cancelPositionRestore();
       _lastTtsScrolledRange = ttsHighlightRange;
-      _scrollToTtsHighlight(widget.content, ttsHighlightRange, textStyle);
+      _scrollToTtsHighlight(widget.content, ttsHighlightRange);
     }
 
     final scrollView = NotificationListener<ScrollNotification>(
@@ -1230,14 +1270,11 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
               textStyle,
               widget.content,
               displayMode,
+              MediaQuery.textScalerOf(context),
+              MediaQuery.boldTextOf(context),
             );
             final layoutChanged = _positionLayout != layoutKey;
             if (layoutChanged) {
-              _positionPainter?.dispose();
-              _positionPainter = null;
-              _positionSpan = textSpan;
-              _positionMaxWidth = textMaxWidth;
-              _positionFontSize = fontSize;
               _positionLayout = layoutKey;
             }
 
@@ -1349,26 +1386,12 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
                   _positionAdjusting = false;
                   return;
                 }
-                final painter = _ensurePositionPainter();
-                if (painter == null) {
+                final target = _scrollOffsetForBody(anchor);
+                if (target == null) {
                   _positionAdjusting = false;
                   return;
                 }
-                final y = painter
-                    .getOffsetForCaret(
-                      TextPosition(offset: _bodyMap!.toDisplayOffset(anchor)),
-                      Rect.zero,
-                    )
-                    .dy;
-                // Capture clamps painter-y at 0, so every scroll offset in the
-                // padding band reports the first line. Restoring it to the very
-                // top (rather than y + padding = 16) picks the smallest offset
-                // that captures back to the same anchor and keeps the document's
-                // top padding visible.
-                final target = y <= 0 ? 0.0 : y + _scrollPadding;
-                _scrollController.jumpTo(
-                  target.clamp(0, _scrollController.position.maxScrollExtent),
-                );
+                _scrollController.jumpTo(target);
                 _positionAdjusting = false;
                 _saveBodyAnchor();
               });
@@ -1400,6 +1423,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
                     onPointerCancel: _onTextPointerCancel,
                     child: SelectableText.rich(
                       textSpan,
+                      key: _horizontalTextKey,
                       onSelectionChanged: (selection, cause) {
                         if (cause == SelectionChangedCause.tap) {
                           _lastTapCaret = selection.base;

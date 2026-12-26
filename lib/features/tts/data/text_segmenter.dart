@@ -30,6 +30,22 @@ int startSegmentIndexForOffset(List<TextSegment> segments, int? startOffset) {
   return index;
 }
 
+/// Offset of the segment playback should start from when the text from [start]
+/// up to [end], in plain-text coordinates, is on screen.
+///
+/// That is the first segment starting there. One that only continues there
+/// from before is passed over: starting with it would turn the view back. When
+/// none starts there, it is the one [startSegmentIndexForOffset] picks for
+/// [start]. Returns 0 when [segments] is empty.
+int startOffsetInView(List<TextSegment> segments, int start, int end) {
+  if (segments.isEmpty) return 0;
+  for (final segment in segments) {
+    if (segment.offset >= end) break;
+    if (segment.offset >= start) return segment.offset;
+  }
+  return segments[startSegmentIndexForOffset(segments, start)].offset;
+}
+
 class TextSegmenter {
   const TextSegmenter();
 
