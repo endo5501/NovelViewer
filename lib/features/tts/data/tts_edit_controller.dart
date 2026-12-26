@@ -142,6 +142,7 @@ class TtsEditController {
       segment.dbRecordExists = true;
     }
     segment.hasAudio = false;
+    await _updateEpisodeStatus();
   }
 
   Future<void> updateSegmentRefWavPath(
@@ -257,12 +258,14 @@ class TtsEditController {
       resolver: resolveRefWavPath,
       acceptedExtensions: config.acceptedReferenceExtensions,
     );
-    return _generateSegmentWithEntries(
+    final success = await _generateSegmentWithEntries(
       segmentIndex: segmentIndex,
       config: config,
       refWavPath: refWavPath,
       dictEntries: entries,
     );
+    if (success) await _updateEpisodeStatus();
+    return success;
   }
 
   Future<bool> _generateSegmentWithEntries({
@@ -375,10 +378,25 @@ class TtsEditController {
     }
   }
 
+  /// Generates every segment without audio that is not skipped, then brings
+  /// the episode's status in line with what is stored, however the run ended.
   Future<void> generateAllUngenerated({
     required TtsEngineConfig config,
     required String Function(String fileName)? resolveRefWavPath,
     void Function(int segmentIndex)? onSegmentStart,
+  }) async {
+    await _generateAll(
+      config: config,
+      resolveRefWavPath: resolveRefWavPath,
+      onSegmentStart: onSegmentStart,
+    );
+    await _updateEpisodeStatus();
+  }
+
+  Future<void> _generateAll({
+    required TtsEngineConfig config,
+    required String Function(String fileName)? resolveRefWavPath,
+    required void Function(int segmentIndex)? onSegmentStart,
   }) async {
     _cancelled = false;
     final ungenerated = <int>[];
