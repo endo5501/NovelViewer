@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
+import 'package:novel_viewer/features/tts/data/synthesis_foreground_gate.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/data/tts_dictionary_database.dart';
@@ -59,6 +60,11 @@ class _FakeTtsIsolate implements TtsIsolate {
 
   /// When true, `loadModel` never responds, as a load still in progress.
   bool blockModelLoad = false;
+
+  /// Runs when `loadModel` or `synthesize` is called, before any response:
+  /// lets a test send the app to the background while the work is running.
+  void Function()? onLoadModel;
+  void Function()? onSynthesize;
 
   /// 1-based index of the synthesize call that should respond with an engine
   /// error (null audio + error string). null means every call succeeds.
@@ -119,6 +125,7 @@ class _FakeTtsIsolate implements TtsIsolate {
         embeddingCacheDir: embeddingCacheDir,
       ),
     );
+    onLoadModel?.call();
     if (blockModelLoad) return;
     Future.microtask(() {
       if (_responseController.isClosed) return;
@@ -144,6 +151,7 @@ class _FakeTtsIsolate implements TtsIsolate {
     synthesizeRefWavPaths.add(refWavPath);
     synthesizeCaptions.add(caption);
     final callNumber = synthesizeRequests.length;
+    onSynthesize?.call();
     void respond() {
       if (_responseController.isClosed) return;
       if (failSynthesisOnCall != null && callNumber == failSynthesisOnCall) {
@@ -419,6 +427,22 @@ Uint8List _makeWavBytes() {
 }
 
 String _computeTextHash(String text) => computeContentHash(text);
+
+/// A foreground gate the test moves between front and background.
+class _FakeForegroundGate implements SynthesisForegroundGate {
+  @override
+  bool isForeground = true;
+
+  @override
+  int backgroundCount = 0;
+
+  void goBackground() {
+    isForeground = false;
+    backgroundCount++;
+  }
+
+  void goForeground() => isForeground = true;
+}
 
 /// Test helper that builds a Qwen3 engine config with sensible defaults.
 Qwen3EngineConfig _qwen3Config({
@@ -3224,6 +3248,223 @@ void main() {
       await _pumpUntil(() => player.playedFiles.length == 3);
       player.simulateCompletion();
       expect(await future, TtsStartOutcome.completed);
+    });
+  });
+
+  // iOS is reported to refuse GPU work from the background, and Irodori-TTS
+  // synthesizes on the GPU. In the background the pipeline therefore pauses
+  // at a segment with no audio instead of synthesizing it, and a synthesis
+  // that the move to the background cut off is tried again on return.
+  group('synthesis and the background', () {
+    late _FakeForegroundGate gate;
+    late _FakeTtsIsolate isolate;
+    late List<_FakeTtsIsolate> laterIsolates;
+    late _ManualAudioPlayer player;
+    late TtsStreamingController controller;
+
+    const text = '文1。文2。文3。';
+    const fileName = 'background.txt';
+
+    String segmentFile(int index) => '${tempDir.path}/tts_streaming_$index.wav';
+    TtsPlaybackState state() => container.read(ttsPlaybackStateProvider);
+
+    setUp(() {
+      gate = _FakeForegroundGate();
+      isolate = _FakeTtsIsolate();
+      laterIsolates = [];
+      player = _ManualAudioPlayer();
+      controller = TtsStreamingController(
+        read: container.read,
+        ttsIsolate: isolate,
+        audioPlayer: player,
+        repository: repository,
+        tempDirPath: tempDir.path,
+        bufferDrainDelay: Duration.zero,
+        foregroundGate: gate,
+        isolateFactory: () {
+          final next = _FakeTtsIsolate();
+          laterIsolates.add(next);
+          return next;
+        },
+      );
+    });
+
+    /// Stores audio for the first [count] segments of [text].
+    Future<void> storeSegments(int count) async {
+      final episodeId = await repository.createEpisode(
+        fileName: fileName,
+        sampleRate: 24000,
+        status: TtsEpisodeStatus.partial,
+        textHash: _computeTextHash(text),
+      );
+      for (var i = 0; i < count; i++) {
+        await repository.insertSegment(
+          episodeId: episodeId,
+          segmentIndex: i,
+          text: '文${i + 1}。',
+          textOffset: i * 3,
+          textLength: 3,
+          audioData: _makeWavBytes(),
+          sampleCount: 5,
+        );
+      }
+    }
+
+    Future<TtsStartOutcome> start() => controller.start(
+      resolveRefWavPath: null,
+      modelsReady: true,
+      text: text,
+      fileName: fileName,
+      config: _qwen3Config(),
+    );
+
+    Future<int> storedAudioCount() async {
+      final episode = await repository.findEpisodeByFileName(fileName);
+      return repository.getAudioSegmentCount(episode!.id);
+    }
+
+    test('an ungenerated segment reached in the background pauses without '
+        'loading a model', () async {
+      await storeSegments(1);
+      final future = start();
+      await _pumpUntil(() => player.isPlaying);
+
+      gate.goBackground();
+      player.simulateCompletion();
+      await _pumpUntil(() => state() == TtsPlaybackState.paused);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(isolate.loadModelCalls, isEmpty);
+      expect(isolate.synthesizeRequests, isEmpty);
+      expect(player.playedFiles, [segmentFile(0)]);
+
+      await controller.stop();
+      expect(await future, TtsStartOutcome.stopped);
+      expect(await storedAudioCount(), 1);
+    });
+
+    test(
+      'resume in the foreground generates the segment and goes on',
+      () async {
+        await storeSegments(1);
+        final future = start();
+        await _pumpUntil(() => player.isPlaying);
+        gate.goBackground();
+        player.simulateCompletion();
+        await _pumpUntil(() => state() == TtsPlaybackState.paused);
+
+        gate.goForeground();
+        await controller.resume();
+        await _pumpUntil(() => player.playedFiles.length == 2);
+        expect(isolate.synthesizeRequests, ['文2。']);
+        expect(player.playedFiles.last, segmentFile(1));
+
+        player.simulateCompletion();
+        await _pumpUntil(() => player.playedFiles.length == 3);
+        player.simulateCompletion();
+        expect(await future, TtsStartOutcome.completed);
+      },
+    );
+
+    test('resume while still in the background stays paused', () async {
+      await storeSegments(1);
+      final future = start();
+      await _pumpUntil(() => player.isPlaying);
+      gate.goBackground();
+      player.simulateCompletion();
+      await _pumpUntil(() => state() == TtsPlaybackState.paused);
+
+      await controller.resume();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(state(), TtsPlaybackState.paused);
+      expect(isolate.synthesizeRequests, isEmpty);
+
+      await controller.stop();
+      await future;
+    });
+
+    test('a synthesis cut off by the background pauses and is tried again '
+        'on a fresh worker', () async {
+      await storeSegments(1);
+      isolate.failSynthesisOnCall = 1;
+      isolate.onSynthesize = gate.goBackground;
+      final future = start();
+      await _pumpUntil(() => player.isPlaying);
+      player.simulateCompletion();
+      await _pumpUntil(() => state() == TtsPlaybackState.paused);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(controller.lastFailureReason, isNull);
+      expect(await storedAudioCount(), 1);
+
+      gate.goForeground();
+      await controller.resume();
+      await _pumpUntil(() => player.playedFiles.length == 2);
+      expect(isolate.disposed, isTrue);
+      expect(laterIsolates, hasLength(1));
+      expect(laterIsolates.single.loadModelCalls, hasLength(1));
+      expect(laterIsolates.single.synthesizeRequests, ['文2。']);
+
+      player.simulateCompletion();
+      await _pumpUntil(() => player.playedFiles.length == 3);
+      player.simulateCompletion();
+      expect(await future, TtsStartOutcome.completed);
+    });
+
+    test(
+      'a model load cut off by the background pauses instead of failing',
+      () async {
+        await storeSegments(1);
+        isolate.failModelLoad = true;
+        isolate.onLoadModel = gate.goBackground;
+        final future = start();
+        await _pumpUntil(() => player.isPlaying);
+        player.simulateCompletion();
+        await _pumpUntil(() => state() == TtsPlaybackState.paused);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+
+        gate.goForeground();
+        await controller.resume();
+        await _pumpUntil(() => player.playedFiles.length == 2);
+        expect(laterIsolates.single.synthesizeRequests, ['文2。']);
+
+        player.simulateCompletion();
+        await _pumpUntil(() => player.playedFiles.length == 3);
+        player.simulateCompletion();
+        expect(await future, TtsStartOutcome.completed);
+      },
+    );
+
+    test('a synthesis that succeeds after the move is kept and played, and '
+        'the next ungenerated segment pauses', () async {
+      await storeSegments(1);
+      isolate.onSynthesize = gate.goBackground;
+      final future = start();
+      await _pumpUntil(() => player.isPlaying);
+      player.simulateCompletion();
+
+      await _pumpUntil(() => player.playedFiles.length == 2);
+      expect(player.playedFiles.last, segmentFile(1));
+      expect(await storedAudioCount(), 2);
+
+      player.simulateCompletion();
+      await _pumpUntil(() => state() == TtsPlaybackState.paused);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(isolate.synthesizeRequests, ['文2。']);
+      expect(player.playedFiles, hasLength(2));
+
+      await controller.stop();
+      await future;
+    });
+
+    test('a failure in the foreground is still reported', () async {
+      await storeSegments(1);
+      isolate.failSynthesisOnCall = 1;
+      final future = start();
+      await _pumpUntil(() => player.isPlaying);
+      player.simulateCompletion();
+
+      expect(await future, TtsStartOutcome.failed);
+      expect(controller.lastFailureReason, isNotNull);
     });
   });
 }

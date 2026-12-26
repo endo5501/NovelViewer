@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 
 import '../../../shared/utils/content_hash.dart';
 import 'segment_player.dart';
+import 'synthesis_foreground_gate.dart';
 import 'text_segmenter.dart';
 import 'tts_audio_repository.dart';
 import '../providers/text_segmenter_provider.dart';
@@ -54,7 +55,11 @@ class TtsStreamingController {
     TtsDictionaryRepository? dictionaryRepository,
     TtsSession? session,
     SegmentPlayer? segmentPlayer,
+    SynthesisForegroundGate foregroundGate = const AlwaysForegroundGate(),
+    TtsIsolate Function() isolateFactory = TtsIsolate.new,
   }) : _read = read,
+       _foregroundGate = foregroundGate,
+       _isolateFactory = isolateFactory,
        _repository = repository,
        _dictionaryRepository = dictionaryRepository,
        _session = session ?? TtsSession(isolate: ttsIsolate),
@@ -70,6 +75,11 @@ class TtsStreamingController {
   }
 
   final Reader _read;
+  final SynthesisForegroundGate _foregroundGate;
+
+  /// Makes the worker for a fresh session, after one was given up because
+  /// the app went to the background in the middle of its work.
+  final TtsIsolate Function() _isolateFactory;
   final TtsSession _session;
   final SegmentPlayer _segmentPlayer;
   final TtsAudioRepository _repository;
