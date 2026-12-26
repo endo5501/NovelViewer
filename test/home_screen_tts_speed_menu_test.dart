@@ -102,6 +102,27 @@ void main() {
     expect(container.read(searchQueryProvider), '本文');
   });
 
+  for (final dismissible in [true, false]) {
+    testWidgets(
+      'leaves the menu under a dialog alone, dismissible: $dismissible',
+      (tester) async {
+        final container = await openMenu(tester);
+        unawaited(
+          showDialog<void>(
+            context: tester.element(find.byType(TtsControlsBar)),
+            barrierDismissible: dismissible,
+            builder: (_) => const AlertDialog(title: Text('別の用件')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await pressEscape(tester);
+        expect(find.text('別の用件'), dismissible ? findsNothing : findsOneWidget);
+        expect(menu, findsWidgets);
+        expect(container.read(ttsStopRequestProvider), 0);
+      },
+    );
+  }
+
   testWidgets('works as before once the bar was replaced under the menu', (
     tester,
   ) async {

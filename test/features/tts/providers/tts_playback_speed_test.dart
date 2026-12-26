@@ -37,8 +37,14 @@ void main() {
     });
 
     test('a stored speed that is not offered counts as 1.0', () async {
-      SharedPreferences.setMockInitialValues({'tts_playback_speed': 3.0});
-      expect((await launch()).read(ttsPlaybackSpeedProvider), 1.0);
+      for (final stored in [3.0, 3, 'fast']) {
+        SharedPreferences.setMockInitialValues({'tts_playback_speed': stored});
+        expect(
+          (await launch()).read(ttsPlaybackSpeedProvider),
+          1.0,
+          reason: '$stored',
+        );
+      }
     });
   });
 

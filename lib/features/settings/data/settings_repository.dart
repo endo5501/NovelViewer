@@ -243,8 +243,11 @@ class SettingsRepository {
   }
 
   double getTtsPlaybackSpeed() {
-    final stored = _prefs.getDouble(_ttsPlaybackSpeedKey);
-    return ttsPlaybackSpeeds.contains(stored) ? stored! : 1.0;
+    // Not getDouble, which throws on a value of another type.
+    final stored = _prefs.get(_ttsPlaybackSpeedKey);
+    return stored is double && ttsPlaybackSpeeds.contains(stored)
+        ? stored
+        : 1.0;
   }
 
   Future<void> setTtsPlaybackSpeed(double value) async {

@@ -114,13 +114,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // The speed menu dismisses itself through the focus tree, as dialogs do,
     // unless playback has gone on into another episode under it: the text
     // then shown takes the focus. So it is closed here if the press, which the
-    // focus tree is given right after this, has left it open.
-    if (ref.read(ttsSpeedMenuOpenProvider)) {
-      scheduleMicrotask(() {
-        if (!mounted) return;
-        final menuGone = ModalRoute.of(context)?.isCurrent ?? true;
-        if (!menuGone) Navigator.of(context).pop();
-      });
+    // focus tree is given right after this, has left it open. A dialog that
+    // came up over the menu has the press to itself.
+    final speedMenu = ref.read(ttsSpeedMenuProvider);
+    if (speedMenu != null) {
+      bool isOnTop() {
+        final menu = speedMenu.currentContext;
+        return menu != null && (ModalRoute.of(menu)?.isCurrent ?? false);
+      }
+
+      if (isOnTop()) {
+        scheduleMicrotask(() {
+          if (isOnTop()) Navigator.of(speedMenu.currentContext!).pop();
+        });
+      }
       return false;
     }
 

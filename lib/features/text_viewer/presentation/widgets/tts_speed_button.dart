@@ -31,10 +31,11 @@ class TtsSpeedButton extends ConsumerWidget {
   /// [PopupMenuButton]'s is, and nothing of it is used once the menu is up.
   Future<void> _choose(BuildContext context, WidgetRef ref) async {
     final speed = ref.read(ttsPlaybackSpeedProvider.notifier);
-    final menuOpen = ref.read(ttsSpeedMenuOpenProvider.notifier);
+    final openMenu = ref.read(ttsSpeedMenuProvider.notifier);
+    final menuKey = GlobalKey();
     final current = ref.read(ttsPlaybackSpeedProvider);
 
-    menuOpen.set(true);
+    openMenu.set(menuKey);
     final double? chosen;
     try {
       chosen = await showMenu<double>(
@@ -45,6 +46,7 @@ class TtsSpeedButton extends ConsumerWidget {
             PopupMenuItem(
               value: option,
               child: Semantics(
+                key: option == ttsPlaybackSpeeds.first ? menuKey : null,
                 selected: option == current,
                 child: Row(
                   children: [
@@ -62,7 +64,7 @@ class TtsSpeedButton extends ConsumerWidget {
         ],
       );
     } finally {
-      menuOpen.set(false);
+      openMenu.set(null);
     }
     if (chosen != null) await speed.set(chosen);
   }
