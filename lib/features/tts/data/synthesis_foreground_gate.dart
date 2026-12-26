@@ -36,7 +36,9 @@ class AppLifecycleForegroundGate
     implements SynthesisForegroundGate {
   AppLifecycleForegroundGate({
     AppLifecycleState initialState = AppLifecycleState.resumed,
-  });
+  }) {
+    didChangeAppLifecycleState(initialState);
+  }
 
   bool _isForeground = true;
   int _backgroundCount = 0;

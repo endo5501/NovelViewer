@@ -59,6 +59,7 @@ class TtsStreamingController {
     TtsIsolate Function() isolateFactory = TtsIsolate.new,
     Stream<void>? systemPauseRequests,
   }) : _read = read,
+       _systemPauseRequests = systemPauseRequests,
        _foregroundGate = foregroundGate,
        _isolateFactory = isolateFactory,
        _repository = repository,
@@ -77,6 +78,11 @@ class TtsStreamingController {
 
   final Reader _read;
   final SynthesisForegroundGate _foregroundGate;
+
+  /// Pauses the system asks for (an interruption, unplugged headphones),
+  /// including those that land between segments, where the player has
+  /// nothing to pause and would not report them.
+  final Stream<void>? _systemPauseRequests;
 
   /// Makes the worker for a fresh session, after one was given up because
   /// the app went to the background in the middle of its work.
@@ -131,7 +137,31 @@ class TtsStreamingController {
     _heldForForeground = false;
     _generating = false;
     _lastFailureReason = null;
+    final systemPauses = _systemPauseRequests?.listen(
+      (_) => _onSystemPauseRequest(),
+    );
+    try {
+      return await _run(
+        text: text,
+        fileName: fileName,
+        config: config,
+        modelsReady: modelsReady,
+        resolveRefWavPath: resolveRefWavPath,
+        startOffset: startOffset,
+      );
+    } finally {
+      await systemPauses?.cancel();
+    }
+  }
 
+  Future<TtsStartOutcome> _run({
+    required String text,
+    required String fileName,
+    required TtsEngineConfig config,
+    required bool modelsReady,
+    required String Function(String fileName)? resolveRefWavPath,
+    int? startOffset,
+  }) async {
     final textHash = computeContentHash(text);
     final segments = _textSegmenter.splitIntoSentences(text);
     if (segments.isEmpty) return TtsStartOutcome.completed;
@@ -398,6 +428,14 @@ class TtsStreamingController {
           break;
         }
         if (_stopped) break;
+        // The load may have ended after the app went to the background:
+        // hold before synthesizing, keeping the loaded model.
+        if (!_foregroundGate.isForeground) {
+          _generating = false;
+          if (!await _holdForForeground()) break;
+          i--;
+          continue;
+        }
 
         final synthRefWavPath = TtsRefWavResolver.resolve(
           storedPath: dbRow?.refWavPath,
@@ -625,6 +663,16 @@ class TtsStreamingController {
     _read(
       ttsPlaybackStateProvider.notifier,
     ).set(_generating ? TtsPlaybackState.waiting : TtsPlaybackState.playing);
+  }
+
+  /// The system asked for a pause. While a segment sounds, the player pauses
+  /// itself and the segment player reports it, and pausing the player here
+  /// would keep it from resuming after a call. Otherwise nothing sounds, and
+  /// the next segment is held.
+  void _onSystemPauseRequest() {
+    if (_stopped || _segmentPlayer.isMidSegment) return;
+    _segmentPlayer.holdNextSegment();
+    _onSystemPause();
   }
 
   /// The system paused the player (a call, unplugged headphones) or it

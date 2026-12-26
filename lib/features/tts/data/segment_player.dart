@@ -82,13 +82,9 @@ class SegmentPlayer {
       }
     });
 
-    // (2) Fire-and-forget play; route any exceptions into the completer so
-    //     callers see them as a Future error from playSegment.
-    unawaited(
-      _player.play().catchError((Object e, StackTrace st) {
-        if (!playCompleter.isCompleted) playCompleter.completeError(e, st);
-      }),
-    );
+    // (2) Fire-and-forget play. A pause that landed while the file loaded
+    //     holds the segment instead; [resume] starts it.
+    if (!_pauseRequested) _startPlaying();
 
     try {
       await playCompleter.future;
@@ -149,11 +145,27 @@ class SegmentPlayer {
     return _player.pause();
   }
 
+  /// Keeps the next segment from starting until [resume], without touching
+  /// the player: for a pause that lands while nothing is sounding.
+  void holdNextSegment() => _pauseRequested = true;
+
   /// Resumes the underlying player after [pause], or after a pause made by
-  /// the system.
-  Future<void> resume() {
+  /// the system. Returns once playback is asked for: the player's own
+  /// `play()` completes only when playback pauses or ends.
+  Future<void> resume() async {
     _pauseRequested = false;
-    return _player.play();
+    _startPlaying();
+  }
+
+  /// Starts the player without waiting for it, and routes a failure to the
+  /// segment being played so [playSegment] reports it.
+  void _startPlaying() {
+    unawaited(
+      _player.play().catchError((Object e, StackTrace st) {
+        final play = _activePlayCompleter;
+        if (play != null && !play.isCompleted) play.completeError(e, st);
+      }),
+    );
   }
 
   /// Forgets a [pause] that will not be followed by [resume] on this
