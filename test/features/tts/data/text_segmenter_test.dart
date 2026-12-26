@@ -517,4 +517,38 @@ void main() {
       expect(startSegmentIndexForOffset(const [], 42), 0);
     });
   });
+
+  group('startOffsetInView', () {
+    List<TextSegment> split(String text) =>
+        const TextSegmenter().splitIntoSentences(text);
+    // Starts at 0, 4 and 8.
+    final sentences = split('一文目。二文目。三文目。');
+
+    test('is the start of the first sentence that starts in view', () {
+      expect(startOffsetInView(sentences, 4, 12), 4);
+      expect(startOffsetInView(sentences, 0, 12), 0);
+    });
+
+    test('passes over the rest of a sentence from before the view', () {
+      expect(startOffsetInView(sentences, 2, 12), 4);
+    });
+
+    test('is the sentence in view when none starts there', () {
+      expect(startOffsetInView(sentences, 5, 7), 4);
+      // The one after starts where the view ends, just out of it.
+      expect(startOffsetInView(sentences, 5, 8), 4);
+    });
+
+    test('is the last sentence when only blank lines are in view', () {
+      expect(startOffsetInView(split('一文目。二文目。\n\n\n'), 9, 11), 4);
+    });
+
+    test('is the first sentence when the view ends before it', () {
+      expect(startOffsetInView(split('\n\n\n一文目。'), 0, 2), 3);
+    });
+
+    test('is the beginning when there is nothing to read', () {
+      expect(startOffsetInView(const [], 0, 3), 0);
+    });
+  });
 }
