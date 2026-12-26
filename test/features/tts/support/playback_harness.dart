@@ -276,6 +276,9 @@ class PlaybackHarness {
   String? get opened => container.read(selectedFileProvider)?.name;
 
   Future<void> dispose() async {
+    // Unlike a stop, quitting waits for the playback to end. Until then it
+    // writes files, and may open the database again.
+    await container.read(ttsPlaybackSessionProvider).didRequestAppExit();
     await disposeContainerWithDatabases(container);
     await disposeFiles();
   }
