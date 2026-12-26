@@ -521,6 +521,15 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     invalidateEpisodeListings(_ref.invalidate);
   }
 
+  /// Takes note that the file at [from] is about to become the one at [to],
+  /// its text unchanged. Ends playback of it.
+  void followRename({required String from, required String to}) {
+    if (_run?.path == from) unawaited(stop());
+    final stopped = _stoppedAt;
+    if (stopped == null || stopped.path != from) return;
+    _stoppedAt = (path: to, textHash: stopped.textHash, offset: stopped.offset);
+  }
+
   void _onOpened(String? path) {
     if (_run != null && _run!.path != path) stop();
     if (_stoppedAt?.path != path) _stoppedAt = null;

@@ -439,7 +439,19 @@ class TtsStreamingController {
     }
     // A stop leaves the reader at the episode they stopped.
     if (_stopped) return TtsStartOutcome.stopped;
-    if (play.isEntered) _enter(onEnter);
+    if (play.isEntered) {
+      _enter(onEnter);
+      // The episode stays open when it is played from its beginning again, so
+      // only this leads the view there. While paused no sentence would.
+      if (onEnter == null) {
+        _read(ttsHighlightRangeProvider.notifier).set(
+          TextRange(
+            start: segments.first.offset,
+            end: segments.first.offset + segments.first.length,
+          ),
+        );
+      }
+    }
 
     // Start playback with on-demand generation.
     //

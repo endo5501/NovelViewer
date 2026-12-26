@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart' show TextRange;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_viewer/features/text_download/providers/episode_rename_propagation.dart';
 import 'package:novel_viewer/features/text_viewer/providers/text_viewer_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
@@ -141,6 +142,30 @@ void main() {
       await run;
       h.open('1_a');
       expect(await playAndStop(), 0);
+    });
+
+    test('goes on from it after a download renamed the file', () async {
+      Future<void> rename(String from, String to) async {
+        await h.container
+            .read(episodeRenamePropagatorProvider)
+            .propagate(novelFolderPath: h.folder, renames: {from: to});
+        expect(h.opened, to);
+      }
+
+      await playAndStop(sentences: 3);
+      await rename('1_a.txt', '01_a.txt');
+      expect(await playAndStop(), 2);
+
+      // While it plays: the rename ends the playback.
+      final before = h.players.length;
+      final run = session.start(text);
+      await waitUntil(() => h.players.length > before);
+      await sounding(1);
+      h.player.finish();
+      await sounding(2);
+      await rename('01_a.txt', '001_a.txt');
+      await run;
+      expect(await playAndStop(), 3);
     });
 
     test('forgets it once read to the end', () async {

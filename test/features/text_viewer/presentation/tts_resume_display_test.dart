@@ -115,6 +115,29 @@ void main() {
       expect(visible(), place);
     });
 
+    testReader('goes on from the beginning returned to while paused', (
+      tester,
+    ) async {
+      await play(tester);
+      for (var i = 1; i <= 40; i++) {
+        h.player.finish();
+        await waitUntil(() => h.player.played.length == i + 1);
+        await tester.pump();
+      }
+      await settle(tester);
+      final session = h.container.read(ttsPlaybackSessionProvider);
+      h.stopwatch.elapsed = const Duration(minutes: 1);
+      await session.pause();
+      await session.previous();
+      await settle(tester);
+      expect(h.player.played, hasLength(41));
+      expect(visible().start, 0);
+      await stop(tester);
+
+      await play(tester);
+      expect(highlighted(), 0);
+    });
+
     testReader('starts on screen without turning back', (tester) async {
       // To a place that begins with the rest of a sentence.
       for (var i = 0; i < 20; i++) {

@@ -17,6 +17,7 @@ import 'package:novel_viewer/features/reading_progress/providers/reading_progres
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
+import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
 import 'package:novel_viewer/features/tts/providers/vacuum_lifecycle_provider.dart';
 import 'package:novel_viewer/shared/database/folder_db_key.dart';
 import 'package:novel_viewer/shared/database/novel_data_database.dart';
@@ -163,11 +164,18 @@ class EpisodeRenamePropagator {
     if (!p.equals(p.dirname(selected.path), novelFolderPath)) return;
     final newName = renames[selected.name];
     if (newName == null) return;
-    _ref
-        .read(selectedFileProvider.notifier)
-        .rebase(
-          FileEntry(name: newName, path: p.join(novelFolderPath, newName)),
-        );
+    final renamed = FileEntry(
+      name: newName,
+      path: p.join(novelFolderPath, newName),
+    );
+    // Before the rebase, which it could not tell from another episode being
+    // opened. With no session yet there is nothing to carry over.
+    if (_ref.read(ttsPlaybackSessionProvider.exists)) {
+      _ref
+          .read(ttsPlaybackSessionProvider)
+          .followRename(from: selected.path, to: renamed.path);
+    }
+    _ref.read(selectedFileProvider.notifier).rebase(renamed);
   }
 
   bool _exists(String folder, String databaseName) =>

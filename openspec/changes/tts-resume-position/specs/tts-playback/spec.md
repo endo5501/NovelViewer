@@ -25,6 +25,14 @@ The system SHALL remember, while the app runs, the sentence at which the latest 
 - **WHEN** playback moved on to the next episode, and the user stops it there and presses play again
 - **THEN** playback begins from the sentence stopped at in that next episode
 
+#### Scenario: Returned to the beginning while paused
+- **WHEN** the user returns to the beginning of the episode while paused, stops, and presses play again
+- **THEN** the view has moved to the beginning, and playback begins from the first sentence
+
+#### Scenario: File renamed by a download
+- **WHEN** a download renames the file of the open episode without changing its text after playback was stopped, and the user presses play
+- **THEN** playback begins from the stopped sentence
+
 ### Requirement: Forgetting the stopped sentence
 The system SHALL forget the stopped sentence when a different episode is opened, when the text of the episode is no longer the text that was played, and when playback reaches the end of the episode.
 
@@ -62,7 +70,7 @@ The system SHALL determine the playback start position from the first of these t
 
 When a selection offset is available, playback SHALL begin from the segment with the largest `offset` <= the selection offset, resolved against the segment list produced by segmenting the current text. Segments that have no stored audio SHALL be eligible as the start position; the resolution SHALL NOT be restricted to segments already present in the database. If no segment satisfies the condition, playback SHALL begin from segment 0.
 
-When the visible text determines the position, playback SHALL begin from the first segment that starts within the visible text. If no segment starts there, playback SHALL begin from the segment with the largest `offset` <= the offset of the first visible position, or from segment 0 if there is none. In vertical mode the visible text is the current page; in horizontal mode it is the text of the lines in the viewport. These rules apply to playback the user starts; moving on to another episode SHALL still begin from its first segment.
+When the visible text determines the position, playback SHALL begin from the first segment that starts within the visible text. If no segment starts there, playback SHALL begin from the segment with the largest `offset` <= the offset of the first visible position, or from segment 0 if there is none. In vertical mode the visible text is the current page; in horizontal mode it is the text of the lines in the viewport, not counting a line more than half hidden at its edge. These rules apply to playback the user starts; moving on to another episode SHALL still begin from its first segment.
 
 #### Scenario: Start from selected text position
 - **WHEN** the user has selected text whose plain-text start offset is 50 and presses play
@@ -137,6 +145,10 @@ The system SHALL automatically navigate to the page or scroll position containin
 
 #### Scenario: Auto scroll with ruby
 - **WHEN** the TTS highlight moves in horizontal display mode to a sentence preceded by ruby annotations
+- **THEN** the line on which the sentence starts is within the viewport
+
+#### Scenario: Auto scroll with larger system text
+- **WHEN** the operating system's text size is larger than the default and the TTS highlight moves in horizontal display mode
 - **THEN** the line on which the sentence starts is within the viewport
 
 #### Scenario: Auto scroll within a long paragraph

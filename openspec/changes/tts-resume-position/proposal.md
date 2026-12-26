@@ -37,6 +37,8 @@
 
 - 再生: `lib/features/tts/providers/tts_playback_session.dart`、`lib/features/tts/data/tts_streaming_controller.dart`、`lib/features/tts/data/text_segmenter.dart`
 - 表示: `lib/features/text_viewer/` の `text_content_renderer.dart`、`vertical_text_viewer.dart`、`text_viewer_providers.dart`
+- 改名の引き継ぎ: `lib/features/text_download/providers/episode_rename_propagation.dart`
+- ブックマーク: 横書きで記録する行番号が、折り返しに関わらずファイルの行と一致するようになる
 - 文書: `README.md`
 - 依存パッケージの追加、DB の変更、保存済みの音声の変更はない
 - 話の途中から始めることが増えるため、開始位置より前が未生成の話は「一部生成」のまま残りやすくなる。その話は連続再生の移動先にならず、MP3 には生成済みの部分しか入らない

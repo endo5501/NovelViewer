@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:novel_viewer/features/bookmark/providers/bookmark_providers.dart';
 import 'package:novel_viewer/features/file_browser/data/file_system_service.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/reading_progress/domain/body_position.dart';
@@ -15,6 +16,7 @@ import 'package:novel_viewer/features/text_viewer/data/ruby_text_parser.dart';
 import 'package:novel_viewer/features/text_viewer/presentation/vertical_text_page.dart';
 import 'package:novel_viewer/features/text_viewer/presentation/widgets/text_content_renderer.dart';
 import 'package:novel_viewer/features/text_viewer/providers/text_viewer_providers.dart';
+import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +35,8 @@ void main() {
     WidgetTester tester,
     TextDisplayMode mode, {
     Future<ReadingProgress?>? progress,
+    double width = 300,
+    String? content,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -59,9 +63,9 @@ void main() {
             body: Align(
               alignment: Alignment.topLeft,
               child: SizedBox(
-                width: 300,
+                width: width,
                 height: 400,
-                child: TextContentRenderer(content: _content),
+                child: TextContentRenderer(content: content ?? _content),
               ),
             ),
           ),
@@ -118,6 +122,57 @@ void main() {
       controller.jumpTo(controller.position.maxScrollExtent);
       await tester.pumpAndSettle();
       expect(visible()!.end, _body.text.length);
+      await close(tester);
+    });
+
+    // One character more or less on each line adds up to many lines.
+    for (final (what, widths, scale) in [
+      ('at any width', [for (var w = 300.0; w < 314; w += 2) w], 1.0),
+      ('with larger system text', [300.0], 1.3),
+    ]) {
+      testWidgets('is the lines in the viewport $what', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final content = '長い段落の中の文章です。' * 400;
+        for (final width in widths) {
+          await show(
+            tester,
+            TextDisplayMode.horizontal,
+            width: width,
+            content: content,
+          );
+          final controller = tester
+              .widget<SingleChildScrollView>(find.byType(SingleChildScrollView))
+              .controller!;
+          controller.jumpTo(controller.position.maxScrollExtent * 0.9);
+          await tester.pumpAndSettle();
+          final editable = tester
+              .state<EditableTextState>(find.byType(EditableText))
+              .renderEditable;
+          final top = editable.getLineAtOffset(
+            editable.getPositionForPoint(const Offset(17, 10)),
+          );
+          expect(visible()!.start, top.start, reason: 'width $width');
+
+          // Following it leads to the same line.
+          container
+              .read(ttsHighlightRangeProvider.notifier)
+              .set(TextRange(start: top.start, end: top.start + 5));
+          await tester.pumpAndSettle();
+          expect(visible()!.start, top.start, reason: 'width $width');
+          await close(tester);
+        }
+      });
+    }
+
+    testWidgets('the current line is the one in the file', (tester) async {
+      await show(tester, TextDisplayMode.horizontal);
+      final start = _body.text.indexOf('段落40の');
+      container
+          .read(ttsHighlightRangeProvider.notifier)
+          .set(TextRange(start: start, end: start + 5));
+      await tester.pumpAndSettle();
+      expect(container.read(currentViewLineProvider), 41);
       await close(tester);
     });
   });
