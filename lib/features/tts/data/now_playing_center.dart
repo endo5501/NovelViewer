@@ -51,11 +51,26 @@ class MethodChannelNowPlayingCenter implements NowPlayingCenter {
     required String title,
     required String episode,
     required bool playing,
-  }) async {}
+  }) => _channel.invokeMethod<void>('update', {
+    'title': title,
+    'episode': episode,
+    'playing': playing,
+  });
 
   @override
-  Future<void> clear() async {}
+  Future<void> clear() => _channel.invokeMethod<void>('clear');
 
   @override
-  set onCommand(void Function(NowPlayingCommand command)? handler) {}
+  set onCommand(void Function(NowPlayingCommand command)? handler) {
+    if (handler == null) {
+      _channel.setMethodCallHandler(null);
+      return;
+    }
+    _channel.setMethodCallHandler((call) async {
+      final command = NowPlayingCommand.values
+          .where((c) => c.name == call.method)
+          .firstOrNull;
+      if (command != null) handler(command);
+    });
+  }
 }
