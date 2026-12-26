@@ -291,6 +291,34 @@ class _ManualAudioPlayer implements TtsAudioPlayer {
     isPlaying = false;
     _stateController.add(TtsPlayerState.completed);
   }
+
+  /// The system pausing the player on its own: a phone call, unplugged
+  /// headphones. just_audio reports the loaded segment as not playing.
+  void simulateSystemPause() {
+    isPlaying = false;
+    _stateController.add(TtsPlayerState.paused);
+  }
+
+  /// The system resuming the player after an interruption it paused for.
+  void simulateSystemResume() {
+    isPlaying = true;
+    _stateController.add(TtsPlayerState.playing);
+  }
+}
+
+/// A player whose next `play()` cannot activate the audio session, as in a
+/// call: just_audio reports playing and then reverts it.
+class _ActivationFailingAudioPlayer extends _ManualAudioPlayer {
+  bool failNextPlay = false;
+
+  @override
+  Future<void> play() async {
+    await super.play();
+    if (failNextPlay) {
+      failNextPlay = false;
+      simulateSystemPause();
+    }
+  }
 }
 
 /// Fake audio player that throws on dispose to simulate cleanup failures.
@@ -3071,6 +3099,131 @@ void main() {
         ),
         isEmpty,
       );
+    });
+  });
+
+  // The system pauses the player itself for a call or unplugged headphones,
+  // and may resume it afterwards. The playback state has to follow, or the
+  // screen and the lock screen claim it is playing while it is silent.
+  group('pauses made by the system', () {
+    late _FakeTtsIsolate isolate;
+    late _ManualAudioPlayer player;
+    late TtsStreamingController controller;
+
+    String segmentFile(int index) => '${tempDir.path}/tts_streaming_$index.wav';
+
+    TtsStreamingController build(_ManualAudioPlayer p) =>
+        TtsStreamingController(
+          read: container.read,
+          ttsIsolate: isolate,
+          audioPlayer: p,
+          repository: repository,
+          tempDirPath: tempDir.path,
+          bufferDrainDelay: Duration.zero,
+        );
+
+    setUp(() {
+      isolate = _FakeTtsIsolate();
+      player = _ManualAudioPlayer();
+      controller = build(player);
+    });
+
+    Future<TtsStartOutcome> startTwoSegments() => controller.start(
+      resolveRefWavPath: null,
+      modelsReady: true,
+      text: '文1。文2。',
+      fileName: 'system.txt',
+      config: _qwen3Config(),
+    );
+
+    TtsPlaybackState state() => container.read(ttsPlaybackStateProvider);
+
+    test('a system pause shows as paused and its resume as playing', () async {
+      final future = startTwoSegments();
+      await _pumpUntil(() => player.isPlaying);
+      final highlight = container.read(ttsHighlightRangeProvider);
+
+      player.simulateSystemPause();
+      await _pumpUntil(() => state() == TtsPlaybackState.paused);
+      expect(container.read(ttsHighlightRangeProvider), highlight);
+
+      player.simulateSystemResume();
+      await _pumpUntil(() => state() == TtsPlaybackState.playing);
+
+      player.simulateCompletion();
+      await _pumpUntil(() => player.playedFiles.length == 2);
+      expect(player.playedFiles, [segmentFile(0), segmentFile(1)]);
+      player.simulateCompletion();
+      expect(await future, TtsStartOutcome.completed);
+    });
+
+    test('the reader resumes a system pause from the same segment', () async {
+      final future = startTwoSegments();
+      await _pumpUntil(() => player.isPlaying);
+      player.simulateSystemPause();
+      await _pumpUntil(() => state() == TtsPlaybackState.paused);
+
+      await controller.resume();
+      expect(player.isPlaying, isTrue);
+      expect(player.playedFiles, [segmentFile(0), segmentFile(0)]);
+      expect(state(), TtsPlaybackState.playing);
+
+      player.simulateCompletion();
+      await _pumpUntil(() => player.playedFiles.length == 3);
+      expect(player.playedFiles.last, segmentFile(1));
+      player.simulateCompletion();
+      expect(await future, TtsStartOutcome.completed);
+    });
+
+    test('the pause between segments is not taken for a system one', () async {
+      final seen = <TtsPlaybackState>[];
+      container.listen(ttsPlaybackStateProvider, (_, next) => seen.add(next));
+      final future = startTwoSegments();
+      await _pumpUntil(() => player.isPlaying);
+      player.simulateCompletion();
+      await _pumpUntil(() => player.playedFiles.length == 2);
+      player.simulateCompletion();
+      await future;
+
+      expect(seen, isNot(contains(TtsPlaybackState.paused)));
+    });
+
+    test(
+      'a segment that cannot start shows as paused and can be resumed',
+      () async {
+        final failing = _ActivationFailingAudioPlayer();
+        controller = build(failing);
+        final future = startTwoSegments();
+        await _pumpUntil(() => failing.isPlaying);
+        failing.failNextPlay = true;
+        failing.simulateCompletion();
+        await _pumpUntil(() => state() == TtsPlaybackState.paused);
+        expect(failing.isPlaying, isFalse);
+
+        await controller.resume();
+        expect(failing.isPlaying, isTrue);
+        expect(failing.playedFiles.last, segmentFile(1));
+        failing.simulateCompletion();
+        expect(await future, TtsStartOutcome.completed);
+      },
+    );
+
+    test('a reader pause stays paused through an interruption', () async {
+      final future = startTwoSegments();
+      await _pumpUntil(() => player.isPlaying);
+      await controller.pause();
+
+      player.simulateSystemPause();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(state(), TtsPlaybackState.paused);
+      expect(player.isPlaying, isFalse);
+
+      await controller.resume();
+      expect(state(), TtsPlaybackState.playing);
+      player.simulateCompletion();
+      await _pumpUntil(() => player.playedFiles.length == 3);
+      player.simulateCompletion();
+      expect(await future, TtsStartOutcome.completed);
     });
   });
 }
