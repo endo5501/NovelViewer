@@ -1,43 +1,33 @@
-import 'dart:ui' show AppExitResponse;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/reading_context/providers/reading_context_providers.dart';
-import 'package:novel_viewer/features/text_viewer/providers/text_viewer_providers.dart';
-import 'package:novel_viewer/features/tts/data/tts_adapters.dart';
 import 'package:novel_viewer/features/tts/data/tts_toggle.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
-import 'package:novel_viewer/features/tts/data/tts_dictionary_repository.dart';
-import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
-import 'package:novel_viewer/features/tts/data/tts_streaming_controller.dart';
-import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode.dart';
 import 'package:novel_viewer/features/app_update/providers/update_providers.dart';
 import 'package:novel_viewer/features/tts/presentation/tts_failure_report.dart';
 import 'package:novel_viewer/shared/failure/failure_snackbar.dart';
 import 'package:novel_viewer/features/tts/presentation/tts_edit_dialog.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
-import 'package:novel_viewer/features/tts/providers/synthesis_foreground_gate_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_now_playing_provider.dart';
 import 'package:novel_viewer/features/tts/providers/vacuum_lifecycle_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
-import 'package:novel_viewer/features/tts/providers/tts_model_readiness_provider.dart';
+import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
-import 'package:novel_viewer/features/tts_bulk_generation/providers/bulk_generation_providers.dart';
 import 'package:novel_viewer/shared/database/folder_db_key.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
-import 'package:novel_viewer/shared/utils/temp_directory_utils.dart';
 
 /// TTS control buttons (play / pause / stop / edit / export / delete) overlaid
-/// on the text viewer. Owns the streaming controller lifetime, the
-/// `(TtsAudioState × TtsPlaybackState)` state-machine switch, and the dialogs
-/// it launches (TTS edit, delete confirmation). The bar renders nothing when
-/// `ttsModelDir` is empty.
+/// on the text viewer. Owns the `(TtsAudioState × TtsPlaybackState)`
+/// state-machine switch, the dialogs it launches (TTS edit, delete
+/// confirmation) and the notices of a playback that ended. Playback itself
+/// belongs to `TtsPlaybackSession`: this bar is replaced whenever the
+/// displayed episode changes. It renders nothing when `ttsModelDir` is empty.
 class TtsControlsBar extends ConsumerStatefulWidget {
   const TtsControlsBar({super.key, required this.content});
 
@@ -47,33 +37,17 @@ class TtsControlsBar extends ConsumerStatefulWidget {
   ConsumerState<TtsControlsBar> createState() => _TtsControlsBarState();
 }
 
-class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
-    with WidgetsBindingObserver {
-  TtsStreamingController? _streamingController;
+class _TtsControlsBarState extends ConsumerState<TtsControlsBar> {
+  TtsPlaybackSession get _session => ref.read(ttsPlaybackSessionProvider);
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    // Mirrors this bar's playback on the lock screen and routes its play and
-    // pause commands back here through the toggle request.
+    // Mirrors playback on the lock screen and routes its play and pause
+    // commands back here through the toggle request.
     ref.read(ttsNowPlayingProvider);
-    // Created now, not at the first playback, so a move to the background
-    // just before playback starts is not missed.
-    ref.read(synthesisForegroundGateProvider);
-    // Stop active streaming when the user switches files.
-    ref.listenManual(selectedFileProvider, (prev, next) {
-      if (prev?.path != next?.path && _streamingController != null) {
-        _stopStreaming();
-      }
-    });
-    // Stop active streaming when the renderer requests it (e.g. manual scroll
-    // during playback).
-    ref.listenManual(ttsStopRequestProvider, (prev, next) {
-      if (prev != null && next != prev && _streamingController != null) {
-        _stopStreaming();
-      }
-    });
+    // Created now so that it follows the open episode from here on.
+    ref.read(ttsPlaybackSessionProvider);
     // Toggle playback (Ctrl+T) via the command bus. The bar resolves the
     // current state to start / pause / resume.
     ref.listenManual(ttsToggleRequestProvider, (prev, next) {
@@ -81,6 +55,11 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
         _onToggleRequest();
       }
     });
+    ref.listenManual(ttsPlaybackNoticeProvider, (_, next) {
+      if (next != null) _showNotice();
+    });
+    // One may have been left while no bar was there to show it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showNotice());
   }
 
   void _onToggleRequest() {
@@ -92,197 +71,41 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
     final playback = ref.read(ttsPlaybackStateProvider);
     switch (resolveTtsToggle(audio, playback)) {
       case TtsToggleResolution.start:
-        _startStreaming();
+        _startPlayback();
       case TtsToggleResolution.pause:
-        _pausePlayback();
+        _session.pause();
       case TtsToggleResolution.resume:
-        _resumePlayback();
+        _session.resume();
     }
   }
 
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _streamingController?.stop();
-    _streamingController = null;
-    super.dispose();
-  }
+  Future<void> _startPlayback() => _session.start(widget.content);
 
-  /// Clean up TTS native resources before app exit to prevent crash.
-  ///
-  /// The TTS engine uses Metal GPU resources via ggml. If the process exits
-  /// while Metal initialization is still running on a background thread,
-  /// the C++ static destructors race with the init thread and abort.
-  @override
-  Future<AppExitResponse> didRequestAppExit() async {
-    await _stopStreaming();
-    return AppExitResponse.exit;
-  }
-
-  Future<void> _startStreaming() async {
-    // Re-entrancy guard. The play/generate FAB stops being shown as soon
-    // as `activeStreamingFileProvider` is set, but a fast double-tap can
-    // still land two calls before the next frame. Without this, the
-    // second call would overwrite `_streamingController`, orphan the
-    // first controller's isolate/player cleanup, and let either
-    // controller's `finally` clear the global state owned by the other.
-    if (_streamingController != null) return;
-
-    // Two sessions at once would hold two models. The bulk screen covers this
-    // bar, but the playback shortcut still gets here.
-    if (ref.read(bulkGenerationRunningProvider)) return;
-
-    final folderPath = ref.read(currentDirectoryProvider);
-    final selectedFile = ref.read(selectedFileProvider);
-    final fileName = selectedFile?.name;
-    final engineType = ref.read(ttsEngineTypeProvider);
-
-    final config = TtsEngineConfig.resolveFromRef(ref, engineType);
-
-    if (folderPath == null ||
-        selectedFile == null ||
-        fileName == null ||
-        config.modelDir.isEmpty) {
-      return;
+  /// Tells the reader why playback ended, once.
+  void _showNotice() {
+    if (!mounted) return;
+    final notice = ref.read(ttsPlaybackNoticeProvider);
+    if (notice == null) return;
+    ref.read(ttsPlaybackNoticeProvider.notifier).clear();
+    final l10n = AppLocalizations.of(context)!;
+    switch (notice) {
+      case TtsPlaybackModelNotReady():
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.tts_modelNeedsRedownload)));
+      case TtsPlaybackFailed():
+        showFailureSnackBar(
+          context,
+          buildTtsFailureReport(
+            headline: l10n.textViewer_ttsGenerationFailed,
+            reason: notice.reason,
+            engine: notice.engine,
+            modelDir: notice.modelDir,
+            appVersion: ref.read(appVersionLabelProvider),
+            fileName: notice.fileName,
+          ),
+        );
     }
-
-    // Passed down rather than checked here: this entry point also serves plain
-    // playback, which reads generated audio from the DB and needs no model at
-    // all. The controller refuses only when it actually has to synthesize.
-    final modelsReady =
-        ref.read(ttsModelReadinessProvider(engineType)) ==
-        TtsModelReadiness.ready;
-
-    // Use selectedFile.path verbatim so it matches the family key the build
-    // watches via `ttsAudioStateProvider(selectedFile.path)`. Building the
-    // path from `'$folderPath/$fileName'` here mixes separators on Windows
-    // (`D:\foo/bar.txt`), which makes the active-streaming key never match
-    // the watched key, so the UI never flips to the "generating" state and
-    // the stop button stays hidden.
-    final filePath = selectedFile.path;
-    ref.read(activeStreamingFileProvider.notifier).set(filePath);
-    ref.invalidate(ttsAudioStateProvider(filePath));
-    ref
-        .read(ttsGenerationProgressProvider.notifier)
-        .set(const TtsGenerationProgress(current: 0, total: 0));
-
-    final folderKey = folderDbKey(folderPath);
-    final db = ref.read(ttsAudioDatabaseProvider(folderKey));
-    final lifecycle = ref.read(vacuumLifecycleProvider);
-    final repo = TtsAudioRepository(
-      db,
-      onEpisodeDeleted: () => lifecycle.markDirty(folderPath),
-    );
-    final dictDb = ref.read(ttsDictionaryDatabaseProvider(folderKey));
-    final dictRepo = TtsDictionaryRepository(dictDb);
-    final isolate = TtsIsolate();
-    final tempDir = await ensureTemporaryDirectory();
-
-    final controller = TtsStreamingController(
-      read: ref.read,
-      ttsIsolate: isolate,
-      audioPlayer: JustAudioPlayer(),
-      repository: repo,
-      tempDirPath: tempDir.path,
-      dictionaryRepository: dictRepo,
-      foregroundGate: ref.read(synthesisForegroundGateProvider),
-      systemPauseRequests: systemAudioPauseRequests(),
-    );
-    _streamingController = controller;
-
-    // The selection already carries its start position in plain-text
-    // coordinates - the same space TTS segment offsets live in. Searching the
-    // selected text back out of `widget.content` (which still holds `<ruby>`
-    // markup) is what used to shift playback to a later sentence, or to the
-    // last one, on any episode with ruby.
-    final startOffset = ref.read(selectedTextProvider)?.plainTextOffset;
-
-    final voiceService = ref.read(voiceReferenceServiceProvider);
-
-    TtsStartOutcome? outcome;
-    try {
-      outcome = await controller.start(
-        text: widget.content,
-        fileName: fileName,
-        config: config,
-        modelsReady: modelsReady,
-        startOffset: startOffset,
-        resolveRefWavPath: voiceService?.resolveVoiceFilePath,
-      );
-    } finally {
-      // Only clear shared state if we still own it. If `_stopStreaming`
-      // already swapped `_streamingController` to null (e.g. file switch
-      // or manual stop), don't clobber any newer session's state.
-      if (identical(_streamingController, controller)) {
-        _streamingController = null;
-        ref.read(activeStreamingFileProvider.notifier).set(null);
-        if (mounted) {
-          ref.invalidate(ttsAudioStateProvider(filePath));
-          invalidateEpisodeListings(ref.invalidate);
-        }
-      }
-    }
-
-    if (outcome == TtsStartOutcome.modelNotReady && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.tts_modelNeedsRedownload),
-        ),
-      );
-    }
-
-    // Surface a genuine synthesis/model-load failure to the user (F101). A
-    // user stop returns `stopped`, not `failed`, so it shows no error here.
-    if (outcome == TtsStartOutcome.failed && mounted) {
-      showFailureSnackBar(
-        context,
-        buildTtsFailureReport(
-          headline: AppLocalizations.of(
-            context,
-          )!.textViewer_ttsGenerationFailed,
-          // Read the LOCAL controller: the finally above has already nulled
-          // `_streamingController` (or a newer run owns it), so going through
-          // the field would show no reason - or the wrong run's reason.
-          reason: controller.lastFailureReason,
-          engine: engineType,
-          modelDir: config.modelDir,
-          appVersion: ref.read(appVersionLabelProvider),
-          fileName: fileName,
-        ),
-      );
-    }
-  }
-
-  Future<void> _stopStreaming() async {
-    try {
-      await _streamingController?.stop();
-    } finally {
-      _streamingController = null;
-      ref.read(activeStreamingFileProvider.notifier).set(null);
-
-      // Defensively clear playback state regardless of stop() success.
-      if (mounted) {
-        ref
-            .read(ttsPlaybackStateProvider.notifier)
-            .set(TtsPlaybackState.stopped);
-        ref.read(ttsHighlightRangeProvider.notifier).set(null);
-        ref
-            .read(ttsGenerationProgressProvider.notifier)
-            .set(TtsGenerationProgress.zero);
-        final selectedPath = ref.read(selectedFileProvider)?.path;
-        if (selectedPath != null) {
-          ref.invalidate(ttsAudioStateProvider(selectedPath));
-        }
-      }
-    }
-  }
-
-  Future<void> _pausePlayback() async {
-    await _streamingController?.pause();
-  }
-
-  Future<void> _resumePlayback() async {
-    await _streamingController?.resume();
   }
 
   /// Looks up the episode for the currently selected file and runs [action]
@@ -444,7 +267,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
 
   FloatingActionButton _generateButton() {
     return FloatingActionButton.small(
-      onPressed: _startStreaming,
+      onPressed: _startPlayback,
       tooltip: AppLocalizations.of(context)!.textViewer_generateTtsTooltip,
       child: const Icon(Icons.record_voice_over),
     );
@@ -452,7 +275,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
 
   FloatingActionButton _playButton() {
     return FloatingActionButton.small(
-      onPressed: _startStreaming,
+      onPressed: _startPlayback,
       tooltip: AppLocalizations.of(context)!.textViewer_playTooltip,
       child: const Icon(Icons.play_arrow),
     );
@@ -460,7 +283,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
 
   FloatingActionButton _pauseButton() {
     return FloatingActionButton.small(
-      onPressed: _pausePlayback,
+      onPressed: () => _session.pause(),
       tooltip: AppLocalizations.of(context)!.textViewer_pauseTooltip,
       child: const Icon(Icons.pause),
     );
@@ -468,7 +291,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
 
   FloatingActionButton _resumeButton() {
     return FloatingActionButton.small(
-      onPressed: _resumePlayback,
+      onPressed: () => _session.resume(),
       tooltip: AppLocalizations.of(context)!.textViewer_resumeTooltip,
       child: const Icon(Icons.play_arrow),
     );
@@ -476,7 +299,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
 
   FloatingActionButton _stopButton() {
     return FloatingActionButton.small(
-      onPressed: _stopStreaming,
+      onPressed: () => _session.stop(),
       tooltip: AppLocalizations.of(context)!.textViewer_stopTooltip,
       child: const Icon(Icons.stop),
     );
@@ -484,7 +307,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
 
   FloatingActionButton _cancelButton() {
     return FloatingActionButton.small(
-      onPressed: _stopStreaming,
+      onPressed: () => _session.stop(),
       tooltip: AppLocalizations.of(context)!.textViewer_cancelTooltip,
       child: const Icon(Icons.close),
     );

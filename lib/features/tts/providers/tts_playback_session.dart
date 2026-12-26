@@ -1,0 +1,279 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show AppExitResponse;
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+
+import '../../../shared/database/folder_db_key.dart';
+import '../../../shared/utils/temp_directory_utils.dart';
+import '../../file_browser/providers/file_browser_providers.dart';
+import '../../reading_context/providers/reading_context_providers.dart';
+import '../../text_viewer/providers/text_viewer_providers.dart';
+import '../data/tts_adapters.dart';
+import '../data/tts_audio_repository.dart';
+import '../data/tts_dictionary_repository.dart';
+import '../data/tts_engine_type.dart';
+import '../data/tts_isolate.dart';
+import '../data/tts_playback_controller.dart';
+import '../data/tts_streaming_controller.dart';
+import '../domain/tts_engine_config.dart';
+import 'bulk_generation_running_provider.dart';
+import 'synthesis_foreground_gate_provider.dart';
+import 'tts_audio_database_provider.dart';
+import 'tts_audio_state_provider.dart';
+import 'tts_model_readiness_provider.dart';
+import 'tts_playback_providers.dart';
+import 'tts_settings_providers.dart';
+import 'vacuum_lifecycle_provider.dart';
+
+/// Makes the player of a run.
+final ttsAudioPlayerFactoryProvider = Provider<TtsAudioPlayer Function()>(
+  (ref) => JustAudioPlayer.new,
+);
+
+/// Makes the synthesis worker of a run.
+final ttsIsolateFactoryProvider = Provider<TtsIsolate Function()>(
+  (ref) => TtsIsolate.new,
+);
+
+/// Where the sentence being played is written for the player.
+final ttsTemporaryDirectoryProvider = Provider<Future<Directory> Function()>(
+  (ref) => ensureTemporaryDirectory,
+);
+
+/// How long a finished sentence is left to leave the output buffer.
+final ttsBufferDrainDelayProvider = Provider<Duration>(
+  (ref) => const Duration(milliseconds: 500),
+);
+
+/// Why playback ended, where the reader is to be told.
+sealed class TtsPlaybackNotice {
+  const TtsPlaybackNotice();
+}
+
+/// A sentence had to be generated and the engine's models are not ready.
+class TtsPlaybackModelNotReady extends TtsPlaybackNotice {
+  const TtsPlaybackModelNotReady();
+}
+
+/// Loading the model or generating a sentence failed.
+class TtsPlaybackFailed extends TtsPlaybackNotice {
+  const TtsPlaybackFailed({
+    required this.reason,
+    required this.engine,
+    required this.modelDir,
+    required this.fileName,
+  });
+
+  final String? reason;
+  final TtsEngineType engine;
+  final String modelDir;
+  final String fileName;
+}
+
+/// The notice waiting to be shown, or null. Whoever shows it clears it.
+final ttsPlaybackNoticeProvider =
+    NotifierProvider<TtsPlaybackNoticeNotifier, TtsPlaybackNotice?>(
+      TtsPlaybackNoticeNotifier.new,
+    );
+
+class TtsPlaybackNoticeNotifier extends Notifier<TtsPlaybackNotice?> {
+  @override
+  TtsPlaybackNotice? build() => null;
+
+  void set(TtsPlaybackNotice value) => state = value;
+
+  void clear() => state = null;
+}
+
+/// Read-aloud playback, kept for the app's lifetime.
+///
+/// Not owned by a widget: the text viewer is rebuilt whenever the displayed
+/// episode changes, and in the background on iOS it is not rebuilt at all.
+final ttsPlaybackSessionProvider = Provider<TtsPlaybackSession>((ref) {
+  final session = TtsPlaybackSession(ref);
+  // Created now, not at the first playback, so a move to the background just
+  // before playback starts is not missed.
+  ref.read(synthesisForegroundGateProvider);
+  ref.listen(selectedFileProvider, (_, next) => session._onOpened(next?.path));
+  ref.listen(ttsStopRequestProvider, (_, _) => session.stop());
+  WidgetsBinding.instance.addObserver(session);
+  ref.onDispose(() {
+    WidgetsBinding.instance.removeObserver(session);
+    session._dispose();
+  });
+  return session;
+});
+
+/// One playback, from its start until everything it used is released.
+class _Run {
+  _Run(this.path);
+
+  /// The episode being played.
+  final String path;
+
+  TtsStreamingController? controller;
+  bool stopped = false;
+  final _ended = Completer<void>();
+}
+
+class TtsPlaybackSession with WidgetsBindingObserver {
+  TtsPlaybackSession(this._ref);
+
+  final Ref _ref;
+
+  /// The playback going on, or null. A stop clears it at once, so a start
+  /// that follows is a new run rather than one the stop still holds.
+  _Run? _run;
+
+  /// The end of the latest run, its cleanup included. The next one waits for
+  /// it, because a run that is ending still writes the shared state.
+  Future<void> _lastEnded = Future.value();
+
+  /// Plays the open episode, whose file holds [content], from the selection
+  /// or its beginning. Completes when the playback is over.
+  Future<void> start(String content) async {
+    if (_run != null) return;
+
+    // Two sessions at once would hold two models. The bulk screen covers the
+    // controls, but the playback shortcut still gets here.
+    if (_ref.read(bulkGenerationRunningProvider)) return;
+
+    final file = _ref.read(selectedFileProvider);
+    final engine = _ref.read(ttsEngineTypeProvider);
+    final config = TtsEngineConfig.resolveFromReader(_ref.read, engine);
+    if (file == null || config.modelDir.isEmpty) return;
+
+    // The selection carries its position in plain-text coordinates, the space
+    // the segments' offsets live in.
+    final startOffset = _ref.read(selectedTextProvider)?.plainTextOffset;
+
+    final run = _run = _Run(file.path);
+    final previous = _lastEnded;
+    _lastEnded = run._ended.future;
+    _ref.read(ttsPlaybackNoticeProvider.notifier).clear();
+    _ref.read(activeStreamingFileProvider.notifier).set(run.path);
+    try {
+      await previous;
+      final directory = await _ref.read(ttsTemporaryDirectoryProvider)();
+      if (run.stopped) return;
+      _ref
+          .read(ttsGenerationProgressProvider.notifier)
+          .set(TtsGenerationProgress.zero);
+      final controller = run.controller = _controller(run, directory.path);
+      final outcome = await controller.start(
+        text: content,
+        fileName: file.name,
+        config: config,
+        // Passed down rather than checked here: playing generated audio needs
+        // no model, and the controller refuses only when it has to synthesize.
+        modelsReady:
+            _ref.read(ttsModelReadinessProvider(engine)) ==
+            TtsModelReadiness.ready,
+        startOffset: startOffset,
+        resolveRefWavPath: _ref
+            .read(voiceReferenceServiceProvider)
+            ?.resolveVoiceFilePath,
+      );
+      if (run.stopped || !_ref.mounted) return;
+      switch (outcome) {
+        case TtsStartOutcome.completed || TtsStartOutcome.stopped:
+          break;
+        case TtsStartOutcome.modelNotReady:
+          _notify(const TtsPlaybackModelNotReady());
+        case TtsStartOutcome.failed:
+          _notify(
+            TtsPlaybackFailed(
+              reason: controller.lastFailureReason,
+              engine: engine,
+              modelDir: config.modelDir,
+              fileName: file.name,
+            ),
+          );
+      }
+    } finally {
+      if (identical(_run, run)) _run = null;
+      _release(run);
+      if (!run.stopped) run._ended.complete();
+    }
+  }
+
+  TtsStreamingController _controller(_Run run, String tempDirPath) {
+    final folder = p.dirname(run.path);
+    final key = folderDbKey(folder);
+    final lifecycle = _ref.read(vacuumLifecycleProvider);
+    final isolateFactory = _ref.read(ttsIsolateFactoryProvider);
+    return TtsStreamingController(
+      read: _ref.read,
+      ttsIsolate: isolateFactory(),
+      isolateFactory: isolateFactory,
+      audioPlayer: _ref.read(ttsAudioPlayerFactoryProvider)(),
+      repository: TtsAudioRepository(
+        _ref.read(ttsAudioDatabaseProvider(key)),
+        onEpisodeDeleted: () => lifecycle.markDirty(folder),
+      ),
+      tempDirPath: tempDirPath,
+      bufferDrainDelay: _ref.read(ttsBufferDrainDelayProvider),
+      dictionaryRepository: TtsDictionaryRepository(
+        _ref.read(ttsDictionaryDatabaseProvider(key)),
+      ),
+      foregroundGate: _ref.read(synthesisForegroundGateProvider),
+      systemPauseRequests: systemAudioPauseRequests(),
+    );
+  }
+
+  void _notify(TtsPlaybackNotice notice) =>
+      _ref.read(ttsPlaybackNoticeProvider.notifier).set(notice);
+
+  Future<void> pause() async => _run?.controller?.pause();
+
+  Future<void> resume() async => _run?.controller?.resume();
+
+  Future<void> stop() async {
+    final run = _run;
+    if (run == null) return;
+    _run = null;
+    run.stopped = true;
+    try {
+      await run.controller?.stop();
+    } finally {
+      _release(run);
+      run._ended.complete();
+    }
+  }
+
+  /// Gives up what [run] announced, unless a newer run has announced itself.
+  void _release(_Run run) {
+    if (!_ref.mounted) return;
+    if (_run == null) {
+      _ref.read(activeStreamingFileProvider.notifier).set(null);
+    }
+    _ref.invalidate(ttsAudioStateProvider(run.path));
+    invalidateEpisodeListings(_ref.invalidate);
+  }
+
+  void _onOpened(String? path) {
+    if (_run != null && _run!.path != path) stop();
+  }
+
+  /// Ends playback before the app exits.
+  ///
+  /// The TTS engine uses Metal GPU resources via ggml. If the process exits
+  /// while Metal initialization is still running on a background thread, the
+  /// C++ static destructors race with the init thread and abort.
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    await stop();
+    await _lastEnded;
+    return AppExitResponse.exit;
+  }
+
+  void _dispose() {
+    final run = _run;
+    _run = null;
+    run?.stopped = true;
+    run?.controller?.stop();
+  }
+}
