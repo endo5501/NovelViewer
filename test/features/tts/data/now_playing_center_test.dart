@@ -30,21 +30,26 @@ void main() {
   }
 
   group('MethodChannelNowPlayingCenter', () {
-    test('update sends the title, the episode and the playing flag', () async {
-      await MethodChannelNowPlayingCenter().update(
-        title: '小説',
-        episode: '第1話',
-        playing: true,
-      );
+    test(
+      'update sends the title, the episode, the playing flag and the speed',
+      () async {
+        await MethodChannelNowPlayingCenter().update(
+          title: '小説',
+          episode: '第1話',
+          playing: true,
+          speed: 1.5,
+        );
 
-      expect(calls, hasLength(1));
-      expect(calls.single.method, 'update');
-      expect(calls.single.arguments, {
-        'title': '小説',
-        'episode': '第1話',
-        'playing': true,
-      });
-    });
+        expect(calls, hasLength(1));
+        expect(calls.single.method, 'update');
+        expect(calls.single.arguments, {
+          'title': '小説',
+          'episode': '第1話',
+          'playing': true,
+          'speed': 1.5,
+        });
+      },
+    );
 
     test('clear asks the host to remove the display', () async {
       await MethodChannelNowPlayingCenter().clear();

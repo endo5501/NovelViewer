@@ -9,6 +9,7 @@ import '../data/now_playing_center.dart';
 import 'tts_audio_state_provider.dart';
 import 'tts_playback_providers.dart';
 import 'tts_playback_session.dart';
+import 'tts_settings_providers.dart';
 
 /// The system's now playing display, where the platform has one.
 final nowPlayingCenterProvider = Provider<NowPlayingCenter>((ref) {
@@ -45,11 +46,13 @@ final ttsNowPlayingProvider = Provider<void>((ref) {
       title: ref.read(readingNovelTitleProvider) ?? p.basename(p.dirname(path)),
       episode: p.basenameWithoutExtension(path),
       playing: state != TtsPlaybackState.paused,
+      speed: ref.read(ttsPlaybackSpeedProvider),
     );
   }
 
   ref.listen(ttsPlaybackStateProvider, (_, _) => sync());
   ref.listen(activeStreamingFileProvider, (_, _) => sync());
+  ref.listen(ttsPlaybackSpeedProvider, (_, _) => sync());
 
   center.onCommand = (command) {
     if (ref.read(activeStreamingFileProvider) == null) return;

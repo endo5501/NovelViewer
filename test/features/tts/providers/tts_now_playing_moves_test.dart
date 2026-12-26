@@ -18,6 +18,7 @@ class _FakeCenter implements NowPlayingCenter {
     required String title,
     required String episode,
     required bool playing,
+    required double speed,
   }) async => log.add('$episode ${playing ? 'playing' : 'paused'}');
 
   @override

@@ -40,12 +40,13 @@ import UIKit
         guard let args = call.arguments as? [String: Any],
           let title = args["title"] as? String,
           let episode = args["episode"] as? String,
-          let playing = args["playing"] as? Bool
+          let playing = args["playing"] as? Bool,
+          let speed = args["speed"] as? Double
         else {
-          result(FlutterError(code: "bad_args", message: "update needs title, episode and playing", details: nil))
+          result(FlutterError(code: "bad_args", message: "update needs title, episode, playing and speed", details: nil))
           return
         }
-        bridge.update(title: title, episode: episode, playing: playing)
+        bridge.update(title: title, episode: episode, playing: playing, speed: speed)
         result(nil)
       case "clear":
         bridge.clear()
@@ -142,11 +143,11 @@ final class NowPlayingBridge {
     setCommandsEnabled(false)
   }
 
-  func update(title: String, episode: String, playing: Bool) {
+  func update(title: String, episode: String, playing: Bool, speed: Double) {
     MPNowPlayingInfoCenter.default().nowPlayingInfo = [
       MPMediaItemPropertyTitle: episode,
       MPMediaItemPropertyArtist: title,
-      MPNowPlayingInfoPropertyPlaybackRate: playing ? 1.0 : 0.0,
+      MPNowPlayingInfoPropertyPlaybackRate: playing ? speed : 0.0,
       MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
     ]
     setCommandsEnabled(true)

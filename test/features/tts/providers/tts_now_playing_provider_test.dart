@@ -1,15 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/reading_context/providers/reading_context_providers.dart';
+import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/tts/data/now_playing_center.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_now_playing_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
+import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeCenter implements NowPlayingCenter {
-  final shown = <({String title, String episode, bool playing})>[];
+  final shown =
+      <({String title, String episode, bool playing, double speed})>[];
   int clears = 0;
   void Function(NowPlayingCommand command)? handler;
 
@@ -18,7 +22,13 @@ class _FakeCenter implements NowPlayingCenter {
     required String title,
     required String episode,
     required bool playing,
-  }) async => shown.add((title: title, episode: episode, playing: playing));
+    required double speed,
+  }) async => shown.add((
+    title: title,
+    episode: episode,
+    playing: playing,
+    speed: speed,
+  ));
 
   @override
   Future<void> clear() async => clears++;
@@ -31,12 +41,14 @@ class _FakeCenter implements NowPlayingCenter {
 void main() {
   late _FakeCenter center;
   late ProviderContainer container;
+  late SharedPreferences prefs;
 
   ProviderContainer build({String? title = '小説の題名'}) {
     final c = ProviderContainer(
       overrides: [
         nowPlayingCenterProvider.overrideWithValue(center),
         readingNovelTitleProvider.overrideWithValue(title),
+        sharedPreferencesProvider.overrideWithValue(prefs),
       ],
     );
     addTearDown(c.dispose);
@@ -54,7 +66,9 @@ void main() {
   void setState(TtsPlaybackState state) =>
       container.read(ttsPlaybackStateProvider.notifier).set(state);
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
     center = _FakeCenter();
     container = build();
   });
@@ -67,6 +81,7 @@ void main() {
         title: '小説の題名',
         episode: '001_第1話',
         playing: true,
+        speed: 1.0,
       ));
     });
 
@@ -83,6 +98,38 @@ void main() {
       startPlaying('/lib/novel/001_第1話.txt');
       setState(TtsPlaybackState.waiting);
       expect(center.shown.last.playing, isTrue);
+    });
+
+    Future<void> choose(double speed) =>
+        container.read(ttsPlaybackSpeedProvider.notifier).set(speed);
+
+    test('the speed is shown from the start and as it changes', () async {
+      await choose(1.5);
+      startPlaying('/lib/novel/001.txt');
+      expect(center.shown.last.speed, 1.5);
+
+      await choose(2.0);
+      await pumpEventQueue();
+      expect(center.shown.last.speed, 2.0);
+      expect(center.shown.last.playing, isTrue);
+    });
+
+    test('a speed chosen while paused stays shown as paused', () async {
+      startPlaying('/lib/novel/001.txt');
+      setState(TtsPlaybackState.paused);
+      await choose(1.5);
+      await pumpEventQueue();
+      expect(center.shown.last.playing, isFalse);
+
+      setState(TtsPlaybackState.playing);
+      expect(center.shown.last.playing, isTrue);
+      expect(center.shown.last.speed, 1.5);
+    });
+
+    test('a speed chosen while nothing plays shows nothing', () async {
+      await choose(1.5);
+      await pumpEventQueue();
+      expect(center.shown, isEmpty);
     });
 
     test('stop removes the display', () {
