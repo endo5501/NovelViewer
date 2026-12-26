@@ -1,3 +1,4 @@
+import 'package:novel_viewer/features/tts/providers/synthesis_foreground_gate_provider.dart';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:material_ui/material_ui.dart';
@@ -172,6 +173,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
       repository: repo,
       tempDirPath: tempDir.path,
       dictionaryRepository: dictRepo,
+      foregroundGate: ref.read(synthesisForegroundGateProvider),
     );
     _streamingController = controller;
 

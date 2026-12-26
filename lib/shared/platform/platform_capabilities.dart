@@ -122,7 +122,7 @@ class PlatformCapabilities {
        voiceRecording = !isIOS,
        voiceFileDragDrop = !isIOS,
        voicesFolderReveal = !isIOS,
-       backgroundSynthesis = true,
+       backgroundSynthesis = !isIOS,
        ttsAudioExport = !isIOS,
        appUpdate = !isIOS,
        llmSummary = true,

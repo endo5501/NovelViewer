@@ -28,15 +28,30 @@ class AlwaysForegroundGate implements SynthesisForegroundGate {
 }
 
 /// The gate on iOS: follows the app's lifecycle.
+///
+/// `inactive` counts as the front: the app is inactive while Control Center or
+/// a call banner covers it, and it is still allowed to use the GPU then.
 class AppLifecycleForegroundGate
     with WidgetsBindingObserver
     implements SynthesisForegroundGate {
-  @override
-  bool get isForeground => true;
+  bool _isForeground = true;
+  int _backgroundCount = 0;
 
   @override
-  int get backgroundCount => 0;
+  bool get isForeground => _isForeground;
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {}
+  int get backgroundCount => _backgroundCount;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = switch (state) {
+      AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused ||
+      AppLifecycleState.detached => false,
+    };
+    if (_isForeground && !foreground) _backgroundCount++;
+    _isForeground = foreground;
+  }
 }
