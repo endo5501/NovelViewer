@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 
 import '../../../shared/utils/content_hash.dart';
 import 'segment_player.dart';
+import 'synthesis_foreground_gate.dart';
 import 'text_segmenter.dart';
 import 'tts_audio_repository.dart';
 import '../providers/text_segmenter_provider.dart';
@@ -54,7 +55,13 @@ class TtsStreamingController {
     TtsDictionaryRepository? dictionaryRepository,
     TtsSession? session,
     SegmentPlayer? segmentPlayer,
+    SynthesisForegroundGate foregroundGate = const AlwaysForegroundGate(),
+    TtsIsolate Function() isolateFactory = TtsIsolate.new,
+    Stream<void>? systemPauseRequests,
   }) : _read = read,
+       _systemPauseRequests = systemPauseRequests,
+       _foregroundGate = foregroundGate,
+       _isolateFactory = isolateFactory,
        _repository = repository,
        _dictionaryRepository = dictionaryRepository,
        _session = session ?? TtsSession(isolate: ttsIsolate),
@@ -63,10 +70,28 @@ class TtsStreamingController {
            SegmentPlayer(
              player: audioPlayer,
              bufferDrainDelay: bufferDrainDelay,
-           );
+           ) {
+    _segmentPlayer
+      ..onSystemPause = _onSystemPause
+      ..onSystemResume = _onSystemResume;
+  }
 
   final Reader _read;
-  final TtsSession _session;
+  final SynthesisForegroundGate _foregroundGate;
+
+  /// Pauses the system asks for (an interruption, unplugged headphones),
+  /// including those that land between segments, where the player has
+  /// nothing to pause and would not report them.
+  final Stream<void>? _systemPauseRequests;
+
+  /// Makes the worker for a fresh session, after one was given up because
+  /// the app went to the background in the middle of its work.
+  final TtsIsolate Function() _isolateFactory;
+
+  /// Replaced when a run gives up a session whose work the move to the
+  /// background cut off: whether the native engine is still usable after a
+  /// refused GPU job is not assumed.
+  TtsSession _session;
   final SegmentPlayer _segmentPlayer;
   final TtsAudioRepository _repository;
   final TtsDictionaryRepository? _dictionaryRepository;
@@ -74,6 +99,20 @@ class TtsStreamingController {
   late final TextSegmenter _textSegmenter = _read(textSegmenterProvider);
 
   bool _stopped = false;
+
+  /// Set by [pause] and cleared by [resume]. While set, the loop does not
+  /// start another segment: a pause can land between two segments, where
+  /// pausing the player alone would not hold the next one back.
+  bool _paused = false;
+  Completer<void>? _resumeSignal;
+
+  /// Set while the loop is paused because synthesis must wait for the app to
+  /// come to the front. A resume in the background keeps it paused.
+  bool _heldForForeground = false;
+
+  /// Whether the loop is generating a segment, so [resume] can report
+  /// `waiting` rather than claim something is playing.
+  bool _generating = false;
   final _writtenFiles = <String>[];
   String? _lastFailureReason;
 
@@ -94,8 +133,35 @@ class TtsStreamingController {
     int? startOffset,
   }) async {
     _stopped = false;
+    _paused = false;
+    _heldForForeground = false;
+    _generating = false;
     _lastFailureReason = null;
+    final systemPauses = _systemPauseRequests?.listen(
+      (_) => _onSystemPauseRequest(),
+    );
+    try {
+      return await _run(
+        text: text,
+        fileName: fileName,
+        config: config,
+        modelsReady: modelsReady,
+        resolveRefWavPath: resolveRefWavPath,
+        startOffset: startOffset,
+      );
+    } finally {
+      await systemPauses?.cancel();
+    }
+  }
 
+  Future<TtsStartOutcome> _run({
+    required String text,
+    required String fileName,
+    required TtsEngineConfig config,
+    required bool modelsReady,
+    required String Function(String fileName)? resolveRefWavPath,
+    int? startOffset,
+  }) async {
     final textHash = computeContentHash(text);
     final segments = _textSegmenter.splitIntoSentences(text);
     if (segments.isEmpty) return TtsStartOutcome.completed;
@@ -320,8 +386,23 @@ class TtsStreamingController {
           continue;
         }
 
-        // Generate on-demand
-        _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.waiting);
+        // Not started in the background: iOS is reported to refuse GPU work
+        // there. The segment is tried again once the reader resumes in front.
+        if (!_foregroundGate.isForeground) {
+          if (!await _holdForForeground()) break;
+          i--;
+          continue;
+        }
+        final backgroundCountAtStart = _foregroundGate.backgroundCount;
+
+        // Generate on-demand. A pause stays shown as one: the segment is
+        // still generated and stored, only its playback is held.
+        if (!_paused) {
+          _read(
+            ttsPlaybackStateProvider.notifier,
+          ).set(TtsPlaybackState.waiting);
+        }
+        _generating = true;
 
         // Checked here rather than at the caller: playing back segments that
         // already have audio needs no model, so refusing earlier would block
@@ -336,10 +417,25 @@ class TtsStreamingController {
           // abort (from stop()) completed it. Since stop() sets `_stopped`
           // before calling abort(), a false return while `_stopped` is false
           // is always a genuine model-load failure.
-          if (!_stopped) playbackResult = _PlaybackResult.failed;
+          if (_stopped) break;
+          _generating = false;
+          if (_wentToBackgroundSince(backgroundCountAtStart)) {
+            if (!await _restartSessionAndHold()) break;
+            i--;
+            continue;
+          }
+          playbackResult = _PlaybackResult.failed;
           break;
         }
         if (_stopped) break;
+        // The load may have ended after the app went to the background:
+        // hold before synthesizing, keeping the loaded model.
+        if (!_foregroundGate.isForeground) {
+          _generating = false;
+          if (!await _holdForForeground()) break;
+          i--;
+          continue;
+        }
 
         final synthRefWavPath = TtsRefWavResolver.resolve(
           storedPath: dbRow?.refWavPath,
@@ -354,19 +450,27 @@ class TtsStreamingController {
         // was written get the caption.
         final irodoriParams = config.irodoriSynthesisParams;
         final caption = TtsEngineConfig.captionFromMemo(config, dbRow?.memo);
-        final result = await _session.synthesize(
-          text: synthText,
-          refWavPath: synthRefWavPath,
-          caption: caption,
-          speakerGuidanceScale: irodoriParams?.speakerGuidanceScale,
-          captionGuidanceScale: irodoriParams?.captionGuidanceScale,
-          numInferenceSteps: irodoriParams?.numInferenceSteps,
-        );
+        final result = await _session
+            .synthesize(
+              text: synthText,
+              refWavPath: synthRefWavPath,
+              caption: caption,
+              speakerGuidanceScale: irodoriParams?.speakerGuidanceScale,
+              captionGuidanceScale: irodoriParams?.captionGuidanceScale,
+              numInferenceSteps: irodoriParams?.numInferenceSteps,
+            )
+            .whenComplete(() => _generating = false);
         // A null result is either a real synthesis failure or an abort. As
         // with model load, an abort implies `_stopped` is already true, so a
         // null while `_stopped` is false is a genuine synthesis failure.
         if (result == null) {
-          if (!_stopped) playbackResult = _PlaybackResult.failed;
+          if (_stopped) break;
+          if (_wentToBackgroundSince(backgroundCountAtStart)) {
+            if (!await _restartSessionAndHold()) break;
+            i--;
+            continue;
+          }
+          playbackResult = _PlaybackResult.failed;
           break;
         }
         if (_stopped) break;
@@ -415,6 +519,11 @@ class TtsStreamingController {
       await file.writeAsBytes(audioData);
       _writtenFiles.add(filePath);
 
+      if (_stopped) break;
+
+      // Held here, not inside the player: a pause between segments has no
+      // sounding segment to pause.
+      await _waitWhilePaused();
       if (_stopped) break;
 
       // Update highlight
@@ -491,19 +600,101 @@ class TtsStreamingController {
     );
   }
 
+  bool _wentToBackgroundSince(int backgroundCount) =>
+      !_foregroundGate.isForeground ||
+      _foregroundGate.backgroundCount != backgroundCount;
+
+  /// Pauses the loop until the reader resumes with the app in front.
+  /// Returns false when the run was stopped instead.
+  Future<bool> _holdForForeground() async {
+    _paused = true;
+    _heldForForeground = true;
+    _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
+    await _waitWhilePaused();
+    return !_stopped;
+  }
+
+  /// A load or synthesis failed after the app went to the background, which
+  /// may be what made it fail. Not reported: the session is replaced and the
+  /// segment is tried again after the reader resumes in front.
+  Future<bool> _restartSessionAndHold() async {
+    _log.info('Synthesis cut off by the background; retrying on resume');
+    final old = _session;
+    _session = TtsSession(isolate: _isolateFactory());
+    await old.dispose();
+    if (_stopped) return false;
+    return _holdForForeground();
+  }
+
+  Future<void> _waitWhilePaused() async {
+    while (_paused && !_stopped) {
+      final signal = _resumeSignal ??= Completer<void>();
+      await signal.future;
+    }
+  }
+
+  void _releaseWaiters() {
+    final signal = _resumeSignal;
+    _resumeSignal = null;
+    if (signal != null && !signal.isCompleted) signal.complete();
+  }
+
   Future<void> pause() async {
+    _paused = true;
     await _segmentPlayer.pause();
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
   }
 
   Future<void> resume() async {
-    await _segmentPlayer.resume();
+    if (_heldForForeground) {
+      if (!_foregroundGate.isForeground) return;
+      _heldForForeground = false;
+    }
+    _paused = false;
+    // Only a segment cut off mid-way is continued by the player; otherwise
+    // the loop starts the next one, and resuming the player would sound the
+    // finished segment again.
+    if (_segmentPlayer.isMidSegment) {
+      await _segmentPlayer.resume();
+    } else {
+      _segmentPlayer.clearPauseRequest();
+    }
+    _releaseWaiters();
+    _read(
+      ttsPlaybackStateProvider.notifier,
+    ).set(_generating ? TtsPlaybackState.waiting : TtsPlaybackState.playing);
+  }
+
+  /// The system asked for a pause. While a segment sounds, the player pauses
+  /// itself and the segment player reports it, and pausing the player here
+  /// would keep it from resuming after a call. Otherwise nothing sounds, and
+  /// the next segment is held.
+  void _onSystemPauseRequest() {
+    if (_stopped || _segmentPlayer.isMidSegment) return;
+    _segmentPlayer.holdNextSegment();
+    _onSystemPause();
+  }
+
+  /// The system paused the player (a call, unplugged headphones) or it
+  /// could not start. Held like a reader's pause, so the reader can resume.
+  void _onSystemPause() {
+    if (_stopped) return;
+    _paused = true;
+    _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
+  }
+
+  /// The system let a segment it paused play on.
+  void _onSystemResume() {
+    if (_stopped) return;
+    _paused = false;
+    _releaseWaiters();
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.playing);
   }
 
   Future<void> stop() async {
     if (_stopped) return;
     _stopped = true;
+    _releaseWaiters();
 
     // Abort any in-progress synthesis so the worker Isolate becomes responsive
     _session.abort();

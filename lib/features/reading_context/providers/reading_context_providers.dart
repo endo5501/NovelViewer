@@ -92,3 +92,32 @@ void invalidateEpisodeListings(void Function(ProviderOrFamily) invalidate) {
   invalidate(directoryContentsProvider);
   invalidate(readingEpisodesProvider);
 }
+
+/// The name the app goes by where there is no novel to name: the app bar
+/// with nothing open, and a text file loose in the library folder.
+const appTitleFallback = 'NovelViewer';
+
+/// The title of the novel the open episode belongs to, or null when no
+/// episode is open.
+///
+/// A registered novel is named by its metadata; anything else — a folder of
+/// hand-placed text — is named by its folder, as it always has been. The
+/// library folder is the exception: it is not a work, so a text file sitting
+/// loose at the root has no title to take, and is named after the app.
+final readingNovelTitleProvider = Provider<String?>((ref) {
+  if (ref.watch(selectedFileProvider) == null) return null;
+  final folder = ref.watch(readingNovelFolderProvider);
+  if (folder == null) return null;
+
+  final libraryPath = ref.watch(libraryPathProvider);
+  if (libraryPath != null && p.equals(folder, libraryPath)) {
+    return appTitleFallback;
+  }
+  final novels = ref.watch(allNovelsProvider).value ?? const <NovelMetadata>[];
+  final folderName = p.basename(folder);
+  return novels
+          .where((novel) => novel.folderName == folderName)
+          .firstOrNull
+          ?.title ??
+      folderName;
+});

@@ -29,6 +29,19 @@ class SegmentPlayer {
   final TtsAudioPlayer _player;
   final Duration bufferDrainDelay;
 
+  /// Called when the segment being played stops sounding without [pause] or
+  /// [stop] having asked for it: the system paused the player (a call,
+  /// unplugged headphones) or it could not start.
+  void Function()? onSystemPause;
+
+  /// Called when the system starts a segment it paused again, without
+  /// [resume] having asked for it.
+  void Function()? onSystemResume;
+
+  /// True from [pause] until [resume], so the player's own report of the
+  /// pause is not taken for one made by the system.
+  bool _pauseRequested = false;
+
   bool _stopped = false;
   Completer<void>? _activeDrainSignal;
   Completer<void>? _activePlayCompleter;
@@ -44,20 +57,34 @@ class SegmentPlayer {
 
     final playCompleter = Completer<void>();
     _activePlayCompleter = playCompleter;
+    // Pauses and resumes are judged only once this segment has been heard
+    // playing: the stream first replays the state left by `setFilePath`.
+    var started = false;
+    var systemPaused = false;
     late StreamSubscription<TtsPlayerState> sub;
     sub = _player.playerStateStream.listen((state) {
-      if (state == TtsPlayerState.completed && !playCompleter.isCompleted) {
-        playCompleter.complete();
+      switch (state) {
+        case TtsPlayerState.completed:
+          if (!playCompleter.isCompleted) playCompleter.complete();
+        case TtsPlayerState.playing:
+          started = true;
+          if (systemPaused && !_pauseRequested) {
+            systemPaused = false;
+            onSystemResume?.call();
+          }
+        case TtsPlayerState.paused:
+          if (started && !systemPaused && !_pauseRequested && !_stopped) {
+            systemPaused = true;
+            onSystemPause?.call();
+          }
+        case TtsPlayerState.stopped:
+          break;
       }
     });
 
-    // (2) Fire-and-forget play; route any exceptions into the completer so
-    //     callers see them as a Future error from playSegment.
-    unawaited(
-      _player.play().catchError((Object e, StackTrace st) {
-        if (!playCompleter.isCompleted) playCompleter.completeError(e, st);
-      }),
-    );
+    // (2) Fire-and-forget play. A pause that landed while the file loaded
+    //     holds the segment instead; [resume] starts it.
+    if (!_pauseRequested) _startPlaying();
 
     try {
       await playCompleter.future;
@@ -105,12 +132,45 @@ class SegmentPlayer {
     await interrupt();
   }
 
+  /// Whether a segment is between its `play()` and its completion, so that
+  /// [resume] would continue it. False in the drain delay and between
+  /// segments, where resuming the player would sound the finished segment
+  /// again.
+  bool get isMidSegment => _activePlayCompleter != null;
+
   /// Pauses the underlying player. Use this for "pause/resume" semantics
   /// driven by the user; for the inter-segment drain handling, see [playSegment].
-  Future<void> pause() => _player.pause();
+  Future<void> pause() {
+    _pauseRequested = true;
+    return _player.pause();
+  }
 
-  /// Resumes the underlying player after [pause].
-  Future<void> resume() => _player.play();
+  /// Keeps the next segment from starting until [resume], without touching
+  /// the player: for a pause that lands while nothing is sounding.
+  void holdNextSegment() => _pauseRequested = true;
+
+  /// Resumes the underlying player after [pause], or after a pause made by
+  /// the system. Returns once playback is asked for: the player's own
+  /// `play()` completes only when playback pauses or ends.
+  Future<void> resume() async {
+    _pauseRequested = false;
+    _startPlaying();
+  }
+
+  /// Starts the player without waiting for it, and routes a failure to the
+  /// segment being played so [playSegment] reports it.
+  void _startPlaying() {
+    unawaited(
+      _player.play().catchError((Object e, StackTrace st) {
+        final play = _activePlayCompleter;
+        if (play != null && !play.isCompleted) play.completeError(e, st);
+      }),
+    );
+  }
+
+  /// Forgets a [pause] that will not be followed by [resume] on this
+  /// segment, because the next one starts afresh.
+  void clearPauseRequest() => _pauseRequested = false;
 
   Future<void> dispose() async {
     _stopped = true;

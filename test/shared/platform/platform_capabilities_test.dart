@@ -20,6 +20,8 @@ void main() {
       expect(capabilities.voiceFileDragDrop, isTrue);
       expect(capabilities.voicesFolderReveal, isTrue);
       expect(capabilities.irodoriLineup, IrodoriLineup.desktop);
+      expect(capabilities.backgroundSynthesis, isTrue);
+      expect(capabilities.nowPlayingControls, isFalse);
     });
 
     test('iOS supports speech with Piper and Irodori-TTS', () {
@@ -42,6 +44,9 @@ void main() {
       expect(capabilities.voiceRecording, isFalse);
       expect(capabilities.voiceFileDragDrop, isFalse);
       expect(capabilities.voicesFolderReveal, isFalse);
+      // GPU work is refused in the background there (ios-background-playback).
+      expect(capabilities.backgroundSynthesis, isFalse);
+      expect(capabilities.nowPlayingControls, isTrue);
     });
 
     test('text-to-speech follows the engines', () {

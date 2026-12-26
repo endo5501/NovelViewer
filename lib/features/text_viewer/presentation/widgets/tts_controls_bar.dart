@@ -19,7 +19,9 @@ import 'package:novel_viewer/features/tts/presentation/tts_failure_report.dart';
 import 'package:novel_viewer/shared/failure/failure_snackbar.dart';
 import 'package:novel_viewer/features/tts/presentation/tts_edit_dialog.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
+import 'package:novel_viewer/features/tts/providers/synthesis_foreground_gate_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
+import 'package:novel_viewer/features/tts/providers/tts_now_playing_provider.dart';
 import 'package:novel_viewer/features/tts/providers/vacuum_lifecycle_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
@@ -52,6 +54,12 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Mirrors this bar's playback on the lock screen and routes its play and
+    // pause commands back here through the toggle request.
+    ref.read(ttsNowPlayingProvider);
+    // Created now, not at the first playback, so a move to the background
+    // just before playback starts is not missed.
+    ref.read(synthesisForegroundGateProvider);
     // Stop active streaming when the user switches files.
     ref.listenManual(selectedFileProvider, (prev, next) {
       if (prev?.path != next?.path && _streamingController != null) {
@@ -172,6 +180,8 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
       repository: repo,
       tempDirPath: tempDir.path,
       dictionaryRepository: dictRepo,
+      foregroundGate: ref.read(synthesisForegroundGateProvider),
+      systemPauseRequests: systemAudioPauseRequests(),
     );
     _streamingController = controller;
 
