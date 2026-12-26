@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,8 @@ import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
 import 'package:novel_viewer/features/tts_bulk_generation/providers/bulk_generation_providers.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../../helpers/db_provider_container.dart';
+import '../support/held_file.dart';
 import '../support/playback_harness.dart';
 import '../support/scripted_tts_isolate.dart';
 
@@ -296,5 +299,83 @@ void main() {
     await waitUntil(() => h.player.isPlaying);
     await session.stop();
     await run;
+  });
+
+  test('a run waits for a file the one before is still writing', () async {
+    await h.store('1_a');
+    final writing = Completer<void>();
+    final release = Completer<void>();
+    h.open('1_a');
+    final first = IOOverrides.runZoned(
+      () => start('1_a'),
+      createFile: (path) => HeldFile(
+        Zone.root.run(() => File(path)),
+        writing: writing,
+        release: release.future,
+      ),
+    );
+    await writing.future;
+    await session.stop();
+    final second = start('1_a');
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(h.players, hasLength(1));
+
+    release.complete();
+    await waitUntil(() => h.players.length == 2 && h.player.isPlaying);
+    await session.stop();
+    await Future.wait([first, second]);
+  });
+
+  test('a slow pause does not undo a later resume or stop', () async {
+    await h.store('1_a');
+    h.open('1_a');
+    final run = start('1_a');
+    await sounding(1);
+    final pausing = h.player.pausing = Completer();
+    final paused = session.pause();
+    expect(state(), TtsPlaybackState.paused);
+    await session.resume();
+    pausing.complete();
+    await paused;
+    expect(state(), TtsPlaybackState.playing);
+
+    final again = h.player.pausing = Completer();
+    final pausedAgain = session.pause();
+    await session.stop();
+    again.complete();
+    await pausedAgain;
+    expect(state(), TtsPlaybackState.stopped);
+    await run;
+  });
+
+  test('a pause right after a resume stays', () async {
+    await h.store('1_a');
+    h.open('1_a');
+    final run = start('1_a');
+    await sounding(1);
+    await session.pause();
+    await Future.wait([session.resume(), session.pause()]);
+    expect(state(), TtsPlaybackState.paused);
+    expect(h.player.isPlaying, isFalse);
+    await session.stop();
+    await run;
+  });
+
+  test('disposing the providers releases the playback', () async {
+    await h.store('1_a');
+    h.open('1_a');
+    final run = start('1_a');
+    await sounding(1);
+    final old = h;
+    await disposeContainerWithDatabases(old.container);
+    await run;
+    await waitUntil(() => old.player.isDisposed);
+    await waitUntil(
+      () => !old.root.listSync().any((f) => f.path.endsWith('.wav')),
+    );
+
+    h = await PlaybackHarness.withContainer();
+    session = h.container.read(ttsPlaybackSessionProvider);
+    await old.disposeFiles();
   });
 }

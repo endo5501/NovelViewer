@@ -23,6 +23,8 @@ import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart'
 import 'package:novel_viewer/shared/utils/content_hash.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../support/held_file.dart';
+
 class _LoadModelCall {
   _LoadModelCall({
     required this.modelDir,
@@ -3183,7 +3185,7 @@ void main() {
       final release = Completer<void>();
       final future = IOOverrides.runZoned(
         startTwoSegments,
-        createFile: (path) => _HeldFile(
+        createFile: (path) => HeldFile(
           Zone.root.run(() => File(path)),
           writing: writing,
           release: release.future,
@@ -4105,7 +4107,7 @@ void main() {
       final release = Completer<void>();
       final future = IOOverrides.runZoned(
         start,
-        createFile: (path) => _HeldFile(
+        createFile: (path) => HeldFile(
           Zone.root.run(() => File(path)),
           writing: Completer<void>()..complete(),
           release: Future.value(),
@@ -4184,47 +4186,6 @@ void main() {
       });
     });
   });
-}
-
-/// A file whose write waits for [release], as on a busy disk.
-class _HeldFile implements File {
-  _HeldFile(
-    this._file, {
-    required this.writing,
-    required this.release,
-    this.deleting,
-    this.releaseDelete,
-  });
-
-  final File _file;
-  final Completer<void> writing;
-  final Future<void> release;
-  final Completer<void>? deleting;
-  final Future<void>? releaseDelete;
-
-  @override
-  Future<File> writeAsBytes(
-    List<int> bytes, {
-    FileMode mode = FileMode.write,
-    bool flush = false,
-  }) async {
-    if (!writing.isCompleted) writing.complete();
-    await release;
-    return _file.writeAsBytes(bytes, mode: mode, flush: flush);
-  }
-
-  @override
-  Future<bool> exists() => _file.exists();
-
-  @override
-  Future<FileSystemEntity> delete({bool recursive = false}) async {
-    if (deleting?.isCompleted == false) deleting!.complete();
-    await releaseDelete;
-    return _file.delete(recursive: recursive);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 Future<void> _pumpUntil(

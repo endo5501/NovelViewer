@@ -200,9 +200,10 @@ class SegmentPlayer {
   /// Starts the player without waiting for it, and routes a failure to the
   /// segment being played so [playSegment] reports it.
   void _startPlaying() {
+    // Taken now: by the time an error arrives, another segment may play.
+    final play = _activePlayCompleter;
     unawaited(
       _player.play().catchError((Object e, StackTrace st) {
-        final play = _activePlayCompleter;
         if (play != null && !play.isCompleted) play.completeError(e, st);
       }),
     );

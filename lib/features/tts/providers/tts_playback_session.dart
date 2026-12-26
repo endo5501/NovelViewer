@@ -148,6 +148,9 @@ class _Run {
 
   TtsStreamingController? controller;
   bool stopped = false;
+
+  /// The controller's own shutdown, once a stop has begun it.
+  Future<void>? stopping;
   final _ended = Completer<void>();
 }
 
@@ -184,8 +187,7 @@ class TtsPlaybackSession with WidgetsBindingObserver {
 
     final run = _run = _Run(file.path);
     final previous = _lastEnded;
-    // Stopped while it waits, this run ends before the one it waits for.
-    _lastEnded = Future.wait([previous, run._ended.future]);
+    _lastEnded = run._ended.future;
     _ref.read(ttsPlaybackNoticeProvider.notifier).clear();
     _ref.read(activeStreamingFileProvider.notifier).set(run.path);
     try {
@@ -230,8 +232,14 @@ class TtsPlaybackSession with WidgetsBindingObserver {
       }
     } finally {
       if (identical(_run, run)) _run = null;
-      _release(run);
-      if (!run.stopped) run._ended.complete();
+      // Over only when both this and a stop are: either may still write the
+      // shared state, or a file the next run would use.
+      try {
+        await run.stopping;
+      } finally {
+        _release(run);
+        run._ended.complete();
+      }
     }
   }
 
@@ -415,10 +423,9 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     _run = null;
     run.stopped = true;
     try {
-      await run.controller?.stop();
+      await (run.stopping = run.controller?.stop());
     } finally {
       _release(run);
-      run._ended.complete();
     }
   }
 
@@ -452,6 +459,6 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     final run = _run;
     _run = null;
     run?.stopped = true;
-    run?.controller?.stop();
+    run?.controller?.release();
   }
 }

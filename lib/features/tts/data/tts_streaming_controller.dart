@@ -877,20 +877,27 @@ class TtsStreamingController {
   }
 
   Future<void> pause() async {
+    if (_stopped) return;
     _paused = true;
     _gapInterrupted = false;
     _soundingTime.stop();
-    await _segmentPlayer.pause();
+    // Before the player is waited for: a resume or a stop may come meanwhile,
+    // and what it announces is newer.
     _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.paused);
+    await _segmentPlayer.pause();
   }
 
   Future<void> resume() async {
+    if (_stopped) return;
     _gapInterrupted = false;
     if (_heldForForeground) {
       if (!_foregroundGate.isForeground) return;
       _heldForForeground = false;
     }
     _paused = false;
+    _read(
+      ttsPlaybackStateProvider.notifier,
+    ).set(_generating ? TtsPlaybackState.waiting : TtsPlaybackState.playing);
     // Only a segment cut off mid-way is continued by the player; otherwise
     // the loop starts the next one, and resuming the player would sound the
     // finished segment again.
@@ -901,9 +908,6 @@ class TtsStreamingController {
       _segmentPlayer.clearPauseRequest();
     }
     _releaseWaiters();
-    _read(
-      ttsPlaybackStateProvider.notifier,
-    ).set(_generating ? TtsPlaybackState.waiting : TtsPlaybackState.playing);
   }
 
   /// While a segment sounds, the player pauses itself and the segment player
@@ -952,12 +956,26 @@ class TtsStreamingController {
 
   Future<void> stop() async {
     if (_stopped) return;
-    _stopped = true;
-    _releaseWaiters();
+    final released = release();
 
     // Before anything is awaited: releasing the worker takes time, and an
     // episode opened meanwhile must not be shown with this one's sentence.
     _read(ttsHighlightRangeProvider.notifier).set(null);
+
+    await released;
+    _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.stopped);
+    _read(ttsHighlightRangeProvider.notifier).set(null);
+    _read(
+      ttsGenerationProgressProvider.notifier,
+    ).set(TtsGenerationProgress.zero);
+  }
+
+  /// Ends playback and frees what it holds without announcing anything, for
+  /// when the providers it would announce to are going away.
+  Future<void> release() async {
+    if (_stopped) return;
+    _stopped = true;
+    _releaseWaiters();
 
     // Abort any in-progress synthesis so the worker Isolate becomes responsive
     if (!_session.disposed) _session.abort();
@@ -971,18 +989,10 @@ class TtsStreamingController {
       await _session.dispose();
     } catch (e, st) {
       // E.g. DB closed by concurrent finally block, or audio player failing
-      // to release device resources. Recovery still proceeds via the finally
-      // block below; we just want the failure observable.
-      _log.warning('Error during stop() cleanup', e, st);
-    } finally {
-      // Always clear state even if cleanup throws
-      _read(ttsPlaybackStateProvider.notifier).set(TtsPlaybackState.stopped);
-      _read(ttsHighlightRangeProvider.notifier).set(null);
-      _read(
-        ttsGenerationProgressProvider.notifier,
-      ).set(TtsGenerationProgress.zero);
+      // to release device resources. The caller goes on; we just want the
+      // failure observable.
+      _log.warning('Error while releasing the playback', e, st);
     }
-
     await _cleanupFiles();
   }
 

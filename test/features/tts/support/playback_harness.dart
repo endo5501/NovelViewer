@@ -36,6 +36,9 @@ class ManualAudioPlayer implements TtsAudioPlayer {
   final _states = StreamController<TtsPlayerState>.broadcast();
   String? _file;
   bool isPlaying = false;
+
+  /// Keeps [pause] from returning, as a busy player does.
+  Completer<void>? pausing;
   bool isDisposed = false;
 
   /// What each played file held, in the order they were played.
@@ -58,6 +61,7 @@ class ManualAudioPlayer implements TtsAudioPlayer {
   Future<void> pause() async {
     isPlaying = false;
     _states.add(TtsPlayerState.paused);
+    await pausing?.future;
   }
 
   @override

@@ -59,6 +59,17 @@ class _RecordingAudioPlayer implements TtsAudioPlayer {
   }
 }
 
+/// Answers each `play()` only when a test does.
+class _LateErrorPlayer extends _RecordingAudioPlayer {
+  final plays = <Completer<void>>[];
+
+  @override
+  Future<void> play() {
+    plays.add(Completer());
+    return plays.last.future;
+  }
+}
+
 class _ThrowingPlayer extends _RecordingAudioPlayer {
   @override
   Future<void> play() async {
@@ -265,6 +276,31 @@ void main() {
         await endsAtOnce(playing);
         expect(player.calls, contains('pause'));
         expect(system, isEmpty);
+      });
+
+      test('a late error of the segment left does not end the next', () async {
+        final slow = _LateErrorPlayer();
+        final segments = SegmentPlayer(
+          player: slow,
+          bufferDrainDelay: Duration.zero,
+        );
+        final first = segments.playSegment('/a.wav', isLast: false);
+        await turn();
+        await segments.skip();
+        await first;
+        await segments.settle();
+        segments.endSkip();
+
+        var ended = false;
+        final second = segments
+            .playSegment('/b.wav', isLast: false)
+            .whenComplete(() => ended = true);
+        await turn();
+        slow.plays.first.completeError(StateError('late'));
+        await turn();
+        expect(ended, isFalse);
+        slow.emit(TtsPlayerState.completed);
+        await second;
       });
 
       test('ends a drain that is pending', () async {
