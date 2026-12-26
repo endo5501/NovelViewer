@@ -171,6 +171,31 @@ void main() {
     harness.dispose();
   });
 
+  testWidgets('a restore request is honoured while a sentence is highlighted', (
+    tester,
+  ) async {
+    var saved = _progress(offset: 100);
+    final harness = await _reader(
+      tester,
+      Future.value(saved),
+      progressFor: () async => saved,
+    );
+    harness
+        .read(ttsHighlightRangeProvider.notifier)
+        .set(const TextRange(start: 0, end: 5));
+    await tester.pumpAndSettle();
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    final before = scroll.position.pixels;
+
+    saved = _progress(offset: 1500);
+    harness.read(readingPositionRestoreRequestProvider.notifier).request();
+    await tester.pumpAndSettle();
+
+    expect(scroll.position.pixels, greaterThan(before + 100));
+    await tester.pumpWidget(const SizedBox());
+    harness.dispose();
+  });
+
   testWidgets('restoring then re-capturing is a fixed point (no line creep)', (
     tester,
   ) async {

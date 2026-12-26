@@ -311,8 +311,13 @@ class TtsSession {
     _activeSynthesisCompleter = null;
   }
 
-  Future<void> dispose() async {
-    if (_disposed) return;
+  Future<void>? _disposal;
+
+  /// Every caller waits for the worker to end, not only the first: what
+  /// follows may load another model, or let the process exit.
+  Future<void> dispose() => _disposal ??= _dispose();
+
+  Future<void> _dispose() async {
     _disposed = true;
     await _deathWatch?.cancel();
     _deathWatch = null;

@@ -50,8 +50,7 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
     ref.read(ttsNowPlayingProvider);
     // Created now so that it follows the open episode from here on.
     ref.read(ttsPlaybackSessionProvider);
-    // Toggle playback (Ctrl+T) via the command bus. The bar resolves the
-    // current state to start / pause / resume.
+    // Toggle playback (Ctrl+T) via the command bus. The bar starts it.
     ref.listenManual(ttsToggleRequestProvider, (prev, next) {
       if (prev != null && next != prev) {
         _onToggleRequest();
@@ -80,13 +79,9 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
         : ref.read(ttsAudioStateProvider(selectedFile.path)).value ??
               TtsAudioState.none;
     final playback = ref.read(ttsPlaybackStateProvider);
-    switch (resolveTtsToggle(audio, playback)) {
-      case TtsToggleResolution.start:
-        _startPlayback();
-      case TtsToggleResolution.pause:
-        _session.pause();
-      case TtsToggleResolution.resume:
-        _session.resume();
+    // Pausing and resuming are the session's, which is always there.
+    if (resolveTtsToggle(audio, playback) == TtsToggleResolution.start) {
+      _startPlayback();
     }
   }
 

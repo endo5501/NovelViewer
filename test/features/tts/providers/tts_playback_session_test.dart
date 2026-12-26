@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -235,5 +236,65 @@ void main() {
       TtsEpisodeStatus.completed,
     );
     watched.close();
+  });
+
+  test(
+    'the highlight is gone at once when another episode is opened',
+    () async {
+      final exit = Completer<void>();
+      h.worker = ScriptedTtsIsolate(pending: {'1_a二。'}, exit: exit.future);
+      h.open('1_a');
+      final run = session.start(PlaybackHarness.textOf('1_a'));
+      await waitUntil(() => h.players.isNotEmpty && h.player.isPlaying);
+      expect(h.container.read(ttsHighlightRangeProvider), isNotNull);
+
+      // The worker takes its time to end, but the text of the other episode
+      // is shown meanwhile.
+      h.open('2_b');
+      expect(h.container.read(ttsHighlightRangeProvider), isNull);
+      exit.complete();
+      await run;
+    },
+  );
+
+  test('a run waits for every run before it to end', () async {
+    final exit = Completer<void>();
+    h.worker = ScriptedTtsIsolate(pending: {'1_a二。'}, exit: exit.future);
+    h.open('1_a');
+    final text = PlaybackHarness.textOf('1_a');
+    final first = session.start(text);
+    await waitUntil(() => h.players.isNotEmpty && h.player.isPlaying);
+    session.stop().ignore();
+    final second = session.start(text);
+    await session.stop();
+    h.worker = ScriptedTtsIsolate();
+    final third = session.start(text);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(h.players, hasLength(1));
+
+    exit.complete();
+    await waitUntil(() => h.players.length == 2 && h.player.isPlaying);
+    expect(
+      h.container.read(ttsPlaybackStateProvider),
+      TtsPlaybackState.playing,
+    );
+    await session.stop();
+    await Future.wait([first, second, third]);
+  });
+
+  test('a toggle request pauses and resumes with no controls shown', () async {
+    await h.store('1_a');
+    h.open('1_a');
+    final run = session.start(PlaybackHarness.textOf('1_a'));
+    await waitUntil(() => h.players.isNotEmpty && h.player.isPlaying);
+    final toggle = h.container.read(ttsToggleRequestProvider.notifier);
+
+    toggle.request();
+    await waitUntil(() => !h.player.isPlaying);
+    expect(h.container.read(ttsPlaybackStateProvider), TtsPlaybackState.paused);
+    toggle.request();
+    await waitUntil(() => h.player.isPlaying);
+    await session.stop();
+    await run;
   });
 }

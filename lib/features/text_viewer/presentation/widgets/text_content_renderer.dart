@@ -238,6 +238,10 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
     return _positionPainter = painter;
   }
 
+  /// Set while a restoration the reader asked for is pending. Unlike the one
+  /// that comes with opening a file, it outranks the sentence being read.
+  bool _positionRequested = false;
+
   void _cancelPositionRestore() {
     _positionCancelled = true;
     _positionAdjusting = false;
@@ -1044,7 +1048,10 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
       // Read the saved position afresh and restore it as if the file had
       // just been selected.
       ref.invalidate(readingPositionForFileProvider(path));
-      setState(() => _positionFile = null);
+      setState(() {
+        _positionFile = null;
+        _positionRequested = true;
+      });
     });
     if (_positionFile != selectedFile?.path ||
         _positionContent != widget.content) {
@@ -1062,7 +1069,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
     // only after the viewer has moved to the sentence.
     if (activeMatch != null ||
         bookmarkJumpLine != null ||
-        ttsHighlightRange != null) {
+        (ttsHighlightRange != null && !_positionRequested)) {
       _positionCancelled = true;
     }
     if (selectedFile != null) {
@@ -1071,6 +1078,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
       );
       if (!_positionLoaded && !position.isLoading) {
         _positionLoaded = true;
+        _positionRequested = false;
         _positionRecord = position.asData?.value;
         _positionCapturePending = _positionCancelled;
         if (!_positionCancelled && _positionRecord != null) {

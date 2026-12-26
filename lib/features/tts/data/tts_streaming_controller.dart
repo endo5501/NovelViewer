@@ -382,6 +382,7 @@ class TtsStreamingController {
       }
     }
 
+    final isNew = episodeId == null;
     episodeId ??= await _repository.createEpisode(
       fileName: fileName,
       sampleRate: config.sampleRate,
@@ -405,6 +406,10 @@ class TtsStreamingController {
           return TtsStartOutcome.nextIncomplete;
         }
       }
+      // Nothing is generated from here on: only stored audio is ever moved
+      // on to. Held for hours, a loaded model invites iOS to end the app in
+      // the background. Not waited for, so that the next sentence is not late.
+      unawaited(_session.dispose());
     }
     // A stop leaves the reader at the episode they stopped.
     if (_stopped) return TtsStartOutcome.stopped;
@@ -468,6 +473,14 @@ class TtsStreamingController {
         _PlaybackResult.audioMissing => TtsStartOutcome.nextIncomplete,
         _ => TtsStartOutcome.failed,
       };
+    }
+    // Left by a move before its first sentence was stored: an episode without
+    // audio would be offered for playback.
+    if (_move != null &&
+        isNew &&
+        await _repository.getAudioSegmentCount(episodeId) == 0) {
+      await _repository.deleteEpisode(episodeId);
+      return TtsStartOutcome.completed;
     }
     // The loop only covers `startOffset` onward, so a run that starts
     // mid-episode can finish with earlier segments still ungenerated.
@@ -942,8 +955,12 @@ class TtsStreamingController {
     _stopped = true;
     _releaseWaiters();
 
+    // Before anything is awaited: releasing the worker takes time, and an
+    // episode opened meanwhile must not be shown with this one's sentence.
+    _read(ttsHighlightRangeProvider.notifier).set(null);
+
     // Abort any in-progress synthesis so the worker Isolate becomes responsive
-    _session.abort();
+    if (!_session.disposed) _session.abort();
 
     try {
       // Stop playback (skips any pending buffer-drain delay).

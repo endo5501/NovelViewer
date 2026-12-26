@@ -117,6 +117,7 @@ final ttsPlaybackSessionProvider = Provider<TtsPlaybackSession>((ref) {
   ref.read(synthesisForegroundGateProvider);
   ref.listen(selectedFileProvider, (_, next) => session._onOpened(next?.path));
   ref.listen(ttsStopRequestProvider, (_, _) => session.stop());
+  ref.listen(ttsToggleRequestProvider, (_, _) => session._toggle());
   WidgetsBinding.instance.addObserver(session);
   ref.onDispose(() {
     WidgetsBinding.instance.removeObserver(session);
@@ -183,7 +184,8 @@ class TtsPlaybackSession with WidgetsBindingObserver {
 
     final run = _run = _Run(file.path);
     final previous = _lastEnded;
-    _lastEnded = run._ended.future;
+    // Stopped while it waits, this run ends before the one it waits for.
+    _lastEnded = Future.wait([previous, run._ended.future]);
     _ref.read(ttsPlaybackNoticeProvider.notifier).clear();
     _ref.read(activeStreamingFileProvider.notifier).set(run.path);
     try {
@@ -320,13 +322,31 @@ class TtsPlaybackSession with WidgetsBindingObserver {
   /// Judged before anything is interrupted, so a move that leads nowhere
   /// leaves the playback as it is.
   Future<bool> _moveBy(_Run run, int step) async {
-    final episode = await _neighbour(run.heading, step);
-    if (episode == null) return false;
-    final following = await _complete(run, episode);
-    if (following == null || run.stopped) return false;
+    var from = run.heading;
+    FileEntry? episode;
+    TtsFollowingEpisode? following;
+    do {
+      episode = await _neighbour(from, step);
+      if (episode == null) return false;
+      following = await _complete(run, episode);
+      if (following == null || run.stopped) return false;
+      from = episode.path;
+      // One with nothing to read would end at once, and playback go on from
+      // it by itself, or not at all.
+    } while (!await _sounds(episode));
+    if (run.stopped) return false;
     run.target = episode.path;
     run.controller!.moveTo(following);
     return true;
+  }
+
+  /// Whether anything of [episode] is stored to be heard.
+  Future<bool> _sounds(FileEntry episode) async {
+    final repository = _repository(p.dirname(episode.path));
+    final stored = await repository.findEpisodeByFileName(episode.name);
+    if (stored == null) return false;
+    final sentences = await repository.getSegmentSummaries(stored.id);
+    return sentences.any((s) => !s.skip && s.hasAudio);
   }
 
   Future<JudgedEpisode?> _judge(FileEntry episode) async {
@@ -374,6 +394,20 @@ class TtsPlaybackSession with WidgetsBindingObserver {
   Future<void> pause() async => _run?.controller?.pause();
 
   Future<void> resume() async => _run?.controller?.resume();
+
+  /// Pauses or resumes what is playing. Starting is left to the controls,
+  /// which have the text; they are gone for a moment as the episode changes.
+  void _toggle() {
+    if (_run == null) return;
+    switch (_ref.read(ttsPlaybackStateProvider)) {
+      case TtsPlaybackState.playing || TtsPlaybackState.waiting:
+        unawaited(pause());
+      case TtsPlaybackState.paused:
+        unawaited(resume());
+      case TtsPlaybackState.stopped:
+        break;
+    }
+  }
 
   Future<void> stop() async {
     final run = _run;

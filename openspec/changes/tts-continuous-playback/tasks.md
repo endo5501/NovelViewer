@@ -51,7 +51,7 @@
 
 ## 10. 最終確認
 
-- [ ] 10.1 code-reviewスキルを使用してコードレビューを実施
+- [x] 10.1 code-reviewスキルを使用してコードレビューを実施
 - [ ] 10.2 codexスキルを使用して現在開発中のコードレビューを実施
 - [ ] 10.3 `fvm dart format lib test`でフォーマットを実行
 - [ ] 10.4 `fvm flutter analyze`でリントを実行

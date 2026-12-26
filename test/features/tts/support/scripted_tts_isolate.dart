@@ -63,6 +63,9 @@ class ScriptedTtsIsolate implements TtsIsolate {
     SynthesisResultResponse(audio: null, sampleRate: 24000, error: reason),
   );
 
+  /// Answers the pending load.
+  void finishLoad() => _answer(ModelLoadedResponse(success: true));
+
   /// Answers the pending sentence.
   void succeed() => _answer(
     SynthesisResultResponse(

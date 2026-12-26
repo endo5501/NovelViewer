@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
@@ -255,5 +257,68 @@ void main() {
     await session.resume();
     await expectSounds(1, '2_b', 0);
     expect(h.worker.loads, 0);
+  });
+
+  group('an episode with nothing to read', () {
+    test('is stepped over by next', () async {
+      await h.store('1_a');
+      await h.store('2_b', sentences: 0, skipped: 2);
+      await h.store('3_c');
+      start('1_a');
+      await sounding(1);
+      await session.next();
+      await expectSounds(2, '3_c', 0);
+    });
+
+    test('is stepped over by previous', () async {
+      await h.store('1_a');
+      await h.store('2_b', sentences: 0, skipped: 2);
+      await h.store('3_c');
+      start('3_c');
+      await sounding(1);
+      await session.previous();
+      await expectSounds(2, '1_a', 0);
+    });
+
+    test('leaves playback alone when no other follows', () async {
+      await h.store('2_b');
+      h.write('3_c', '');
+      start('2_b');
+      await sounding(1);
+      await session.next();
+      await nothingMore();
+      expect(h.player.isPlaying, isTrue);
+      expect(h.opened, '2_b.txt');
+    });
+  });
+
+  test(
+    'leaving before anything was generated keeps no empty episode',
+    () async {
+      await h.store('2_b');
+      final loading = Completer<void>();
+      h.worker = ScriptedTtsIsolate(
+        loadPending: true,
+        onLoad: loading.complete,
+      );
+      start('1_a');
+      await loading.future;
+      await session.next();
+      h.worker.finishLoad();
+      await expectSounds(1, '2_b', 0);
+      expect(await h.repository.findEpisodeByFileName('1_a.txt'), isNull);
+    },
+  );
+
+  test('the model is given up once only stored audio follows', () async {
+    await h.store('2_b');
+    start('1_a');
+    await sounding(1);
+    expect(h.worker.loads, 1);
+    expect(h.worker.disposed, isFalse);
+    await session.next();
+    await sounding(2);
+    await waitUntil(() => h.worker.disposed);
+    expect(h.player.isPlaying, isTrue);
   });
 }
