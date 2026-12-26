@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
@@ -62,6 +63,11 @@ SystemAudioEvent? systemAudioEventOf(AudioInterruptionEvent event) => switch ((
   (false, AudioInterruptionType.unknown) => SystemAudioEvent.interruptionEnded,
 };
 
+/// Trial for design D8 of tts-continuous-playback, removed once it is decided:
+/// whether a navigation prompt should pause the reading on iOS rather than
+/// sound over it. `scripts/build_app.sh ios --dart-define=TTS_SPOKEN_AUDIO=true`
+const _spokenAudioTrial = bool.fromEnvironment('TTS_SPOKEN_AUDIO');
+
 /// Interruptions such as a call, and the headphones in use being unplugged.
 /// just_audio answers these itself for a segment that is playing; this also
 /// reports those that land between segments.
@@ -71,6 +77,9 @@ Stream<SystemAudioEvent> systemAudioEvents() {
   controller = StreamController<SystemAudioEvent>.broadcast(
     onListen: () async {
       final session = await AudioSession.instance;
+      if (_spokenAudioTrial && Platform.isIOS) {
+        await session.configure(const AudioSessionConfiguration.speech());
+      }
       if (!controller.hasListener) return;
       subscriptions
         ..add(
