@@ -12,7 +12,14 @@ TtsPlayerState ttsPlayerStateOf(just_audio.PlayerState state) {
   if (state.playing) {
     return TtsPlayerState.playing;
   }
-  return TtsPlayerState.stopped;
+  // A loaded segment that is not playing has been paused, by the app or by
+  // the system (a phone call, unplugged headphones). Reporting it as stopped
+  // hid the system's pauses from the controller.
+  return switch (state.processingState) {
+    just_audio.ProcessingState.ready ||
+    just_audio.ProcessingState.buffering => TtsPlayerState.paused,
+    _ => TtsPlayerState.stopped,
+  };
 }
 
 /// Concrete [TtsAudioPlayer] that wraps [just_audio.AudioPlayer].
