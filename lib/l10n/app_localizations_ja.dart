@@ -624,6 +624,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get textViewer_resumeTooltip => '再開';
 
   @override
+  String get textViewer_playbackSpeedTooltip => '再生速度';
+
+  @override
   String get textViewer_cancelTooltip => 'キャンセル';
 
   @override

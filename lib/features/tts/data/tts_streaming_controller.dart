@@ -899,6 +899,9 @@ class TtsStreamingController {
     await _segmentPlayer.pause();
   }
 
+  /// Reads at [speed] from here on, whatever the playback is doing.
+  Future<void> setSpeed(double speed) => _segmentPlayer.setSpeed(speed);
+
   Future<void> resume() async {
     if (_stopped) return;
     _gapInterrupted = false;

@@ -33,6 +33,11 @@ class _FakeRunner {
 }
 
 class _FakePlayer implements TtsAudioPlayer {
+  final speeds = <double>[];
+
+  @override
+  Future<void> setSpeed(double speed) async => speeds.add(speed);
+
   final paths = <String>[];
   var plays = 0, stops = 0, disposed = false;
   final _states = StreamController<TtsPlayerState>.broadcast();

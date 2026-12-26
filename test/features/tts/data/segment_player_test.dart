@@ -43,6 +43,11 @@ class _RecordingAudioPlayer implements TtsAudioPlayer {
   }
 
   @override
+  Future<void> setSpeed(double speed) async {
+    calls.add('setSpeed:$speed');
+  }
+
+  @override
   Future<void> stop() async {
     calls.add('stop');
   }
@@ -78,7 +83,86 @@ class _ThrowingPlayer extends _RecordingAudioPlayer {
   }
 }
 
+class _FixedSpeedPlayer extends _RecordingAudioPlayer {
+  @override
+  Future<void> setSpeed(double speed) async => throw StateError('no speeds');
+}
+
 void main() {
+  group('SegmentPlayer.setSpeed', () {
+    late _RecordingAudioPlayer player;
+    late SegmentPlayer segmentPlayer;
+
+    setUp(() {
+      player = _RecordingAudioPlayer();
+      segmentPlayer = SegmentPlayer(
+        player: player,
+        bufferDrainDelay: const Duration(milliseconds: 50),
+      );
+    });
+
+    /// What the player is asked for during [setSpeed] and right after.
+    Future<List<String>> callsMade(double speed) async {
+      final before = player.calls.length;
+      await segmentPlayer.setSpeed(speed);
+      await pumpEventQueue();
+      return player.calls.sublist(before);
+    }
+
+    test('in the middle of a segment changes the speed alone', () async {
+      final playing = segmentPlayer.playSegment('/tmp/a.wav', isLast: true);
+      await pumpEventQueue();
+      expect(await callsMade(1.5), ['setSpeed:1.5']);
+      expect(segmentPlayer.isMidSegment, isTrue);
+      player.completeNow();
+      await playing;
+    });
+
+    test('while paused does not start the segment', () async {
+      final playing = segmentPlayer.playSegment('/tmp/a.wav', isLast: true);
+      await pumpEventQueue();
+      await segmentPlayer.pause();
+      expect(await callsMade(1.5), ['setSpeed:1.5']);
+      await segmentPlayer.stop();
+      await playing;
+    });
+
+    test('after a segment has finished does not sound it again', () async {
+      final playing = segmentPlayer.playSegment('/tmp/a.wav', isLast: false);
+      await pumpEventQueue();
+      player.completeNow();
+      await pumpEventQueue();
+      expect(segmentPlayer.isMidSegment, isFalse);
+      expect(await callsMade(1.5), ['setSpeed:1.5']);
+      await playing;
+      expect(player.calls.where((c) => c == 'play'), hasLength(1));
+    });
+
+    test('is ignored once stopped or disposed', () async {
+      await segmentPlayer.stop();
+      expect(await callsMade(1.5), isEmpty);
+
+      player = _RecordingAudioPlayer();
+      segmentPlayer = SegmentPlayer(player: player);
+      await segmentPlayer.dispose();
+      expect(await callsMade(1.5), isEmpty);
+    });
+
+    test('a player that refuses it plays on', () async {
+      player = _FixedSpeedPlayer();
+      segmentPlayer = SegmentPlayer(
+        player: player,
+        bufferDrainDelay: Duration.zero,
+      );
+      final playing = segmentPlayer.playSegment('/tmp/a.wav', isLast: true);
+      await pumpEventQueue();
+      await segmentPlayer.setSpeed(1.5);
+      expect(segmentPlayer.isMidSegment, isTrue);
+      player.completeNow();
+      await playing;
+    });
+  });
+
   group('SegmentPlayer.playSegment', () {
     test(
       'setFilePath is called BEFORE listening to playerStateStream',

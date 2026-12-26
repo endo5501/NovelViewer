@@ -204,6 +204,11 @@ class _FakeTtsIsolate implements TtsIsolate {
 
 /// Fake audio player that auto-completes playback after a microtask delay.
 class _AutoCompleteAudioPlayer implements TtsAudioPlayer {
+  final speeds = <double>[];
+
+  @override
+  Future<void> setSpeed(double speed) async => speeds.add(speed);
+
   final _stateController = StreamController<TtsPlayerState>.broadcast();
   String? currentFilePath;
   bool isPlaying = false;
@@ -255,6 +260,11 @@ class _AutoCompleteAudioPlayer implements TtsAudioPlayer {
 
 /// Fake audio player with manual completion control.
 class _ManualAudioPlayer implements TtsAudioPlayer {
+  final speeds = <double>[];
+
+  @override
+  Future<void> setSpeed(double speed) async => speeds.add(speed);
+
   final _stateController = StreamController<TtsPlayerState>.broadcast();
   String? currentFilePath;
   bool isPlaying = false;
@@ -394,6 +404,11 @@ class _ThrowingDisposeAudioPlayer extends _ManualAudioPlayer {
 /// This is critical for catching bugs where a stale 'completed' state from
 /// a previous segment causes the next segment to be skipped.
 class _BehaviorSubjectAudioPlayer implements TtsAudioPlayer {
+  final speeds = <double>[];
+
+  @override
+  Future<void> setSpeed(double speed) async => speeds.add(speed);
+
   TtsPlayerState _lastState = TtsPlayerState.stopped;
   final _emitCallbacks = <void Function(TtsPlayerState)>[];
   String? currentFilePath;

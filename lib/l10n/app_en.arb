@@ -192,6 +192,7 @@
   "textViewer_pauseTooltip": "Pause",
   "textViewer_stopTooltip": "Stop",
   "textViewer_resumeTooltip": "Resume",
+  "textViewer_playbackSpeedTooltip": "Playback speed",
   "textViewer_cancelTooltip": "Cancel",
   "textViewer_playTooltip": "Play",
   "textViewer_exportMp3Tooltip": "Export MP3",

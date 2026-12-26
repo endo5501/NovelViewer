@@ -192,6 +192,7 @@
   "textViewer_pauseTooltip": "暂停",
   "textViewer_stopTooltip": "停止",
   "textViewer_resumeTooltip": "继续",
+  "textViewer_playbackSpeedTooltip": "播放速度",
   "textViewer_cancelTooltip": "取消",
   "textViewer_playTooltip": "播放",
   "textViewer_exportMp3Tooltip": "导出MP3",

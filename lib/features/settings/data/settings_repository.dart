@@ -11,6 +11,7 @@ import 'package:novel_viewer/features/llm_summary/domain/llm_config_normalizatio
 import 'package:novel_viewer/features/settings/data/font_family.dart';
 import 'package:novel_viewer/features/settings/data/text_display_mode.dart';
 import '../../tts/data/irodori_model_variant.dart';
+import 'package:novel_viewer/features/tts/domain/tts_playback_speed.dart';
 import 'package:novel_viewer/features/tts/data/piper_model_download_service.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_language.dart';
@@ -34,6 +35,7 @@ class SettingsRepository {
   static const _ttsLanguageKey = 'tts_language';
   static const _ttsEngineTypeKey = 'tts_engine_type';
   static const _ttsContinuousPlaybackKey = 'tts_continuous_playback';
+  static const _ttsPlaybackSpeedKey = 'tts_playback_speed';
   static const _piperModelNameKey = 'piper_model_name';
   static const _piperLengthScaleKey = 'piper_length_scale';
   static const _piperNoiseScaleKey = 'piper_noise_scale';
@@ -238,6 +240,15 @@ class SettingsRepository {
 
   Future<void> setTtsContinuousPlayback(bool value) async {
     await _prefs.setBool(_ttsContinuousPlaybackKey, value);
+  }
+
+  double getTtsPlaybackSpeed() {
+    final stored = _prefs.getDouble(_ttsPlaybackSpeedKey);
+    return ttsPlaybackSpeeds.contains(stored) ? stored! : 1.0;
+  }
+
+  Future<void> setTtsPlaybackSpeed(double value) async {
+    await _prefs.setDouble(_ttsPlaybackSpeedKey, value);
   }
 
   // TTS engine type

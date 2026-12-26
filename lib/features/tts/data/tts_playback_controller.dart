@@ -5,6 +5,10 @@ abstract class TtsAudioPlayer {
   Future<void> play();
   Future<void> pause();
   Future<void> stop();
+
+  /// Plays at [speed] times the audio's own, at an unchanged pitch. Holds for
+  /// every file set later, and neither starts nor stops anything.
+  Future<void> setSpeed(double speed);
   Future<void> dispose();
 }
 

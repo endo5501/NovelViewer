@@ -399,6 +399,7 @@
   "textViewer_pauseTooltip": "一時停止",
   "textViewer_stopTooltip": "停止",
   "textViewer_resumeTooltip": "再開",
+  "textViewer_playbackSpeedTooltip": "再生速度",
   "textViewer_cancelTooltip": "キャンセル",
   "textViewer_playTooltip": "再生",
   "textViewer_exportMp3Tooltip": "MP3エクスポート",

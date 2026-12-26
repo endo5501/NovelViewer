@@ -56,6 +56,22 @@ class TtsHighlightRangeNotifier extends Notifier<TextRange?> {
   void set(TextRange? value) => state = value;
 }
 
+// --- Speed menu ---
+
+/// Whether the playback speed menu is open. Escape is then the menu's: the
+/// app-wide handler hears it as well, and before the menu does.
+final ttsSpeedMenuOpenProvider =
+    NotifierProvider<TtsSpeedMenuOpenNotifier, bool>(
+      TtsSpeedMenuOpenNotifier.new,
+    );
+
+class TtsSpeedMenuOpenNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
+
 // --- Stop request signal ---
 
 /// Monotonic counter that the renderer increments to request the
