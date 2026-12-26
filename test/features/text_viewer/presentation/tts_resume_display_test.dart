@@ -137,6 +137,8 @@ void main() {
       h.stopwatch.elapsed = const Duration(minutes: 1);
       await session.pause();
       await session.previous();
+      // The move is carried out after this returns.
+      await waitUntil(() => highlighted() == 0);
       await settle(tester);
       expect(h.player.played, hasLength(41));
       expect(visible().start, 0);
