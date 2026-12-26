@@ -37,5 +37,5 @@ iOS 版の読み上げは、アプリが前面にあるあいだしか再生で�
 - iOS: `ios/Runner/Info.plist`（`UIBackgroundModes`）、`ios/Runner/AppDelegate.swift`（再生情報と操作のチャネル）
 - Dart: `lib/features/tts/data/` の `segment_player.dart`、`tts_streaming_controller.dart`、`tts_adapters.dart`、`tts_playback_controller.dart`、および `lib/features/text_viewer/presentation/widgets/tts_controls_bar.dart`
 - 文書: `docs/ios.md`（「画面ロック中の読み上げ」が未対応という記述の更新）
-- 依存パッケージの追加は無い。DB の変更も無い。
+- `audio_session` を直接の依存として `pubspec.yaml` に明記する。`just_audio` を通じて同じ版がすでに入っているので、新しいパッケージは増えない。DB の変更は無い。
 - 実機（iPhone / iPad）での確認が必要。

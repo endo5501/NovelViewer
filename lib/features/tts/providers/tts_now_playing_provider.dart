@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:novel_viewer/app/selected_file_progress_title_provider.dart';
+import 'package:novel_viewer/features/reading_context/providers/reading_context_providers.dart';
 import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
 import 'package:path/path.dart' as p;
 
