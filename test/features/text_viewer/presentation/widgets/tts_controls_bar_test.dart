@@ -417,6 +417,7 @@ class _RecordingNowPlayingCenter implements NowPlayingCenter {
     required String title,
     required String episode,
     required bool playing,
+    required double speed,
   }) async => updates++;
 
   @override

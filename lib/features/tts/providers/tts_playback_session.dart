@@ -119,6 +119,10 @@ final ttsPlaybackSessionProvider = Provider<TtsPlaybackSession>((ref) {
   ref.listen(selectedFileProvider, (_, next) => session._onOpened(next?.path));
   ref.listen(ttsStopRequestProvider, (_, _) => session.stop());
   ref.listen(ttsToggleRequestProvider, (_, _) => session._toggle());
+  ref.listen(
+    ttsPlaybackSpeedProvider,
+    (_, speed) => session._run?.controller?.setSpeed(speed),
+  );
   WidgetsBinding.instance.addObserver(session);
   ref.onDispose(() {
     WidgetsBinding.instance.removeObserver(session);
@@ -199,6 +203,9 @@ class TtsPlaybackSession with WidgetsBindingObserver {
           .read(ttsGenerationProgressProvider.notifier)
           .set(TtsGenerationProgress.zero);
       final controller = run.controller = _controller(run, directory.path);
+      // Not waited for: a stop must not land between here and the start. The
+      // player takes it up before it plays, and later changes come after it.
+      unawaited(controller.setSpeed(_ref.read(ttsPlaybackSpeedProvider)));
       final outcome = await controller.start(
         text: content,
         fileName: file.name,

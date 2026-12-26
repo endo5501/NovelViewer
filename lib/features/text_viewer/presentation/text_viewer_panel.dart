@@ -43,11 +43,16 @@ class TextViewerPanel extends ConsumerWidget {
             TextContentRenderer(content: content),
             if (ttsSupported)
               Positioned(
+                // Both sides, so that the bar knows how wide it may be.
+                left: 8,
                 right: 8,
                 // Clear of the home indicator. Only the bar moves: insetting
                 // the text as well would change how it is paginated.
                 bottom: 8 + MediaQuery.paddingOf(context).bottom,
-                child: TtsControlsBar(content: content),
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: TtsControlsBar(content: content),
+                ),
               ),
           ],
         );

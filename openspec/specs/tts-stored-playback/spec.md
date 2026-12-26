@@ -5,7 +5,7 @@ Playback of TTS-generated audio that has been stored to the per-folder `tts_audi
 ## Requirements
 
 ### Requirement: Playback controls for stored audio
-The system SHALL display playback controls when TTS audio exists for the current episode (status "partial" or "completed"). Controls SHALL include: a play button, a delete button. During playback, controls SHALL change to: a pause button, a stop button. During the waiting state (playback caught up to generation), a loading indicator SHALL be displayed alongside the pause and stop buttons.
+The system SHALL display playback controls when TTS audio exists for the current episode (status "partial" or "completed"). Controls SHALL include: a play button, a delete button. During playback, controls SHALL change to: a pause button, a stop button. During the waiting state (playback caught up to generation), a loading indicator SHALL be displayed alongside the pause and stop buttons. A speed control SHALL be displayed only while playback is playing, paused or waiting.
 
 #### Scenario: Show play and delete buttons when audio ready
 - **WHEN** the user views an episode with TTS audio (status "partial" or "completed")
@@ -22,6 +22,14 @@ The system SHALL display playback controls when TTS audio exists for the current
 #### Scenario: Show loading indicator during waiting state
 - **WHEN** playback has caught up to generation and is waiting for the next segment
 - **THEN** a loading indicator is displayed alongside the pause and stop buttons
+
+#### Scenario: Show the speed control during playback
+- **WHEN** playback is playing, paused or waiting
+- **THEN** the speed control is displayed to the left of the pause or resume button
+
+#### Scenario: No speed control while stopped
+- **WHEN** no audio is playing or paused
+- **THEN** the speed control is not displayed
 
 ### Requirement: Sequential segment playback from database
 The system SHALL play stored audio by retrieving WAV BLOBs from the `tts_segments` table in segment_index order. For each segment, the system SHALL write the WAV BLOB to a temporary file and delegate playback (including state transitions, drain handling, and `pause`-not-`stop` semantics) to a shared `SegmentPlayer`. When the current segment finishes, the next segment is loaded and played. If the next segment has not yet been generated, the system SHALL wait for generation to complete before proceeding. The exception is iOS while the app is in the background, where playback SHALL pause instead, as defined by the tts-background-playback capability. Playback SHALL work with both "partial" and "completed" episodes.
@@ -160,3 +168,14 @@ The system SHALL stop playback when the user manually navigates to a different e
 #### Scenario: Playback moves to the next episode by itself
 - **WHEN** playback reaches the end of an episode and continues into the next one
 - **THEN** the displayed episode changes and playback goes on
+
+### Requirement: Playback controls fit the text viewer
+The playback controls SHALL fit within the width of the text viewer in every playback state, down to a width of 320 logical pixels. The space beside them SHALL leave the text beneath it operable.
+
+#### Scenario: Controls fit a narrow viewer
+- **WHEN** playback is waiting for generation and the text viewer is 320 logical pixels wide
+- **THEN** the loading indicator, generation progress, speed control, pause button and stop button are all displayed without overflowing
+
+#### Scenario: Text beside the controls
+- **WHEN** the reader presses the text to the left of the displayed controls
+- **THEN** the press reaches the text

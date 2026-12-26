@@ -1195,6 +1195,12 @@ abstract class AppLocalizations {
   /// **'再開'**
   String get textViewer_resumeTooltip;
 
+  /// No description provided for @textViewer_playbackSpeedTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'再生速度'**
+  String get textViewer_playbackSpeedTooltip;
+
   /// No description provided for @textViewer_cancelTooltip.
   ///
   /// In ja, this message translates to:

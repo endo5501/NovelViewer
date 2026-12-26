@@ -44,6 +44,14 @@ class ManualAudioPlayer implements TtsAudioPlayer {
   /// What each played file held, in the order they were played.
   final played = <Uint8List>[];
 
+  double speed = 1;
+
+  /// The speed each played file began at.
+  final playedAt = <double>[];
+
+  @override
+  Future<void> setSpeed(double speed) async => this.speed = speed;
+
   @override
   Stream<TtsPlayerState> get playerStateStream => _states.stream;
 
@@ -54,6 +62,7 @@ class ManualAudioPlayer implements TtsAudioPlayer {
   Future<void> play() async {
     isPlaying = true;
     played.add(File(_file!).readAsBytesSync());
+    playedAt.add(speed);
     _states.add(TtsPlayerState.playing);
   }
 

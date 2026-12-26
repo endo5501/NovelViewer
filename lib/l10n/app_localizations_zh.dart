@@ -618,6 +618,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get textViewer_resumeTooltip => '继续';
 
   @override
+  String get textViewer_playbackSpeedTooltip => '播放速度';
+
+  @override
   String get textViewer_cancelTooltip => '取消';
 
   @override

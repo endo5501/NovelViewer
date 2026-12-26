@@ -41,7 +41,7 @@ When the app returns to the foreground during playback, the text viewer SHALL sh
 - **THEN** the viewer shows that episode at the page or scroll position containing the segment, with its highlight, and the audio continues uninterrupted
 
 ### Requirement: Now playing information is shown by the system
-On iOS, while an episode is playing or paused, the system's now playing display SHALL show the novel's title and the episode's name, and whether it is playing or paused. The information SHALL be removed when playback stops or ends, and SHALL NOT be removed while playback moves from one episode to another.
+On iOS, while an episode is playing or paused, the system's now playing display SHALL show the novel's title and the episode's name, and whether it is playing or paused. While playing, the rate reported to the system SHALL be the read-aloud speed in force. The information SHALL be removed when playback stops or ends, and SHALL NOT be removed while playback moves from one episode to another.
 
 #### Scenario: Lock screen shows the episode
 - **WHEN** an episode is playing and the reader looks at the lock screen
@@ -58,6 +58,14 @@ On iOS, while an episode is playing or paused, the system's now playing display 
 #### Scenario: Playback moves to another episode
 - **WHEN** playback moves from one episode to the next with the screen locked
 - **THEN** the episode's name changes to the new one and the display does not disappear in between
+
+#### Scenario: Reported rate follows the speed
+- **WHEN** an episode is playing and the reader changes the speed from 1.0 to 1.5 times
+- **THEN** the rate reported to the system changes to 1.5
+
+#### Scenario: Reported rate while paused
+- **WHEN** playback is paused at a speed of 1.5 times
+- **THEN** the rate reported to the system is 0, and it is 1.5 again after resuming
 
 ### Requirement: Playback is controlled from the lock screen and headphones
 On iOS, play, pause and play/pause-toggle commands from the lock screen, Control Center or a headphone button SHALL act on the current playback exactly as the in-app pause and resume buttons do. Next-track and previous-track commands from the same places, or from a car's controls, SHALL move between episodes as defined by the tts-continuous-playback capability. Commands that the app does not support SHALL NOT be offered. Commands SHALL have no effect when there is no current playback.

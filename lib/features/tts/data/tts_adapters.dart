@@ -46,6 +46,9 @@ class JustAudioPlayer implements TtsAudioPlayer {
   Future<void> stop() => _player.stop();
 
   @override
+  Future<void> setSpeed(double speed) => _player.setSpeed(speed);
+
+  @override
   Future<void> dispose() => _player.dispose();
 }
 

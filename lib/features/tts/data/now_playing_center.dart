@@ -6,11 +6,13 @@ enum NowPlayingCommand { play, pause, toggle, next, previous }
 
 /// The system's now playing display and its remote commands.
 abstract interface class NowPlayingCenter {
-  /// Shows [title] and [episode], and whether audio is [playing].
+  /// Shows [title] and [episode], and whether audio is [playing] and how
+  /// fast, 1.0 being as generated.
   Future<void> update({
     required String title,
     required String episode,
     required bool playing,
+    required double speed,
   });
 
   /// Removes the display and stops taking commands.
@@ -29,6 +31,7 @@ class NoNowPlayingCenter implements NowPlayingCenter {
     required String title,
     required String episode,
     required bool playing,
+    required double speed,
   }) async {}
 
   @override
@@ -51,10 +54,12 @@ class MethodChannelNowPlayingCenter implements NowPlayingCenter {
     required String title,
     required String episode,
     required bool playing,
+    required double speed,
   }) => _channel.invokeMethod<void>('update', {
     'title': title,
     'episode': episode,
     'playing': playing,
+    'speed': speed,
   });
 
   @override

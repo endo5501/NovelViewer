@@ -156,6 +156,22 @@ class TtsContinuousPlaybackNotifier extends Notifier<bool> {
   }
 }
 
+/// How fast read-aloud audio is played, one of `ttsPlaybackSpeeds`.
+final ttsPlaybackSpeedProvider =
+    NotifierProvider<TtsPlaybackSpeedNotifier, double>(
+      TtsPlaybackSpeedNotifier.new,
+    );
+
+class TtsPlaybackSpeedNotifier extends Notifier<double> {
+  @override
+  double build() => ref.watch(settingsRepositoryProvider).getTtsPlaybackSpeed();
+
+  Future<void> set(double value) async {
+    await ref.read(settingsRepositoryProvider).setTtsPlaybackSpeed(value);
+    state = value;
+  }
+}
+
 final ttsRefWavPathProvider = NotifierProvider<TtsRefWavPathNotifier, String>(
   TtsRefWavPathNotifier.new,
 );

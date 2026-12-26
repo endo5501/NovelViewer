@@ -639,6 +639,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get textViewer_resumeTooltip => 'Resume';
 
   @override
+  String get textViewer_playbackSpeedTooltip => 'Playback speed';
+
+  @override
   String get textViewer_cancelTooltip => 'Cancel';
 
   @override

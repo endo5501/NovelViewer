@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:logging/logging.dart';
+
 import 'tts_playback_controller.dart';
 
 /// Plays one TTS segment via the underlying [TtsAudioPlayer].
@@ -25,6 +27,8 @@ class SegmentPlayer {
     required TtsAudioPlayer player,
     this.bufferDrainDelay = const Duration(milliseconds: 500),
   }) : _player = player;
+
+  static final _log = Logger('tts.segment_player');
 
   final TtsAudioPlayer _player;
   final Duration bufferDrainDelay;
@@ -207,6 +211,18 @@ class SegmentPlayer {
         if (play != null && !play.isCompleted) play.completeError(e, st);
       }),
     );
+  }
+
+  /// Plays at [speed] from here on, the current segment included. Neither
+  /// starts nor stops anything, so it is safe at any time.
+  Future<void> setSpeed(double speed) async {
+    if (_stopped) return;
+    try {
+      await _player.setSpeed(speed);
+    } catch (e, st) {
+      // Reading on at the old speed is better than not reading on.
+      _log.warning('Could not change the playback speed', e, st);
+    }
   }
 
   /// Forgets a [pause] that will not be followed by [resume] on this

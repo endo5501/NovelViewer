@@ -182,6 +182,11 @@ class FakeTtsIsolate implements TtsIsolate {
 }
 
 class FakeAudioPlayer implements TtsAudioPlayer {
+  final speeds = <double>[];
+
+  @override
+  Future<void> setSpeed(double speed) async => speeds.add(speed);
+
   final _stateController = StreamController<TtsPlayerState>.broadcast();
   String? currentFilePath;
   bool isDisposed = false;
@@ -226,6 +231,11 @@ class FakeAudioPlayer implements TtsAudioPlayer {
 /// play() is a no-op when isPlaying is already true, and isPlaying
 /// stays true after completion (matching just_audio 0.9.46).
 class RealisticFakeAudioPlayer implements TtsAudioPlayer {
+  final speeds = <double>[];
+
+  @override
+  Future<void> setSpeed(double speed) async => speeds.add(speed);
+
   final _stateController = StreamController<TtsPlayerState>.broadcast();
   String? currentFilePath;
   bool isDisposed = false;
@@ -296,6 +306,11 @@ class GatedReadRepository extends TtsAudioRepository {
 /// called, so a test can interrupt playback at a known point rather than
 /// guessing how many event-loop turns the preview's DB read and file write take.
 class NeverCompletingAudioPlayer implements TtsAudioPlayer {
+  final speeds = <double>[];
+
+  @override
+  Future<void> setSpeed(double speed) async => speeds.add(speed);
+
   final _stateController = StreamController<TtsPlayerState>.broadcast();
   final playStarted = Completer<void>();
 
@@ -1458,6 +1473,8 @@ void main() {
 
         expect(player.currentFilePath, isNotNull);
         expect(player.currentFilePath!, contains('tts_edit_preview_0.wav'));
+        // A preview is heard as generated, whatever the read-aloud speed is.
+        expect(player.speeds, isEmpty);
       });
 
       test('does nothing for segment without audio', () async {

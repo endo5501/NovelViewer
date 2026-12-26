@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/reading_context/providers/reading_context_providers.dart';
+import 'package:novel_viewer/features/text_viewer/presentation/widgets/tts_speed_button.dart';
 import 'package:novel_viewer/features/tts/data/tts_toggle.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode.dart';
@@ -22,7 +23,7 @@ import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart'
 import 'package:novel_viewer/shared/database/folder_db_key.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 
-/// TTS control buttons (play / pause / stop / edit / export / delete) overlaid
+/// TTS control buttons (play / pause / stop / speed / edit / export / delete) overlaid
 /// on the text viewer. Owns the `(TtsAudioState × TtsPlaybackState)`
 /// state-machine switch, the dialogs it launches (TTS edit, delete
 /// confirmation) and the notices of a playback that ended. Playback itself
@@ -253,27 +254,30 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
     ),
   );
 
+  /// Gives way to the buttons where the viewer is narrow.
   Widget _buildGenerationProgress() {
     final progress = ref.watch(ttsGenerationProgressProvider);
     final fraction = progress.total > 0
         ? progress.current / progress.total
         : 0.0;
-    return SizedBox(
-      width: 120,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          LinearProgressIndicator(value: fraction),
-          const SizedBox(height: 2),
-          Text(
-            AppLocalizations.of(context)!.textViewer_generationProgressFormat(
-              progress.current,
-              progress.total,
+    return Flexible(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 120),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            LinearProgressIndicator(value: fraction),
+            const SizedBox(height: 2),
+            Text(
+              AppLocalizations.of(context)!.textViewer_generationProgressFormat(
+                progress.current,
+                progress.total,
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -405,6 +409,8 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
         children: [
           _buildGenerationProgress(),
           const SizedBox(width: 8),
+          const TtsSpeedButton(),
+          const SizedBox(width: 8),
           _pauseButton(),
           const SizedBox(width: 8),
           _stopButton(),
@@ -416,6 +422,8 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
           _waitingSpinner,
           _buildGenerationProgress(),
           const SizedBox(width: 8),
+          const TtsSpeedButton(),
+          const SizedBox(width: 8),
           _pauseButton(),
           const SizedBox(width: 8),
           _stopButton(),
@@ -426,6 +434,8 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
         children: [
           _buildGenerationProgress(),
           const SizedBox(width: 8),
+          const TtsSpeedButton(),
+          const SizedBox(width: 8),
           _resumeButton(),
           const SizedBox(width: 8),
           _stopButton(),
@@ -433,12 +443,20 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
       ),
       (TtsAudioState.ready, TtsPlaybackState.playing) => Row(
         mainAxisSize: MainAxisSize.min,
-        children: [_pauseButton(), const SizedBox(width: 8), _stopButton()],
+        children: [
+          const TtsSpeedButton(),
+          const SizedBox(width: 8),
+          _pauseButton(),
+          const SizedBox(width: 8),
+          _stopButton(),
+        ],
       ),
       (TtsAudioState.ready, TtsPlaybackState.waiting) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           _waitingSpinner,
+          const TtsSpeedButton(),
+          const SizedBox(width: 8),
           _pauseButton(),
           const SizedBox(width: 8),
           _stopButton(),
@@ -446,7 +464,13 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
       ),
       (TtsAudioState.ready, TtsPlaybackState.paused) => Row(
         mainAxisSize: MainAxisSize.min,
-        children: [_resumeButton(), const SizedBox(width: 8), _stopButton()],
+        children: [
+          const TtsSpeedButton(),
+          const SizedBox(width: 8),
+          _resumeButton(),
+          const SizedBox(width: 8),
+          _stopButton(),
+        ],
       ),
       (TtsAudioState.ready, TtsPlaybackState.stopped) => Row(
         mainAxisSize: MainAxisSize.min,

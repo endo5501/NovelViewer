@@ -1,5 +1,4 @@
-import 'dart:ui';
-
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum TtsAudioState { none, generating, ready }
@@ -54,6 +53,22 @@ class TtsHighlightRangeNotifier extends Notifier<TextRange?> {
   TextRange? build() => null;
 
   void set(TextRange? value) => state = value;
+}
+
+// --- Speed menu ---
+
+/// A key in the open playback speed menu, or null while there is none. Escape
+/// is then the menu's: the app-wide handler hears it as well, and before the
+/// menu does.
+final ttsSpeedMenuProvider = NotifierProvider<TtsSpeedMenuNotifier, GlobalKey?>(
+  TtsSpeedMenuNotifier.new,
+);
+
+class TtsSpeedMenuNotifier extends Notifier<GlobalKey?> {
+  @override
+  GlobalKey? build() => null;
+
+  void set(GlobalKey? value) => state = value;
 }
 
 // --- Stop request signal ---
