@@ -289,6 +289,7 @@ class VerticalTextViewer extends ConsumerStatefulWidget {
     this.columnSpacing = 8.0,
     this.bookmarkLineNumbers = const [],
     this.onPageLineChanged,
+    this.onPageLaidOut,
     this.bodyOffset,
     this.onBodyPositionChanged,
     this.onReadingMovement,
@@ -315,6 +316,14 @@ class VerticalTextViewer extends ConsumerStatefulWidget {
   final double columnSpacing;
   final List<int> bookmarkLineNumbers;
   final ValueChanged<int>? onPageLineChanged;
+
+  /// Reports where the page being shown starts in plain-text coordinates, and
+  /// where the next one does, or null on the last page. Unlike
+  /// [onBodyPositionChanged] this is the page itself, not the reading position
+  /// kept across layouts.
+  ///
+  /// Called during layout: the receiver must not cause a rebuild.
+  final void Function(int start, int? next)? onPageLaidOut;
   final int? bodyOffset;
   final ValueChanged<int>? onBodyPositionChanged;
   final VoidCallback? onReadingMovement;
@@ -615,6 +624,10 @@ class _VerticalTextViewerState extends ConsumerState<VerticalTextViewer>
                 _currentPageSegments = currentSegments;
 
                 final pageTextOffset = result.charOffsetPerPage[safePage];
+                widget.onPageLaidOut?.call(
+                  pageTextOffset,
+                  result.charOffsetPerPage.elementAtOrNull(safePage + 1),
+                );
                 if (_bodyReportedPage != safePage ||
                     newRequest ||
                     !identical(oldHeavy, _cachedHeavy)) {

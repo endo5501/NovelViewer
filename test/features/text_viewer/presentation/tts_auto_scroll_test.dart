@@ -86,11 +86,7 @@ void main() {
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
-              body: SizedBox(
-                width: 300,
-                height: 400,
-                child: TextViewerPanel(),
-              ),
+              body: SizedBox(width: 300, height: 400, child: TextViewerPanel()),
             ),
           ),
         ),

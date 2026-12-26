@@ -1,3 +1,4 @@
+import 'package:flutter/painting.dart' show TextRange;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/text_viewer/data/text_file_reader.dart';
@@ -24,6 +25,28 @@ final selectedTextProvider =
     NotifierProvider<SelectedTextNotifier, ViewerSelection?>(
       SelectedTextNotifier.new,
     );
+
+/// Asks the viewer which part of the open episode is on screen.
+///
+/// Measured when asked rather than kept as state: laying the text out again
+/// on every scroll, for a value only the start of playback needs, would be
+/// wasted, and it could be a frame behind.
+class VisibleText {
+  TextRange? Function()? _measure;
+
+  void attach(TextRange? Function() measure) => _measure = measure;
+
+  /// Withdraws [measure], unless another viewer has taken its place.
+  void detach(TextRange? Function() measure) {
+    if (_measure == measure) _measure = null;
+  }
+
+  /// The visible part in plain-text coordinates, the end excluded, or null
+  /// while no viewer shows the episode at the place it is to be opened at.
+  TextRange? measure() => _measure?.call();
+}
+
+final visibleTextProvider = Provider<VisibleText>((ref) => VisibleText());
 
 final fileContentProvider = FutureProvider<String?>((ref) async {
   final selectedFile = ref.watch(selectedFileProvider);

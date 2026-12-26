@@ -264,6 +264,57 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         );
   }
 
+  late final VisibleText _visibleText;
+
+  /// The page the vertical viewer last laid out: its start, and the start of
+  /// the next page unless it is the last.
+  (int, int?)? _verticalPage;
+
+  /// See [VisibleText.measure].
+  TextRange? _measureVisibleText() {
+    final body = _bodyMap;
+    if (!mounted ||
+        body == null ||
+        !_positionLoaded ||
+        ref.read(selectedFileProvider)?.path != _positionFile) {
+      return null;
+    }
+    if (ref.read(displayModeProvider) == TextDisplayMode.vertical) {
+      final page = _verticalPage;
+      if (page == null) return null;
+      final (start, next) = page;
+      return TextRange(start: start, end: next ?? body.text.length);
+    }
+    if (_positionAdjusting || !_scrollController.hasClients) return null;
+    final first = _bodyLineAt(0);
+    final last = _bodyLineAt(_scrollController.position.viewportDimension);
+    if (first == null || last == null) return null;
+    return TextRange(start: first.start, end: last.end);
+  }
+
+  /// The line [fromTop] below the top of the horizontal viewport, in body
+  /// coordinates. At 0 it is the first line shown, and at the height of the
+  /// viewport the last.
+  TextRange? _bodyLineAt(double fromTop) {
+    final painter = _ensurePositionPainter();
+    if (painter == null) return null;
+    final half = painter.preferredLineHeight / 2;
+    final top = (_scrollController.offset - _scrollPadding).clamp(
+      0.0,
+      double.infinity,
+    );
+    final y = fromTop == 0
+        ? top + half
+        : _scrollController.offset - _scrollPadding + fromTop - half;
+    final line = painter.getLineBoundary(
+      painter.getPositionForOffset(Offset(0, y)),
+    );
+    return TextRange(
+      start: _bodyMap!.fromDisplayOffset(line.start),
+      end: _bodyMap!.fromDisplayOffset(line.end),
+    );
+  }
+
   void _captureBodyPosition() {
     // Runs from the _scrollController listener, which can fire after the
     // element is gone; every `ref.read` below would throw then.
@@ -274,20 +325,10 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         !_scrollController.hasClients) {
       return;
     }
-    final body = _bodyMap;
-    if (body == null) return;
-    final painter = _ensurePositionPainter();
-    if (painter == null) return;
-    final position = painter.getPositionForOffset(
-      Offset(
-        0,
-        (_scrollController.offset - _scrollPadding).clamp(0, double.infinity) +
-            painter.preferredLineHeight / 2,
-      ),
-    );
-    _bodyAnchor = body.fromDisplayOffset(
-      painter.getLineBoundary(position).start,
-    );
+    if (_bodyMap == null) return;
+    final line = _bodyLineAt(0);
+    if (line == null) return;
+    _bodyAnchor = line.start;
     _saveBodyAnchor();
   }
 
@@ -404,6 +445,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
     // not usable then. The notifier outlives the widget, so the popup is
     // still put away properly.
     _hoverPopup = ref.read(hoverPopupProvider.notifier);
+    _visibleText = ref.read(visibleTextProvider)..attach(_measureVisibleText);
     _scrollController.addListener(_updateCurrentViewLine);
     _boundaryPrompt.addListener(_onBoundaryPromptChanged);
     // One State serves both modes, so the prompt would otherwise survive a
@@ -494,6 +536,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
 
   @override
   void dispose() {
+    _visibleText.detach(_measureVisibleText);
     _positionPainter?.dispose();
     _boundaryPrompt.removeListener(_onBoundaryPromptChanged);
     _boundaryPrompt.dispose();
@@ -1073,6 +1116,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
       _positionCancelled =
           ref.read(pendingFileEntryIntentProvider) != null || _jumpToEndPending;
       _positionLayout = null;
+      _verticalPage = null;
     }
     // The sentence being read outranks the saved position, which may load
     // only after the viewer has moved to the sentence.
@@ -1140,6 +1184,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         onCenterDoubleTap: () {
           ref.read(fileBrowserOpenRequestProvider.notifier).request();
         },
+        onPageLaidOut: (start, next) => _verticalPage = (start, next),
         onPageLineChanged: (lineNumber) {
           ref.read(currentViewLineProvider.notifier).set(lineNumber);
         },
