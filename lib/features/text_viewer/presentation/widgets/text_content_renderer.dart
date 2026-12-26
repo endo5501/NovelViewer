@@ -1058,7 +1058,11 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
           ref.read(pendingFileEntryIntentProvider) != null || _jumpToEndPending;
       _positionLayout = null;
     }
-    if (activeMatch != null || bookmarkJumpLine != null) {
+    // The sentence being read outranks the saved position, which may load
+    // only after the viewer has moved to the sentence.
+    if (activeMatch != null ||
+        bookmarkJumpLine != null ||
+        ttsHighlightRange != null) {
       _positionCancelled = true;
     }
     if (selectedFile != null) {
@@ -1301,8 +1305,12 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
             // new file's layout when the user enters via the "Next →" button.
             if (_jumpToStartPending) {
               _jumpToStartPending = false;
+              // A highlight has its own scroll queued, which this jump would
+              // cut short.
               final hasHigherPriority =
-                  activeMatch != null || bookmarkJumpLine != null;
+                  activeMatch != null ||
+                  bookmarkJumpLine != null ||
+                  ttsHighlightRange != null;
               if (!hasHigherPriority) {
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted || !_scrollController.hasClients) return;

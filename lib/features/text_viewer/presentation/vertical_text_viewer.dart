@@ -414,6 +414,8 @@ class _VerticalTextViewerState extends ConsumerState<VerticalTextViewer>
     super.initState();
     _lines = _splitIntoLines(widget.segments);
     _targetLine = widget.targetLineNumber;
+    // Made while a sentence is being read: shown at once, not at the next one.
+    _pendingTtsOffset = widget.ttsHighlightStart;
     _animationController = AnimationController(
       vsync: this,
       duration: _kPageTransitionDuration,
@@ -480,8 +482,10 @@ class _VerticalTextViewerState extends ConsumerState<VerticalTextViewer>
         _targetLine = widget.targetLineNumber;
       });
     }
+    // In another episode the same offset is another sentence.
     if (widget.ttsHighlightStart != null &&
-        widget.ttsHighlightStart != oldWidget.ttsHighlightStart) {
+        (widget.ttsHighlightStart != oldWidget.ttsHighlightStart ||
+            oldWidget.segments != widget.segments)) {
       _pendingTtsOffset = widget.ttsHighlightStart;
     }
   }

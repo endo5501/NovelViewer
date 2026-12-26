@@ -8,8 +8,10 @@ import 'package:novel_viewer/features/app_update/providers/update_providers.dart
 import 'package:novel_viewer/features/file_browser/data/file_system_service.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/novel_metadata_db/data/novel_database.dart';
+import 'package:novel_viewer/features/novel_metadata_db/domain/novel_metadata.dart';
 import 'package:novel_viewer/features/novel_metadata_db/providers/novel_metadata_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
+import 'package:novel_viewer/features/tts/data/text_segmenter.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_playback_controller.dart';
@@ -185,6 +187,43 @@ class PlaybackHarness {
     }
     return id;
   }
+
+  /// Makes [name] read [text], and stores audio for all of it.
+  Future<void> storeText(String name, String text) async {
+    write(name, text);
+    final id = await repository.createEpisode(
+      fileName: '$name.txt',
+      sampleRate: 24000,
+      status: TtsEpisodeStatus.completed,
+      textHash: computeContentHash(text),
+    );
+    final sentences = const TextSegmenter().splitIntoSentences(text);
+    for (final (i, sentence) in sentences.indexed) {
+      await repository.insertSegment(
+        episodeId: id,
+        segmentIndex: i,
+        text: sentence.text,
+        textOffset: sentence.offset,
+        textLength: sentence.length,
+        audioData: wav(name, i),
+      );
+    }
+  }
+
+  /// Lists the folder as a novel, so what is read in it is recorded.
+  Future<void> register() => container
+      .read(novelRepositoryProvider)
+      .upsert(
+        NovelMetadata(
+          siteType: 'test',
+          novelId: 'novel',
+          title: 'novel',
+          url: '',
+          folderName: 'novel',
+          episodeCount: 3,
+          downloadedAt: DateTime(2026),
+        ),
+      );
 
   void open(String name) => container
       .read(selectedFileProvider.notifier)
