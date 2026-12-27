@@ -11,35 +11,6 @@ import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
 
 void main() {
-  group('Qwen3EngineConfig', () {
-    test('holds all fields with the expected values', () {
-      const config = Qwen3EngineConfig(
-        modelDir: '/models/qwen3',
-        sampleRate: 24000,
-        languageId: 2058,
-        refWavPath: '/voice/narrator.wav',
-        embeddingCacheDir: '/cache/embeddings',
-      );
-
-      expect(config.modelDir, '/models/qwen3');
-      expect(config.sampleRate, 24000);
-      expect(config.languageId, 2058);
-      expect(config.refWavPath, '/voice/narrator.wav');
-      expect(config.embeddingCacheDir, '/cache/embeddings');
-    });
-
-    test('refWavPath and embeddingCacheDir are optional', () {
-      const config = Qwen3EngineConfig(
-        modelDir: '/models/qwen3',
-        sampleRate: 24000,
-        languageId: 2058,
-      );
-
-      expect(config.refWavPath, isNull);
-      expect(config.embeddingCacheDir, isNull);
-    });
-  });
-
   group('PiperEngineConfig', () {
     test('holds all fields with the expected values', () {
       const config = PiperEngineConfig(
@@ -161,27 +132,6 @@ void main() {
   });
 
   group('synthesisFallbackRefWavPath', () {
-    test('Qwen3EngineConfig returns its refWavPath', () {
-      const config = Qwen3EngineConfig(
-        modelDir: '/models/qwen3',
-        sampleRate: 24000,
-        languageId: 2058,
-        refWavPath: '/voice/narrator.wav',
-      );
-
-      expect(config.synthesisFallbackRefWavPath, '/voice/narrator.wav');
-    });
-
-    test('Qwen3EngineConfig returns null when refWavPath is unset', () {
-      const config = Qwen3EngineConfig(
-        modelDir: '/models/qwen3',
-        sampleRate: 24000,
-        languageId: 2058,
-      );
-
-      expect(config.synthesisFallbackRefWavPath, isNull);
-    });
-
     test('IrodoriEngineConfig returns its refWavPath', () {
       const config = IrodoriEngineConfig(
         modelDir: '/models/irodori',
@@ -228,16 +178,6 @@ void main() {
       expect(params.numInferenceSteps, 20);
     });
 
-    test('Qwen3EngineConfig returns null', () {
-      const config = Qwen3EngineConfig(
-        modelDir: '/models/qwen3',
-        sampleRate: 24000,
-        languageId: 2058,
-      );
-
-      expect(config.irodoriSynthesisParams, isNull);
-    });
-
     test('PiperEngineConfig returns null', () {
       const config = PiperEngineConfig(
         modelDir: '/models/piper/foo.onnx',
@@ -253,20 +193,14 @@ void main() {
   });
 
   group('TtsEngineConfig sealed switch', () {
-    test('sealed switch is exhaustive and reaches all three arms', () {
+    test('sealed switch is exhaustive and reaches both arms', () {
       String describe(TtsEngineConfig config) {
         return switch (config) {
-          Qwen3EngineConfig() => 'qwen3',
           PiperEngineConfig() => 'piper',
           IrodoriEngineConfig() => 'irodori',
         };
       }
 
-      const qwen3 = Qwen3EngineConfig(
-        modelDir: '/m',
-        sampleRate: 24000,
-        languageId: 2058,
-      );
       const piper = PiperEngineConfig(
         modelDir: '/m',
         sampleRate: 22050,
@@ -284,7 +218,6 @@ void main() {
         numInferenceSteps: 40,
       );
 
-      expect(describe(qwen3), 'qwen3');
       expect(describe(piper), 'piper');
       expect(describe(irodori), 'irodori');
     });
@@ -308,40 +241,6 @@ void main() {
         ],
       );
     }
-
-    test('returns Qwen3EngineConfig for qwen3 type', () async {
-      await prefs.setString('tts_language', 'ja');
-      await prefs.setString('tts_ref_wav_path', 'narrator.wav');
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      final config = TtsEngineConfig.resolveFromReader(
-        container.read,
-        TtsEngineType.qwen3,
-      );
-
-      expect(config, isA<Qwen3EngineConfig>());
-      final qwen3 = config as Qwen3EngineConfig;
-      expect(qwen3.modelDir, p.join('/home/user', 'models', '0.6b'));
-      expect(qwen3.sampleRate, 24000);
-      expect(qwen3.languageId, 2058); // ja
-      // refWavPath is resolved through VoiceReferenceService — joins voices/.
-      expect(qwen3.refWavPath, p.join('/home/user', 'voices', 'narrator.wav'));
-      expect(
-        qwen3.embeddingCacheDir,
-        p.join('/home/user', 'cache', 'embeddings'),
-      );
-    });
-
-    test('Qwen3 refWavPath is null when no global ref wav is set', () async {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      final config =
-          TtsEngineConfig.resolveFromReader(container.read, TtsEngineType.qwen3)
-              as Qwen3EngineConfig;
-      expect(config.refWavPath, isNull);
-    });
 
     test('returns PiperEngineConfig for piper type', () async {
       await prefs.setString('piper_model_name', 'jp_JP-test-model');
@@ -392,8 +291,7 @@ void main() {
         p.join('/home/user', 'models', 'Irodori-TTS-600M-v3-VoiceDesign-GGUF'),
       );
       expect(irodori.sampleRate, 48000);
-      // refWavPath is resolved through VoiceReferenceService — joins voices/,
-      // same shared voice library as Qwen3.
+      // refWavPath is resolved through VoiceReferenceService — joins voices/.
       expect(
         irodori.refWavPath,
         p.join('/home/user', 'voices', 'narrator.wav'),
@@ -508,9 +406,9 @@ void main() {
         final first =
             TtsEngineConfig.resolveFromReader(
                   container.read,
-                  TtsEngineType.qwen3,
+                  TtsEngineType.irodori,
                 )
-                as Qwen3EngineConfig;
+                as IrodoriEngineConfig;
         expect(first.refWavPath, p.join('/home/user', 'voices', 'first.wav'));
 
         // Mutate via the actual setter; the next resolve should pick it up.
@@ -527,9 +425,9 @@ void main() {
         final second =
             TtsEngineConfig.resolveFromReader(
                   container2.read,
-                  TtsEngineType.qwen3,
+                  TtsEngineType.irodori,
                 )
-                as Qwen3EngineConfig;
+                as IrodoriEngineConfig;
         expect(second.refWavPath, p.join('/home/user', 'voices', 'second.wav'));
       },
     );
@@ -561,12 +459,7 @@ void main() {
       }
     });
 
-    test('is false for Qwen3 and Piper', () {
-      const qwen3 = Qwen3EngineConfig(
-        modelDir: '/models/qwen3',
-        sampleRate: 24000,
-        languageId: 0,
-      );
+    test('is false for Piper', () {
       const piper = PiperEngineConfig(
         modelDir: '/models/piper.onnx',
         sampleRate: 22050,
@@ -575,7 +468,6 @@ void main() {
         noiseScale: 0.667,
         noiseW: 0.8,
       );
-      expect(qwen3.stripsTextTags, isFalse);
       expect(piper.stripsTextTags, isFalse);
     });
   });

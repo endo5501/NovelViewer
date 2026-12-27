@@ -57,8 +57,8 @@ enum SleepInhibition {
 class PlatformCapabilities {
   const PlatformCapabilities({
     required this.piperTts,
-    required this.qwen3Tts,
     required this.irodoriTts,
+    this.irodoriTtsByDefault = true,
     required this.ttsAudioExport,
     required this.appUpdate,
     required this.llmSummary,
@@ -77,8 +77,7 @@ class PlatformCapabilities {
   ///
   /// Speech synthesis is answered per engine, because each runs on a native
   /// library built per platform and they do not share an answer. Piper is
-  /// built and verified for iOS (piper-ios-build). Qwen3-TTS has no iOS
-  /// library, so it is withheld there. Irodori-TTS is offered everywhere, on a
+  /// built and verified for iOS (piper-ios-build). Irodori-TTS is offered everywhere, on a
   /// runtime that differs by platform: audio.cpp's model exceeds the memory an
   /// iPad grants an app, and speech.cpp's v4.1 Small MF fits
   /// (speech-cpp-ios-build). MP3 export is withheld on iOS: the iOS LAME build
@@ -130,8 +129,8 @@ class PlatformCapabilities {
     required bool isMacOS,
     bool isWindows = false,
   }) : piperTts = true,
-       qwen3Tts = !isIOS,
        irodoriTts = true,
+       irodoriTtsByDefault = !isIOS,
        irodoriLineup = isIOS ? IrodoriLineup.ios : IrodoriLineup.desktop,
        voiceRecording = !isIOS,
        voiceFileDragDrop = !isIOS,
@@ -153,16 +152,18 @@ class PlatformCapabilities {
 
   /// Speech synthesis, its settings, and the reading dictionary that feeds it:
   /// available wherever at least one engine is.
-  bool get textToSpeech => piperTts || qwen3Tts || irodoriTts;
+  bool get textToSpeech => piperTts || irodoriTts;
 
   /// Speech synthesis with the Piper engine.
   final bool piperTts;
 
-  /// Speech synthesis with the Qwen3-TTS engine.
-  final bool qwen3Tts;
-
   /// Speech synthesis with the Irodori-TTS engine.
   final bool irodoriTts;
+
+  /// Whether Irodori-TTS is the engine used until the reader chooses one,
+  /// rather than Piper. Not on iOS: readers there who never chose use Piper,
+  /// and an update must not ask them for a 1.76 GB model.
+  final bool irodoriTtsByDefault;
 
   /// The Irodori-TTS variants offered here.
   final IrodoriLineup irodoriLineup;

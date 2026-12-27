@@ -123,9 +123,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_modelDataDownload => 'モデルデータダウンロード';
 
   @override
-  String get settings_modelDownloadCompleted => 'モデルダウンロード済み';
-
-  @override
   String get settings_retryButton => '再試行';
 
   @override
@@ -185,18 +182,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settings_irodoriNumInferenceSteps =>
       '推論ステップ数 (num_inference_steps)';
-
-  @override
-  String get settings_voiceModelTitle => '音声モデル';
-
-  @override
-  String get settings_voiceModelSmall => '高速 (0.6B)';
-
-  @override
-  String get settings_voiceModelLarge => '高精度 (1.7B)';
-
-  @override
-  String get settings_ttsLanguageLabel => '読み上げ言語';
 
   @override
   String get settings_referenceAudioLabel => 'リファレンス音声ファイル';

@@ -50,8 +50,8 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
-        // qwen3 and Irodori derive their model directories from the library
-        // path; pointing it at the empty temp tree keeps them "not downloaded".
+        // Irodori-TTS derives its model directory from the library path;
+        // pointing it at the empty temp tree keeps it "not downloaded".
         libraryPathProvider.overrideWithValue(p.join(tempDir.path, 'library')),
         piperModelDirProvider.overrideWithValue(piperDir),
         piperDicDirProvider.overrideWithValue(
@@ -153,15 +153,10 @@ void main() {
     });
   });
 
-  group('other engines', () {
-    // qwen3 and Irodori do not bind their markers to a revision yet, so the
-    // check delegates to their existing completeness rules rather than
-    // inventing a stricter one here.
-    test('report needsDownload when their model files are absent', () {
-      expect(
-        readinessFor(TtsEngineType.qwen3),
-        TtsModelReadiness.needsDownload,
-      );
+  group('Irodori-TTS', () {
+    // Irodori-TTS does not bind a marker to a revision, so the check delegates
+    // to its own completeness rule rather than inventing a stricter one here.
+    test('reports needsDownload when its model file is absent', () {
       expect(
         readinessFor(TtsEngineType.irodori),
         TtsModelReadiness.needsDownload,

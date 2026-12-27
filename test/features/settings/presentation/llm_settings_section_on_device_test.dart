@@ -90,7 +90,6 @@ void main() {
           platformCapabilitiesProvider.overrideWithValue(
             PlatformCapabilities(
               piperTts: true,
-              qwen3Tts: true,
               irodoriTts: true,
               ttsAudioExport: true,
               appUpdate: true,
@@ -282,7 +281,6 @@ void main() {
             platformCapabilitiesProvider.overrideWithValue(
               const PlatformCapabilities(
                 piperTts: true,
-                qwen3Tts: true,
                 irodoriTts: true,
                 ttsAudioExport: true,
                 appUpdate: true,
@@ -324,7 +322,6 @@ void main() {
             platformCapabilitiesProvider.overrideWithValue(
               const PlatformCapabilities(
                 piperTts: true,
-                qwen3Tts: true,
                 irodoriTts: true,
                 ttsAudioExport: true,
                 appUpdate: true,
@@ -418,7 +415,6 @@ void main() {
           platformCapabilitiesProvider.overrideWithValue(
             const PlatformCapabilities(
               piperTts: true,
-              qwen3Tts: true,
               irodoriTts: true,
               ttsAudioExport: true,
               appUpdate: true,

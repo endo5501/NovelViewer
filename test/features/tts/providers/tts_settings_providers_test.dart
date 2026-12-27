@@ -8,8 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
-import 'package:novel_viewer/features/tts/data/tts_model_size.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
@@ -30,109 +28,6 @@ void main() {
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
     );
   }
-
-  group('ttsModelSizeProvider', () {
-    test('returns small by default', () {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      expect(container.read(ttsModelSizeProvider), TtsModelSize.small);
-    });
-
-    test('returns persisted value', () async {
-      await prefs.setString('tts_model_size', 'large');
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      expect(container.read(ttsModelSizeProvider), TtsModelSize.large);
-    });
-
-    test('setTtsModelSize persists and updates state', () async {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      await container
-          .read(ttsModelSizeProvider.notifier)
-          .setTtsModelSize(TtsModelSize.large);
-
-      expect(container.read(ttsModelSizeProvider), TtsModelSize.large);
-      expect(prefs.getString('tts_model_size'), 'large');
-    });
-  });
-
-  group('ttsModelDirProvider', () {
-    test('resolves to models/0.6b for small model', () {
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          libraryPathProvider.overrideWithValue('/home/user/NovelViewer'),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      expect(
-        container.read(ttsModelDirProvider),
-        p.join('/home/user', 'models', '0.6b'),
-      );
-    });
-
-    test('resolves to models/1.7b for large model', () async {
-      await prefs.setString('tts_model_size', 'large');
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          libraryPathProvider.overrideWithValue('/home/user/NovelViewer'),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      expect(
-        container.read(ttsModelDirProvider),
-        p.join('/home/user', 'models', '1.7b'),
-      );
-    });
-
-    test('returns empty string when library path is null', () {
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          libraryPathProvider.overrideWithValue(null),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      expect(container.read(ttsModelDirProvider), '');
-    });
-  });
-
-  group('ttsLanguageProvider', () {
-    test('returns ja by default', () {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      expect(container.read(ttsLanguageProvider), TtsLanguage.ja);
-    });
-
-    test('returns persisted value', () async {
-      await prefs.setString('tts_language', 'en');
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      expect(container.read(ttsLanguageProvider), TtsLanguage.en);
-    });
-
-    test('setLanguage persists and updates state', () async {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      await container
-          .read(ttsLanguageProvider.notifier)
-          .setLanguage(TtsLanguage.fr);
-
-      expect(container.read(ttsLanguageProvider), TtsLanguage.fr);
-      expect(prefs.getString('tts_language'), 'fr');
-    });
-  });
 
   group('ttsRefWavPathProvider', () {
     test('initial value is empty string', () {
@@ -163,33 +58,66 @@ void main() {
   });
 
   group('ttsEngineTypeProvider resolves to an engine the platform runs', () {
-    ProviderContainer containerOn({required bool isIOS}) {
+    ProviderContainer containerWith(PlatformCapabilities capabilities) {
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          platformCapabilitiesProvider.overrideWithValue(
-            PlatformCapabilities.forPlatform(isIOS: isIOS, isMacOS: false),
-          ),
+          platformCapabilitiesProvider.overrideWithValue(capabilities),
         ],
       );
       addTearDown(container.dispose);
       return container;
     }
 
-    test('the default engine resolves to Piper on iOS', () {
+    ProviderContainer containerOn({required bool isIOS}) => containerWith(
+      PlatformCapabilities.forPlatform(isIOS: isIOS, isMacOS: false),
+    );
+
+    test('the default engine is Irodori-TTS on the desktop', () {
+      final container = containerOn(isIOS: false);
+
+      expect(container.read(ttsEngineTypeProvider), TtsEngineType.irodori);
+      expect(prefs.getString('tts_engine_type'), isNull);
+    });
+
+    test('the default engine is Piper on iOS', () {
       final container = containerOn(isIOS: true);
 
       expect(container.read(ttsEngineTypeProvider), TtsEngineType.piper);
+      expect(prefs.getString('tts_engine_type'), isNull);
     });
+
+    for (final (isIOS, expected) in [
+      (false, TtsEngineType.irodori),
+      (true, TtsEngineType.piper),
+    ]) {
+      test('a stored choice of the retired engine reads as the default, and '
+          'is not rewritten (isIOS: $isIOS)', () async {
+        await prefs.setString('tts_engine_type', 'qwen3');
+        final container = containerOn(isIOS: isIOS);
+
+        expect(container.read(ttsEngineTypeProvider), expected);
+        expect(prefs.getString('tts_engine_type'), 'qwen3');
+      });
+    }
 
     test(
       'an unsupported persisted engine resolves without being rewritten',
       () async {
-        await prefs.setString('tts_engine_type', 'qwen3');
-        final container = containerOn(isIOS: true);
+        await prefs.setString('tts_engine_type', 'irodori');
+        final container = containerWith(
+          const PlatformCapabilities(
+            piperTts: true,
+            irodoriTts: false,
+            ttsAudioExport: true,
+            appUpdate: true,
+            llmSummary: true,
+            onDeviceLlm: false,
+          ),
+        );
 
         expect(container.read(ttsEngineTypeProvider), TtsEngineType.piper);
-        expect(prefs.getString('tts_engine_type'), 'qwen3');
+        expect(prefs.getString('tts_engine_type'), 'irodori');
       },
     );
 
@@ -220,13 +148,6 @@ void main() {
   });
 
   group('ttsEngineTypeProvider', () {
-    test('returns qwen3 by default', () {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      expect(container.read(ttsEngineTypeProvider), TtsEngineType.qwen3);
-    });
-
     test('returns persisted value', () async {
       await prefs.setString('tts_engine_type', 'piper');
       final container = createContainer();

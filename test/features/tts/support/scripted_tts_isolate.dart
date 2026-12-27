@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
 
 /// A TTS worker that answers every request at once, except where a test asks
 /// for something else: a failing load, a sentence that fails, one that stays
@@ -19,7 +18,11 @@ class ScriptedTtsIsolate implements TtsIsolate {
     this.onLoad,
     this.loadPending = false,
     this.exit,
+    this.sampleRate = 24000,
   });
+
+  /// The rate of the audio it answers with.
+  final int sampleRate;
 
   /// Why the model load fails, or null for one that succeeds.
   String? loadError;
@@ -60,7 +63,7 @@ class ScriptedTtsIsolate implements TtsIsolate {
 
   /// Fails the pending sentence.
   void fail(String? reason) => _answer(
-    SynthesisResultResponse(audio: null, sampleRate: 24000, error: reason),
+    SynthesisResultResponse(audio: null, sampleRate: sampleRate, error: reason),
   );
 
   /// Answers the pending load.
@@ -70,7 +73,7 @@ class ScriptedTtsIsolate implements TtsIsolate {
   void succeed() => _answer(
     SynthesisResultResponse(
       audio: Float32List.fromList([0.1, 0.2, 0.3]),
-      sampleRate: 24000,
+      sampleRate: sampleRate,
     ),
   );
 
@@ -86,14 +89,12 @@ class ScriptedTtsIsolate implements TtsIsolate {
   @override
   void loadModel(
     String modelDir, {
-    TtsEngineType engineType = TtsEngineType.qwen3,
+    required TtsEngineType engineType,
     int nThreads = 4,
-    int languageId = TtsLanguage.defaultLanguageId,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    String? embeddingCacheDir,
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
@@ -132,7 +133,7 @@ class ScriptedTtsIsolate implements TtsIsolate {
     _answer(
       SynthesisResultResponse(
         audio: Float32List.fromList([0.1, 0.2, 0.3]),
-        sampleRate: 24000,
+        sampleRate: sampleRate,
       ),
     );
   }

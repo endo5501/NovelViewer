@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 
 /// Fake abort handle that records lifecycle calls, so the F111 handle behaviour
@@ -27,48 +26,37 @@ class _FakeAbortHandle implements TtsAbortHandle {
 
 /// Factory that hands out per-engine-family [_FakeAbortHandle]s and records how
 /// many handles were created across a session. Mirrors the production design:
-/// one handle for the qwen3 family and one for the audiocpp (irodori) family,
+/// one handle for the speech.cpp family and one for the audio.cpp family,
 /// each with its own fixed address; piper has none.
 class _FakeAbortHandleFactory {
-  final int qwen3Address = 0x1234;
+  final int speechCppAddress = 0x1234;
   final int audiocppAddress = 0x5678;
 
   final List<_FakeAbortHandle> created = [];
 
   Map<TtsAbortFamily, TtsAbortHandle> create() {
-    final qwen3 = _FakeAbortHandle(qwen3Address);
+    final speechCpp = _FakeAbortHandle(speechCppAddress);
     final audiocpp = _FakeAbortHandle(audiocppAddress);
     created
-      ..add(qwen3)
+      ..add(speechCpp)
       ..add(audiocpp);
-    return {TtsAbortFamily.qwen3: qwen3, TtsAbortFamily.audioCpp: audiocpp};
+    return {
+      TtsAbortFamily.speechCpp: speechCpp,
+      TtsAbortFamily.audioCpp: audiocpp,
+    };
   }
 }
 
 void main() {
   group('TtsIsolateMessage', () {
     test('LoadModelMessage holds model directory and thread count', () {
-      final msg = LoadModelMessage(modelDir: '/path/to/models', nThreads: 8);
-      expect(msg.modelDir, '/path/to/models');
-      expect(msg.nThreads, 8);
-    });
-
-    test('LoadModelMessage holds languageId with explicit value', () {
       final msg = LoadModelMessage(
         modelDir: '/path/to/models',
-        languageId: 2050,
+        engineType: TtsEngineType.irodori,
+        nThreads: 8,
       );
-      expect(msg.languageId, 2050);
-    });
-
-    test('LoadModelMessage defaults languageId to Japanese', () {
-      final msg = LoadModelMessage(modelDir: '/path/to/models');
-      expect(msg.languageId, TtsLanguage.ja.languageId);
-    });
-
-    test('LoadModelMessage defaults engineType to qwen3', () {
-      final msg = LoadModelMessage(modelDir: '/path/to/models');
-      expect(msg.engineType, TtsEngineType.qwen3);
+      expect(msg.modelDir, '/path/to/models');
+      expect(msg.nThreads, 8);
     });
 
     test('LoadModelMessage holds piper engine type and params', () {
@@ -232,10 +220,6 @@ void main() {
   group('abortFamilyFor', () {
     test('names the library that reads the engine\'s abort handle', () {
       expect(
-        abortFamilyFor(TtsEngineType.qwen3, IrodoriRuntime.audioCpp),
-        TtsAbortFamily.qwen3,
-      );
-      expect(
         abortFamilyFor(TtsEngineType.irodori, IrodoriRuntime.audioCpp),
         TtsAbortFamily.audioCpp,
       );
@@ -253,12 +237,16 @@ void main() {
   group('LoadModelMessage', () {
     test('carries the Irodori runtime, audio.cpp by default', () {
       expect(
-        LoadModelMessage(modelDir: '/m').irodoriRuntime,
+        LoadModelMessage(
+          modelDir: '/m',
+          engineType: TtsEngineType.irodori,
+        ).irodoriRuntime,
         IrodoriRuntime.audioCpp,
       );
       expect(
         LoadModelMessage(
           modelDir: '/m',
+          engineType: TtsEngineType.irodori,
           irodoriRuntime: IrodoriRuntime.speechCpp,
         ).irodoriRuntime,
         IrodoriRuntime.speechCpp,
@@ -268,18 +256,25 @@ void main() {
 
   group('LoadModelMessage - Irodori variant traits', () {
     test('carries no guidance by default', () {
-      final msg = LoadModelMessage(modelDir: '/m');
+      final msg = LoadModelMessage(
+        modelDir: '/m',
+        engineType: TtsEngineType.irodori,
+      );
       expect(msg.irodoriAcceptsGuidance, isFalse);
     });
 
     test('carries no codec decoder by default', () {
-      final msg = LoadModelMessage(modelDir: '/m');
+      final msg = LoadModelMessage(
+        modelDir: '/m',
+        engineType: TtsEngineType.irodori,
+      );
       expect(msg.irodoriCodecDecoder, isNull);
     });
 
     test('carries the traits it is given', () {
       final msg = LoadModelMessage(
         modelDir: '/m',
+        engineType: TtsEngineType.irodori,
         irodoriAcceptsGuidance: true,
         irodoriCodecDecoder: 'w768-48k',
       );
@@ -355,58 +350,67 @@ void main() {
 
         await iso.spawn();
 
-        // One handle per engine family (qwen3 + audiocpp/irodori); piper has none.
+        // One handle per engine family (speech.cpp + audio.cpp); piper has none.
         expect(factory.created, hasLength(2));
         expect(
-          iso.debugAbortHandleAddressFor(TtsAbortFamily.qwen3),
-          factory.qwen3Address,
+          iso.debugAbortHandleAddressFor(TtsAbortFamily.speechCpp),
+          factory.speechCppAddress,
         );
         expect(
           iso.debugAbortHandleAddressFor(TtsAbortFamily.audioCpp),
           factory.audiocppAddress,
-        );
-        expect(
-          iso.debugAbortHandleAddressFor(TtsAbortFamily.speechCpp),
-          isNull,
         );
 
         await iso.dispose();
       },
     );
 
-    test('qwen3 abort target address is stable across model reloads', () async {
-      final factory = _FakeAbortHandleFactory();
-      final iso = TtsIsolate(abortHandleFactory: factory.create);
-      await iso.spawn();
+    test(
+      'the speech.cpp abort target address is stable across model reloads',
+      () async {
+        final factory = _FakeAbortHandleFactory();
+        final iso = TtsIsolate(abortHandleFactory: factory.create);
+        await iso.spawn();
 
-      final addrBefore = iso.debugAbortHandleAddressFor(TtsAbortFamily.qwen3);
+        final addrBefore = iso.debugAbortHandleAddressFor(
+          TtsAbortFamily.speechCpp,
+        );
 
-      // Reload / switch models several times. The worker will fail to load
-      // (no native library in tests) but that is irrelevant: the abort target
-      // for a given engine family must not depend on any per-context address.
-      iso.loadModel('/nonexistent/model-a');
-      iso.loadModel('/nonexistent/model-b', engineType: TtsEngineType.piper);
-      iso.loadModel('/nonexistent/model-c');
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+        // Reload / switch models several times. The worker will fail to load
+        // (no native library in tests) but that is irrelevant: the abort target
+        // for a given engine family must not depend on any per-context address.
+        iso.loadModel(
+          '/nonexistent/model-a',
+          engineType: TtsEngineType.irodori,
+        );
+        iso.loadModel('/nonexistent/model-b', engineType: TtsEngineType.piper);
+        iso.loadModel(
+          '/nonexistent/model-c',
+          engineType: TtsEngineType.irodori,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
 
-      final addrAfter = iso.debugAbortHandleAddressFor(TtsAbortFamily.qwen3);
+        final addrAfter = iso.debugAbortHandleAddressFor(
+          TtsAbortFamily.speechCpp,
+        );
 
-      expect(addrBefore, isNotNull);
-      expect(addrAfter, addrBefore, reason: 'handle address must be stable');
-      expect(
-        factory.created,
-        hasLength(2),
-        reason: 'reloads must not create new handles',
-      );
+        expect(addrBefore, isNotNull);
+        expect(addrAfter, addrBefore, reason: 'handle address must be stable');
+        expect(
+          factory.created,
+          hasLength(2),
+          reason: 'reloads must not create new handles',
+        );
 
-      iso.abort();
-      // abort() sets ALL live handles (harmless for the inactive engine).
-      for (final handle in factory.created) {
-        expect(handle.abortCount, 1);
-      }
+        iso.abort();
+        // abort() sets ALL live handles (harmless for the inactive engine).
+        for (final handle in factory.created) {
+          expect(handle.abortCount, 1);
+        }
 
-      await iso.dispose();
-    });
+        await iso.dispose();
+      },
+    );
 
     test(
       'irodori abort target address is stable across an irodori reload',
@@ -419,15 +423,18 @@ void main() {
           TtsAbortFamily.audioCpp,
         );
 
-        // Switch between engines including the third (irodori) branch. The
+        // Switch between engines including the irodori branch. The
         // worker fails to load (no native library in tests) but the abort
         // target must stay stable and no new handle may be created.
-        iso.loadModel('/nonexistent/qwen3');
+        iso.loadModel('/nonexistent/piper', engineType: TtsEngineType.piper);
         iso.loadModel(
           '/nonexistent/irodori',
           engineType: TtsEngineType.irodori,
         );
-        iso.loadModel('/nonexistent/qwen3-again');
+        iso.loadModel(
+          '/nonexistent/piper-again',
+          engineType: TtsEngineType.piper,
+        );
         await Future<void>.delayed(const Duration(milliseconds: 50));
 
         expect(

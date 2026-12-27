@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:logging/logging.dart';
 import 'irodori_model_variant.dart';
-import 'package:path/path.dart' as p;
 
 import 'audiocpp_native_bindings.dart';
 import 'irodori_synthesis_engine.dart';
@@ -15,11 +14,8 @@ import 'mp3_decoder.dart';
 import 'mp3_reference_converter.dart';
 import 'piper_tts_engine.dart';
 import 'speech_cpp_irodori_engine.dart';
-import 'tts_engine.dart';
 import 'tts_synthesis_result.dart';
 import 'tts_engine_type.dart';
-import 'tts_language.dart';
-import 'tts_native_bindings.dart';
 
 final _log = Logger('tts.isolate');
 
@@ -43,9 +39,6 @@ abstract class TtsAbortHandle {
 /// more than one of them: Irodori-TTS runs on audio.cpp on the desktop and on
 /// speech.cpp on iOS.
 enum TtsAbortFamily {
-  /// qwen3_tts_ffi, read by Qwen3-TTS.
-  qwen3,
-
   /// audiocpp_ffi, read by Irodori-TTS on audio.cpp.
   audioCpp,
 
@@ -72,7 +65,6 @@ TtsAbortFamily? abortFamilyFor(
   TtsEngineType engineType,
   IrodoriRuntime runtime,
 ) => switch (engineType) {
-  TtsEngineType.qwen3 => TtsAbortFamily.qwen3,
   TtsEngineType.irodori => switch (runtime) {
     IrodoriRuntime.audioCpp => TtsAbortFamily.audioCpp,
     IrodoriRuntime.speechCpp => TtsAbortFamily.speechCpp,
@@ -176,14 +168,6 @@ TtsAbortHandle? _openNativeAbortHandle<B>({
 Map<TtsAbortFamily, TtsAbortHandle> _defaultAbortHandleFactory() {
   final handles = <TtsAbortFamily, TtsAbortHandle>{};
 
-  final qwen3 = _openNativeAbortHandle<TtsNativeBindings>(
-    open: TtsNativeBindings.open,
-    createOf: (b) => b.createAbortHandle(),
-    abortOf: (b) => b.abort,
-    freeOf: (b) => b.freeAbortHandle,
-  );
-  if (qwen3 != null) handles[TtsAbortFamily.qwen3] = qwen3;
-
   final audiocpp = _openNativeAbortHandle<AudiocppNativeBindings>(
     open: AudiocppNativeBindings.open,
     createOf: (b) => b.createAbortHandle(),
@@ -194,13 +178,6 @@ Map<TtsAbortFamily, TtsAbortHandle> _defaultAbortHandleFactory() {
 
   handles[TtsAbortFamily.speechCpp] = SpeechCppAbortHandle.allocate();
 
-  if (!handles.containsKey(TtsAbortFamily.qwen3) &&
-      !handles.containsKey(TtsAbortFamily.audioCpp)) {
-    _log.warning(
-      'no qwen3 or audio.cpp library available; their abort is '
-      'disabled',
-    );
-  }
   return handles;
 }
 
@@ -211,14 +188,12 @@ sealed class TtsIsolateMessage {}
 class LoadModelMessage extends TtsIsolateMessage {
   LoadModelMessage({
     required this.modelDir,
-    this.engineType = TtsEngineType.qwen3,
+    required this.engineType,
     this.nThreads = 4,
-    this.languageId = TtsLanguage.defaultLanguageId,
     this.dicDir,
     this.lengthScale,
     this.noiseScale,
     this.noiseW,
-    this.embeddingCacheDir,
     this.abortHandleAddress = 0,
     this.durationCorrection = false,
     this.irodoriRuntime = IrodoriRuntime.audioCpp,
@@ -229,7 +204,6 @@ class LoadModelMessage extends TtsIsolateMessage {
   final String modelDir;
   final TtsEngineType engineType;
   final int nThreads;
-  final int languageId;
   // Native address of the abort handle for THIS engine family (0 = none):
   // the qwen3 handle for qwen3, the audiocpp handle for irodori, 0 for piper.
   // Wired into the engine's native init so the abort flag is checked during
@@ -241,7 +215,6 @@ class LoadModelMessage extends TtsIsolateMessage {
   final double? lengthScale;
   final double? noiseScale;
   final double? noiseW;
-  final String? embeddingCacheDir;
   // Irodori-specific: whether captioned synthesis on this model asks the
   // engine to bound the generated length. A property of the model variant, so
   // it travels with the load rather than with each synthesis request.
@@ -476,14 +449,12 @@ class TtsIsolate {
 
   void loadModel(
     String modelDir, {
-    TtsEngineType engineType = TtsEngineType.qwen3,
+    required TtsEngineType engineType,
     int nThreads = 4,
-    int languageId = TtsLanguage.defaultLanguageId,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    String? embeddingCacheDir,
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
@@ -496,12 +467,10 @@ class TtsIsolate {
         modelDir: modelDir,
         engineType: engineType,
         nThreads: nThreads,
-        languageId: languageId,
         dicDir: dicDir,
         lengthScale: lengthScale,
         noiseScale: noiseScale,
         noiseW: noiseW,
-        embeddingCacheDir: embeddingCacheDir,
         durationCorrection: durationCorrection,
         irodoriRuntime: irodoriRuntime,
         referenceTempDir: referenceTempDir,
@@ -613,16 +582,12 @@ class TtsIsolate {
     final receivePort = ReceivePort();
     mainSendPort.send(receivePort.sendPort);
 
-    TtsEngine? qwen3Engine;
     PiperTtsEngine? piperEngine;
     IrodoriSynthesisEngine? irodoriEngine;
     TtsEngineType? activeEngineType;
-    String? embeddingCacheDir;
 
     bool isEngineLoaded() {
       switch (activeEngineType) {
-        case TtsEngineType.qwen3:
-          return qwen3Engine?.isLoaded ?? false;
         case TtsEngineType.piper:
           return piperEngine?.isLoaded ?? false;
         case TtsEngineType.irodori:
@@ -636,17 +601,6 @@ class TtsIsolate {
       final text = message.text;
       final refWavPath = message.refWavPath;
       switch (activeEngineType!) {
-        case TtsEngineType.qwen3:
-          if (refWavPath != null && embeddingCacheDir != null) {
-            return qwen3Engine!.synthesizeWithVoiceCached(
-              text,
-              refWavPath,
-              embeddingCacheDir: embeddingCacheDir!,
-            );
-          }
-          return refWavPath != null
-              ? qwen3Engine!.synthesizeWithVoice(text, refWavPath)
-              : qwen3Engine!.synthesize(text);
         case TtsEngineType.piper:
           return piperEngine!.synthesize(text);
         case TtsEngineType.irodori:
@@ -669,8 +623,6 @@ class TtsIsolate {
     }
 
     void disposeEngines() {
-      qwen3Engine?.dispose();
-      qwen3Engine = null;
       piperEngine?.dispose();
       piperEngine = null;
       irodoriEngine?.dispose();
@@ -684,18 +636,6 @@ class TtsIsolate {
           disposeEngines();
 
           switch (message.engineType) {
-            case TtsEngineType.qwen3:
-              final next = TtsEngine.open();
-              next.loadModel(
-                message.modelDir,
-                nThreads: message.nThreads,
-                abortHandle: Pointer<Void>.fromAddress(
-                  message.abortHandleAddress,
-                ),
-              );
-              next.setLanguage(message.languageId);
-              qwen3Engine = next;
-
             case TtsEngineType.piper:
               final next = PiperTtsEngine.open();
               next.loadModel(message.modelDir, dicDir: message.dicDir ?? '');
@@ -747,16 +687,6 @@ class TtsIsolate {
           }
 
           activeEngineType = message.engineType;
-          // Include model dir basename in cache path to prevent cross-model
-          // cache contamination (e.g. 0.6b vs 1.7b produce different sizes).
-          if (message.embeddingCacheDir != null) {
-            embeddingCacheDir = p.join(
-              message.embeddingCacheDir!,
-              p.basename(message.modelDir),
-            );
-          } else {
-            embeddingCacheDir = null;
-          }
           mainSendPort.send(ModelLoadedResponse(success: true));
         } catch (e) {
           disposeEngines();
@@ -777,7 +707,6 @@ class TtsIsolate {
             return;
           }
 
-          qwen3Engine?.resetAbort();
           irodoriEngine?.resetAbort();
           final result = doSynthesize(message);
 

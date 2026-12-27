@@ -11,7 +11,7 @@ import 'package:novel_viewer/features/tts_drive_transfer/data/segment_mp3_codec.
 import 'package:path/path.dart' as p;
 
 /// Round-trips audio through the LAME library the app ships, at the sample
-/// rates the engines produce (Piper 22050, Qwen3 24000, Irodori 48000), to fix
+/// rates the engines produce (Piper 22050, the retired Qwen3-TTS 24000, Irodori 48000), to fix
 /// the delay a decode drops (design D4). Runs where that library has been
 /// built: `scripts/build_lame_macos.sh` on macOS,
 /// `scripts/build_lame_windows.bat` on Windows.

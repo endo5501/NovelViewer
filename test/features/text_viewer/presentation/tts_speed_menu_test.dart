@@ -46,7 +46,6 @@ void main() {
           libraryPathProvider.overrideWithValue('/tmp/test/NovelViewer'),
           fileContentProvider.overrideWith((ref) async => 'テスト小説の内容です。' * 200),
           ttsSupportedProvider.overrideWithValue(true),
-          ttsModelDirProvider.overrideWithValue('/fake/model'),
           ttsAudioStateProvider.overrideWith((ref, _) async => audio),
         ],
         child: MaterialApp(

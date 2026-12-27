@@ -98,17 +98,6 @@ void main() {
   });
 
   group('captionFromMemo - other engines unchanged', () {
-    test('Qwen3 never uses the memo as a caption', () {
-      const config = Qwen3EngineConfig(
-        modelDir: '/models/qwen3',
-        sampleRate: 24000,
-        languageId: 2058,
-        refWavPath: '/voice/narrator.wav',
-        embeddingCacheDir: '/cache',
-      );
-      expect(TtsEngineConfig.captionFromMemo(config, '怒って叫んでいる'), isNull);
-    });
-
     test('Piper never uses the memo as a caption', () {
       const config = PiperEngineConfig(
         modelDir: '/models/piper/model.onnx',

@@ -5,13 +5,12 @@ import 'package:ffi/ffi.dart';
 
 import 'audiocpp_native_bindings.dart';
 import 'irodori_synthesis_engine.dart';
-import 'tts_engine.dart';
 import 'tts_synthesis_result.dart';
 
 /// Dart wrapper around the `audiocpp_ffi` native library, exposing the
 /// Irodori-TTS-600M-v3-VoiceDesign engine (voice cloning x caption).
 ///
-/// Mirrors the qwen3 [TtsEngine]'s abort-handle lifecycle: the handle is
+/// The abort handle is
 /// created and owned by the caller (typically `TtsIsolate`), wired into the
 /// native context at load time, and never freed here. `abort()` /
 /// `resetAbort()` only ever touch the handle, so they remain safe to call

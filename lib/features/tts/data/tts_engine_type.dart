@@ -1,5 +1,4 @@
 enum TtsEngineType {
-  qwen3(label: 'Qwen3-TTS', usesReferenceVoice: true),
   piper(label: 'Piper', usesReferenceVoice: false),
   irodori(label: 'Irodori-TTS', usesReferenceVoice: true);
 

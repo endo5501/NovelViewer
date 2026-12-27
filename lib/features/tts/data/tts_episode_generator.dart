@@ -235,8 +235,8 @@ class TtsEpisodeGenerator {
     await beforeWork?.call();
     if (_cancelled) return const TtsGenerationCancelled();
 
-    // For Irodori, the segment's memo becomes the caption (design D8); for
-    // qwen3/piper captionFromMemo returns null so the memo never affects
+    // For Irodori, the segment's memo becomes the caption (design D8). For
+    // Piper, captionFromMemo returns null so the memo never affects
     // synthesis.
     final irodoriParams = config.irodoriSynthesisParams;
     final result = await session.synthesize(

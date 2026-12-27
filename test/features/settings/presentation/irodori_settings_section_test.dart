@@ -148,13 +148,10 @@ void main() {
   }
 
   group('Engine selector', () {
-    testWidgets('shows three segments: Qwen3-TTS, Piper, Irodori-TTS', (
-      tester,
-    ) async {
+    testWidgets('shows two segments: Irodori-TTS, Piper', (tester) async {
       await openTtsTab(tester);
 
       expect(find.byType(SegmentedButton<TtsEngineType>), findsOneWidget);
-      expect(find.text('Qwen3-TTS'), findsOneWidget);
       expect(find.text('Piper'), findsOneWidget);
       expect(find.text('Irodori-TTS'), findsOneWidget);
     });
@@ -175,7 +172,7 @@ void main() {
   group('Section visibility', () {
     testWidgets(
       'selecting Irodori shows IrodoriSettingsSection and voice reference, '
-      'hides qwen3/piper settings',
+      'hides piper settings',
       (tester) async {
         final l10n = await selectIrodoriEngine(tester);
 
@@ -193,12 +190,8 @@ void main() {
           find.textContaining(l10n.settings_irodoriNumInferenceSteps),
           findsOneWidget,
         );
-        // Shared voice reference selector is shown (same as qwen3).
+        // Shared voice reference selector is shown.
         expect(find.text(l10n.settings_referenceAudioLabel), findsOneWidget);
-
-        // qwen3-specific settings are hidden.
-        expect(find.text(l10n.settings_ttsLanguageLabel), findsNothing);
-        expect(find.text(l10n.settings_voiceModelTitle), findsNothing);
 
         // piper-specific settings are hidden.
         expect(
@@ -213,9 +206,9 @@ void main() {
       },
     );
 
-    testWidgets('selecting qwen3 hides Irodori settings', (tester) async {
+    testWidgets('selecting Piper hides Irodori settings', (tester) async {
       final l10n = await selectIrodoriEngine(tester);
-      await tester.tap(find.text('Qwen3-TTS'));
+      await tester.tap(find.text('Piper'));
       await tester.pumpAndSettle();
 
       expect(

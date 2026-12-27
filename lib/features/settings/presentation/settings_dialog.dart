@@ -6,7 +6,6 @@ import 'package:novel_viewer/features/settings/presentation/sections/general_set
 import 'package:novel_viewer/features/settings/presentation/sections/irodori_settings_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/llm_settings_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/piper_settings_section.dart';
-import 'package:novel_viewer/features/settings/presentation/sections/qwen3_settings_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/tts_engine_selector.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/tts_playback_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/voice_reference_section.dart';
@@ -127,7 +126,7 @@ class _TtsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final engineType = ref.watch(ttsEngineTypeProvider);
     // A selector with one segment offers no choice: where the platform runs a
-    // single engine (Piper on iOS) its settings are shown directly.
+    // single engine, its settings are shown directly.
     final engines = ref.watch(supportedTtsEnginesProvider);
     return SingleChildScrollView(
       child: Column(
@@ -138,16 +137,6 @@ class _TtsTab extends ConsumerWidget {
           if (engines.length > 1) ...[
             TtsEngineSelector(engines: engines),
             const SizedBox(height: 16),
-          ],
-          if (engineType == TtsEngineType.qwen3) ...[
-            const Qwen3SettingsSection(),
-            const SizedBox(height: 16),
-            const Divider(),
-            const SizedBox(height: 8),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: VoiceReferenceSection(),
-            ),
           ],
           if (engineType == TtsEngineType.piper) const PiperSettingsSection(),
           if (engineType == TtsEngineType.irodori) ...[

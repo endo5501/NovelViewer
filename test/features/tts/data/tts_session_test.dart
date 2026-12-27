@@ -9,7 +9,6 @@ import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_spec_installer.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
 import 'package:novel_viewer/features/tts/data/tts_session.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 
@@ -17,12 +16,10 @@ class _LoadModelCall {
   _LoadModelCall({
     required this.modelDir,
     required this.engineType,
-    required this.languageId,
     this.dicDir,
     this.lengthScale,
     this.noiseScale,
     this.noiseW,
-    this.embeddingCacheDir,
     this.durationCorrection = false,
     this.irodoriRuntime = IrodoriRuntime.audioCpp,
     this.referenceTempDir,
@@ -31,12 +28,10 @@ class _LoadModelCall {
   });
   final String modelDir;
   final TtsEngineType engineType;
-  final int languageId;
   final String? dicDir;
   final double? lengthScale;
   final double? noiseScale;
   final double? noiseW;
-  final String? embeddingCacheDir;
   final bool durationCorrection;
   final IrodoriRuntime irodoriRuntime;
   final String? referenceTempDir;
@@ -93,14 +88,12 @@ class _FakeTtsIsolate implements TtsIsolate {
   @override
   void loadModel(
     String modelDir, {
-    TtsEngineType engineType = TtsEngineType.qwen3,
+    required TtsEngineType engineType,
     int nThreads = 4,
-    int languageId = TtsLanguage.defaultLanguageId,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    String? embeddingCacheDir,
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
@@ -111,12 +104,10 @@ class _FakeTtsIsolate implements TtsIsolate {
       _LoadModelCall(
         modelDir: modelDir,
         engineType: engineType,
-        languageId: languageId,
         dicDir: dicDir,
         lengthScale: lengthScale,
         noiseScale: noiseScale,
         noiseW: noiseW,
-        embeddingCacheDir: embeddingCacheDir,
         durationCorrection: durationCorrection,
         irodoriRuntime: irodoriRuntime,
         referenceTempDir: referenceTempDir,
@@ -211,22 +202,6 @@ class _FakeTtsIsolate implements TtsIsolate {
 
 void main() {
   group('TtsSession', () {
-    test('ensureModelLoaded sends loadModel for qwen3 config', () async {
-      final isolate = _FakeTtsIsolate();
-      final session = TtsSession(isolate: isolate);
-
-      await session.ensureModelLoaded(_qwen3());
-
-      expect(isolate.spawned, isTrue);
-      expect(isolate.loadModelCalls, hasLength(1));
-      final call = isolate.loadModelCalls.first;
-      expect(call.engineType, TtsEngineType.qwen3);
-      expect(call.modelDir, '/q/m');
-      expect(call.languageId, 2058);
-      expect(call.embeddingCacheDir, '/cache');
-      await session.dispose();
-    });
-
     test(
       'ensureModelLoaded sends piper params when piper config is given',
       () async {
@@ -251,7 +226,7 @@ void main() {
       final isolate = _FakeTtsIsolate();
       final session = TtsSession(isolate: isolate);
 
-      final config = _qwen3();
+      final config = _irodori();
       await session.ensureModelLoaded(config);
       await session.ensureModelLoaded(config);
 
@@ -259,44 +234,13 @@ void main() {
       await session.dispose();
     });
 
-    test(
-      'two distinct-but-equivalent Qwen3 configs reuse the loaded model',
-      () async {
-        final isolate = _FakeTtsIsolate();
-        final session = TtsSession(isolate: isolate);
-
-        // Same modelDir/languageId — only refWavPath (synthesis-time) differs.
-        const a = Qwen3EngineConfig(
-          modelDir: '/q/m',
-          sampleRate: 24000,
-          languageId: 2058,
-          refWavPath: '/voice/a.wav',
-        );
-        const b = Qwen3EngineConfig(
-          modelDir: '/q/m',
-          sampleRate: 24000,
-          languageId: 2058,
-          refWavPath: '/voice/b.wav',
-        );
-
-        await session.ensureModelLoaded(a);
-        await session.ensureModelLoaded(b);
-
-        expect(
-          isolate.loadModelCalls,
-          hasLength(1),
-          reason: 'changing only synthesis-time fields must not trigger reload',
-        );
-        await session.dispose();
-      },
-    );
-
     test('ensureModelLoaded sends loadModel for irodori config', () async {
       final isolate = _FakeTtsIsolate();
       final session = TtsSession(isolate: isolate);
 
       await session.ensureModelLoaded(_irodori());
 
+      expect(isolate.spawned, isTrue);
       expect(isolate.loadModelCalls, hasLength(1));
       final call = isolate.loadModelCalls.first;
       expect(call.engineType, TtsEngineType.irodori);
@@ -440,7 +384,6 @@ void main() {
         await session.ensureModelLoaded(_irodori());
         expect(installer.installedIn, ['/i/m']);
 
-        await session.ensureModelLoaded(_qwen3());
         await session.ensureModelLoaded(_piper());
         expect(installer.installedIn, [
           '/i/m',
@@ -582,7 +525,7 @@ void main() {
     test('synthesize resolves with audio result on happy path', () async {
       final isolate = _FakeTtsIsolate();
       final session = TtsSession(isolate: isolate);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
 
       final result = await session.synthesize(text: 'こんにちは');
       expect(result, isNotNull);
@@ -597,7 +540,7 @@ void main() {
         final isolate = _FakeTtsIsolate();
         isolate.synthesizeGate = Completer<void>();
         final session = TtsSession(isolate: isolate);
-        await session.ensureModelLoaded(_qwen3());
+        await session.ensureModelLoaded(_irodori());
 
         final synthesisFuture = session.synthesize(text: 'pending');
         // Let event loop process so synthesize is sent
@@ -617,7 +560,7 @@ void main() {
       final isolate = _FakeTtsIsolate()..blockModelLoad = true;
       final session = TtsSession(isolate: isolate);
 
-      final loading = session.ensureModelLoaded(_qwen3());
+      final loading = session.ensureModelLoaded(_irodori());
       await Future.delayed(Duration.zero);
       isolate.emitModelLoaded(
         success: false,
@@ -636,7 +579,7 @@ void main() {
       final isolate = _FakeTtsIsolate()..blockModelLoad = true;
       final session = TtsSession(isolate: isolate);
 
-      final loading = session.ensureModelLoaded(_qwen3());
+      final loading = session.ensureModelLoaded(_irodori());
       await Future.delayed(Duration.zero);
       isolate.emitWorkerDied('worker crashed: dlopen');
 
@@ -648,13 +591,13 @@ void main() {
     test('a load after the worker died still says why', () async {
       final isolate = _FakeTtsIsolate();
       final session = TtsSession(isolate: isolate);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
       isolate.emitWorkerDied('worker crashed: dlopen');
       await Future.delayed(Duration.zero);
 
       // A different config forces a reload, which takes the fast path.
       expect(
-        await session.ensureModelLoaded(_qwen3(modelDir: '/other')),
+        await session.ensureModelLoaded(_irodori(modelDir: '/other')),
         isFalse,
       );
       expect(session.lastModelLoadError, contains('worker crashed: dlopen'));
@@ -668,7 +611,7 @@ void main() {
         modelLoadTimeout: const Duration(milliseconds: 50),
       );
 
-      expect(await session.ensureModelLoaded(_qwen3()), isFalse);
+      expect(await session.ensureModelLoaded(_irodori()), isFalse);
       expect(session.lastModelLoadError, contains('timed out'));
       await session.dispose();
     });
@@ -677,14 +620,14 @@ void main() {
       final isolate = _FakeTtsIsolate()..blockModelLoad = true;
       final session = TtsSession(isolate: isolate);
 
-      final failing = session.ensureModelLoaded(_qwen3());
+      final failing = session.ensureModelLoaded(_irodori());
       await Future.delayed(Duration.zero);
       isolate.emitModelLoaded(success: false, error: 'missing library');
       await failing;
       expect(session.lastModelLoadError, isNotNull);
 
       isolate.blockModelLoad = false;
-      expect(await session.ensureModelLoaded(_qwen3()), isTrue);
+      expect(await session.ensureModelLoaded(_irodori()), isTrue);
       expect(session.lastModelLoadError, isNull);
       await session.dispose();
     });
@@ -693,7 +636,7 @@ void main() {
       final isolate = _FakeTtsIsolate();
       isolate.autoSucceedSynthesis = false;
       final session = TtsSession(isolate: isolate);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
 
       final synthesisFuture = session.synthesize(text: 'bad ref');
       await Future.delayed(Duration.zero);
@@ -712,7 +655,7 @@ void main() {
       final isolate = _FakeTtsIsolate();
       isolate.autoSucceedSynthesis = false;
       final session = TtsSession(isolate: isolate);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
 
       final synthesisFuture = session.synthesize(text: 'pending');
       await Future.delayed(Duration.zero);
@@ -729,7 +672,7 @@ void main() {
       final isolate = _FakeTtsIsolate();
       isolate.autoSucceedSynthesis = false;
       final session = TtsSession(isolate: isolate);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
 
       final failing = session.synthesize(text: 'bad ref');
       await Future.delayed(Duration.zero);
@@ -751,7 +694,7 @@ void main() {
         final isolate = _FakeTtsIsolate();
         isolate.autoSucceedSynthesis = false;
         final session = TtsSession(isolate: isolate);
-        await session.ensureModelLoaded(_qwen3());
+        await session.ensureModelLoaded(_irodori());
 
         final failing = session.synthesize(text: 'bad ref');
         await Future.delayed(Duration.zero);
@@ -779,7 +722,7 @@ void main() {
       final isolate = _FakeTtsIsolate();
       isolate.autoSucceedSynthesis = false;
       final session = TtsSession(isolate: isolate);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
 
       final synthesisFuture = session.synthesize(text: 'silent failure');
       await Future.delayed(Duration.zero);
@@ -793,7 +736,7 @@ void main() {
     test('dispose tears down subscription and isolate', () async {
       final isolate = _FakeTtsIsolate();
       final session = TtsSession(isolate: isolate);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
       await session.dispose();
 
       expect(isolate.disposed, isTrue);
@@ -804,7 +747,7 @@ void main() {
       final session = TtsSession(isolate: isolate);
       await session.dispose();
 
-      expect(() => session.ensureModelLoaded(_qwen3()), throwsStateError);
+      expect(() => session.ensureModelLoaded(_irodori()), throwsStateError);
     });
 
     test('ensureModelLoaded logs a WARNING carrying the native error string '
@@ -819,7 +762,7 @@ void main() {
 
       try {
         isolate.blockModelLoad = true;
-        final loadFuture = session.ensureModelLoaded(_qwen3());
+        final loadFuture = session.ensureModelLoaded(_irodori());
         await Future.delayed(Duration.zero);
         isolate.emitModelLoaded(success: false, error: 'model file not found');
         final result = await loadFuture;
@@ -846,7 +789,7 @@ void main() {
       isolate.autoSucceedSynthesis = false;
       final logger = Logger('tts.session.test.synth');
       final session = TtsSession(isolate: isolate, logger: logger);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
 
       final records = <LogRecord>[];
       Logger.root.level = Level.ALL;
@@ -884,7 +827,7 @@ void main() {
       final sub = Logger.root.onRecord.listen(records.add);
 
       try {
-        await session.ensureModelLoaded(_qwen3());
+        await session.ensureModelLoaded(_irodori());
         final result = await session.synthesize(text: 'こんにちは');
         expect(result, isNotNull);
 
@@ -908,7 +851,7 @@ void main() {
       isolate.autoSucceedSynthesis = false; // never replies on its own
       final logger = Logger('tts.session.test.death.synth');
       final session = TtsSession(isolate: isolate, logger: logger);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
 
       final records = <LogRecord>[];
       Logger.root.level = Level.ALL;
@@ -955,7 +898,7 @@ void main() {
       final sub = Logger.root.onRecord.listen(records.add);
 
       try {
-        final loadFuture = session.ensureModelLoaded(_qwen3());
+        final loadFuture = session.ensureModelLoaded(_irodori());
         await Future.delayed(Duration.zero);
         expect(isolate.loadModelCalls, hasLength(1));
 
@@ -999,7 +942,7 @@ void main() {
       final sub = Logger.root.onRecord.listen(records.add);
 
       try {
-        final result = await session.ensureModelLoaded(_qwen3());
+        final result = await session.ensureModelLoaded(_irodori());
 
         expect(result, isFalse);
         final warnings = records
@@ -1027,7 +970,7 @@ void main() {
         modelLoadTimeout: const Duration(seconds: 5),
       );
 
-      final result = await session.ensureModelLoaded(_qwen3());
+      final result = await session.ensureModelLoaded(_irodori());
       expect(result, isTrue);
       await session.dispose();
     });
@@ -1037,7 +980,7 @@ void main() {
       final isolate = _FakeTtsIsolate();
       isolate.autoSucceedSynthesis = false;
       final session = TtsSession(isolate: isolate);
-      await session.ensureModelLoaded(_qwen3());
+      await session.ensureModelLoaded(_irodori());
 
       // First synthesis: worker dies mid-flight.
       final first = session.synthesize(text: 'first');
@@ -1062,7 +1005,7 @@ void main() {
       () async {
         final isolate = _FakeTtsIsolate();
         final session = TtsSession(isolate: isolate);
-        await session.ensureModelLoaded(_qwen3());
+        await session.ensureModelLoaded(_irodori());
 
         isolate.emitWorkerDied('crash while idle');
         await Future.delayed(Duration.zero);
@@ -1070,7 +1013,7 @@ void main() {
         // Same config would normally short-circuit to true; a dead worker must
         // not be reported as loaded.
         final result = await session
-            .ensureModelLoaded(_qwen3())
+            .ensureModelLoaded(_irodori())
             .timeout(
               const Duration(seconds: 1),
               onTimeout: () => fail('ensureModelLoaded hung after worker died'),
@@ -1086,7 +1029,7 @@ void main() {
         final isolate = _FakeTtsIsolate()..spawnThrows = true;
         final session = TtsSession(isolate: isolate);
 
-        final result = await session.ensureModelLoaded(_qwen3());
+        final result = await session.ensureModelLoaded(_irodori());
         expect(
           result,
           isFalse,
@@ -1106,7 +1049,7 @@ void main() {
 
         // Start an in-flight load that we'll abort.
         isolate.blockModelLoad = true;
-        final firstLoad = session.ensureModelLoaded(_qwen3());
+        final firstLoad = session.ensureModelLoaded(_irodori());
         // Wait until the spawn happened.
         await Future.delayed(Duration.zero);
         expect(isolate.spawned, isTrue);
@@ -1120,7 +1063,7 @@ void main() {
 
         // Now a fresh ensureModelLoaded should succeed when the isolate replies.
         isolate.blockModelLoad = false;
-        final secondResult = await session.ensureModelLoaded(_qwen3());
+        final secondResult = await session.ensureModelLoaded(_irodori());
         expect(secondResult, isTrue);
 
         await session.dispose();
@@ -1128,13 +1071,6 @@ void main() {
     );
   });
 }
-
-Qwen3EngineConfig _qwen3({String modelDir = '/q/m'}) => Qwen3EngineConfig(
-  modelDir: modelDir,
-  sampleRate: 24000,
-  languageId: 2058,
-  embeddingCacheDir: '/cache',
-);
 
 IrodoriEngineConfig _irodoriMf() => const IrodoriEngineConfig(
   modelDir: '/i/mf',
@@ -1145,8 +1081,8 @@ IrodoriEngineConfig _irodoriMf() => const IrodoriEngineConfig(
   numInferenceSteps: 40,
 );
 
-IrodoriEngineConfig _irodori() => const IrodoriEngineConfig(
-  modelDir: '/i/m',
+IrodoriEngineConfig _irodori({String modelDir = '/i/m'}) => IrodoriEngineConfig(
+  modelDir: modelDir,
   sampleRate: 48000,
   variant: IrodoriModelVariant.v3,
   speakerGuidanceScale: 5.0,

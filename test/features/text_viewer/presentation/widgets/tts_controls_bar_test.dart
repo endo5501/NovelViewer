@@ -18,8 +18,6 @@ import 'package:novel_viewer/features/tts/providers/synthesis_foreground_gate_pr
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
-import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart'
-    show ttsModelDirProvider;
 import 'package:novel_viewer/features/tts_bulk_generation/providers/bulk_generation_providers.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
@@ -65,7 +63,7 @@ void main() {
     WidgetTester tester, {
     required TtsAudioState audioState,
     required TtsPlaybackState playbackState,
-    String modelDir = '/tmp/tts_model',
+    bool libraryKnown = true,
     String content = 'テスト内容',
     bool fileSelected = true,
     bool audioExportSupported = true,
@@ -77,9 +75,10 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
-          libraryPathProvider.overrideWithValue('/tmp/test/NovelViewer'),
+          libraryPathProvider.overrideWithValue(
+            libraryKnown ? '/tmp/test/NovelViewer' : null,
+          ),
           ttsAudioStateProvider.overrideWith((ref, _) async => audioState),
-          ttsModelDirProvider.overrideWith((ref) => modelDir),
           ttsAudioExportSupportedProvider.overrideWithValue(
             audioExportSupported,
           ),
@@ -118,12 +117,14 @@ void main() {
   }
 
   group('TtsControlsBar visibility gating', () {
-    testWidgets('hides everything when ttsModelDir is empty', (tester) async {
+    testWidgets('hides everything while the library location is unknown', (
+      tester,
+    ) async {
       await pumpBar(
         tester,
         audioState: TtsAudioState.ready,
         playbackState: TtsPlaybackState.stopped,
-        modelDir: '',
+        libraryKnown: false,
       );
       expect(find.byType(FloatingActionButton), findsNothing);
     });

@@ -122,9 +122,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_modelDataDownload => '下载模型数据';
 
   @override
-  String get settings_modelDownloadCompleted => '模型已下载';
-
-  @override
   String get settings_retryButton => '重试';
 
   @override
@@ -180,18 +177,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_irodoriNumInferenceSteps => '推理步数 (num_inference_steps)';
-
-  @override
-  String get settings_voiceModelTitle => '语音模型';
-
-  @override
-  String get settings_voiceModelSmall => '快速 (0.6B)';
-
-  @override
-  String get settings_voiceModelLarge => '高精度 (1.7B)';
-
-  @override
-  String get settings_ttsLanguageLabel => '朗读语言';
 
   @override
   String get settings_referenceAudioLabel => '参考音频文件';

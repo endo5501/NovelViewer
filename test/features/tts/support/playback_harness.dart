@@ -160,8 +160,7 @@ class PlaybackHarness {
       libraryPathProvider.overrideWithValue(root.path),
       appVersionLabelProvider.overrideWithValue('test'),
       novelDatabaseProvider.overrideWithValue(h._novels),
-      ttsEngineTypeProvider.overrideWith(_Qwen3.new),
-      ttsModelDirProvider.overrideWithValue('/fake/model'),
+      ttsEngineTypeProvider.overrideWith(_Irodori.new),
       ttsModelReadinessProvider.overrideWith((ref, _) => h.readiness),
       ttsAudioPlayerFactoryProvider.overrideWithValue(() {
         h.players.add(ManualAudioPlayer());
@@ -290,7 +289,7 @@ class PlaybackHarness {
   }
 }
 
-class _Qwen3 extends TtsEngineTypeNotifier {
+class _Irodori extends TtsEngineTypeNotifier {
   @override
-  TtsEngineType build() => TtsEngineType.qwen3;
+  TtsEngineType build() => TtsEngineType.irodori;
 }

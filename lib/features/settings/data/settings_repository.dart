@@ -14,8 +14,6 @@ import '../../tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/domain/tts_playback_speed.dart';
 import 'package:novel_viewer/features/tts/data/piper_model_download_service.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
-import 'package:novel_viewer/features/tts/data/tts_model_size.dart';
 
 final _log = Logger('settings');
 
@@ -30,9 +28,7 @@ class SettingsRepository {
   static const _llmBaseUrlKey = 'llm_base_url';
   static const _llmApiKeyKey = 'llm_api_key';
   static const _llmModelKey = 'llm_model';
-  static const _ttsModelSizeKey = 'tts_model_size';
   static const _ttsRefWavPathKey = 'tts_ref_wav_path';
-  static const _ttsLanguageKey = 'tts_language';
   static const _ttsEngineTypeKey = 'tts_engine_type';
   static const _ttsContinuousPlaybackKey = 'tts_continuous_playback';
   static const _ttsPlaybackSpeedKey = 'tts_playback_speed';
@@ -202,36 +198,12 @@ class SettingsRepository {
     await _prefs.remove(_llmApiKeyKey);
   }
 
-  TtsModelSize getTtsModelSize() {
-    final value = _prefs.getString(_ttsModelSizeKey);
-    return TtsModelSize.values.firstWhere(
-      (size) => size.name == value,
-      orElse: () => TtsModelSize.small,
-    );
-  }
-
-  Future<void> setTtsModelSize(TtsModelSize size) async {
-    await _prefs.setString(_ttsModelSizeKey, size.name);
-  }
-
   String getTtsRefWavPath() {
     return _prefs.getString(_ttsRefWavPathKey) ?? '';
   }
 
   Future<void> setTtsRefWavPath(String path) async {
     await _prefs.setString(_ttsRefWavPathKey, path);
-  }
-
-  TtsLanguage getTtsLanguage() {
-    final value = _prefs.getString(_ttsLanguageKey);
-    return TtsLanguage.values.firstWhere(
-      (lang) => lang.name == value,
-      orElse: () => TtsLanguage.ja,
-    );
-  }
-
-  Future<void> setTtsLanguage(TtsLanguage language) async {
-    await _prefs.setString(_ttsLanguageKey, language.name);
   }
 
   // Continuing into the next episode
@@ -255,13 +227,13 @@ class SettingsRepository {
   }
 
   // TTS engine type
-  TtsEngineType getTtsEngineType() {
-    final value = _prefs.getString(_ttsEngineTypeKey);
-    return TtsEngineType.values.firstWhere(
-      (e) => e.name == value,
-      orElse: () => TtsEngineType.qwen3,
-    );
-  }
+
+  /// The engine the reader chose, or null when they chose none or the stored
+  /// name is of an engine this version does not have, such as `qwen3`. The
+  /// default depends on the platform, which this does not know. The stored
+  /// value is left as it is, so going back to an earlier version restores it.
+  TtsEngineType? getTtsEngineType() =>
+      TtsEngineType.values.asNameMap()[_prefs.getString(_ttsEngineTypeKey)];
 
   Future<void> setTtsEngineType(TtsEngineType type) async {
     await _prefs.setString(_ttsEngineTypeKey, type.name);

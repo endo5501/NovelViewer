@@ -313,12 +313,6 @@ abstract class AppLocalizations {
   /// **'モデルデータダウンロード'**
   String get settings_modelDataDownload;
 
-  /// No description provided for @settings_modelDownloadCompleted.
-  ///
-  /// In ja, this message translates to:
-  /// **'モデルダウンロード済み'**
-  String get settings_modelDownloadCompleted;
-
   /// No description provided for @settings_retryButton.
   ///
   /// In ja, this message translates to:
@@ -426,30 +420,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'推論ステップ数 (num_inference_steps)'**
   String get settings_irodoriNumInferenceSteps;
-
-  /// No description provided for @settings_voiceModelTitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'音声モデル'**
-  String get settings_voiceModelTitle;
-
-  /// No description provided for @settings_voiceModelSmall.
-  ///
-  /// In ja, this message translates to:
-  /// **'高速 (0.6B)'**
-  String get settings_voiceModelSmall;
-
-  /// No description provided for @settings_voiceModelLarge.
-  ///
-  /// In ja, this message translates to:
-  /// **'高精度 (1.7B)'**
-  String get settings_voiceModelLarge;
-
-  /// No description provided for @settings_ttsLanguageLabel.
-  ///
-  /// In ja, this message translates to:
-  /// **'読み上げ言語'**
-  String get settings_ttsLanguageLabel;
 
   /// No description provided for @settings_referenceAudioLabel.
   ///

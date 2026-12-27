@@ -387,7 +387,7 @@ class TtsStreamingController {
     }
 
     // Engine-config-derived values used for episode bookkeeping. The fallback
-    // refWavPath only applies to Qwen3 (Piper does not do voice cloning).
+    // refWavPath only applies to Irodori-TTS (Piper does no voice cloning).
     final fallbackRefWavPath = config.synthesisFallbackRefWavPath;
 
     // Check existing episode

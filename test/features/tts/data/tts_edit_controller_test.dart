@@ -13,7 +13,6 @@ import 'package:novel_viewer/features/tts/data/tts_dictionary_repository.dart';
 import 'package:novel_viewer/features/tts/data/segment_player.dart';
 import 'package:novel_viewer/features/tts/data/tts_edit_controller.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 import 'package:novel_viewer/features/tts/data/tts_playback_controller.dart';
 import 'package:novel_viewer/features/tts/data/wav_writer.dart';
@@ -23,22 +22,6 @@ import 'package:novel_viewer/features/tts/domain/tts_segment.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support/scripted_tts_isolate.dart';
-
-/// Test helper that builds a Qwen3 engine config with sensible defaults so
-/// tests can pass `config: _qwen3Config(...)` instead of repeating every field.
-Qwen3EngineConfig _qwen3Config({
-  String modelDir = '/fake/model',
-  int sampleRate = 24000,
-  int languageId = TtsLanguage.defaultLanguageId,
-  String? refWavPath,
-  String? embeddingCacheDir,
-}) => Qwen3EngineConfig(
-  modelDir: modelDir,
-  sampleRate: sampleRate,
-  languageId: languageId,
-  refWavPath: refWavPath,
-  embeddingCacheDir: embeddingCacheDir,
-);
 
 /// Test helper that builds an Irodori engine config with sensible defaults.
 IrodoriEngineConfig _irodoriConfig({
@@ -93,14 +76,12 @@ class FakeTtsIsolate implements TtsIsolate {
   @override
   void loadModel(
     String modelDir, {
-    TtsEngineType engineType = TtsEngineType.qwen3,
+    required TtsEngineType engineType,
     int nThreads = 4,
-    int languageId = TtsLanguage.defaultLanguageId,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    String? embeddingCacheDir,
     bool durationCorrection = false,
     IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
@@ -438,7 +419,7 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           // Isolate should receive dictionary-converted text
@@ -473,7 +454,7 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           expect(isolate.synthesizeRequests.first.$1, contains('エルリック'));
@@ -516,7 +497,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         // The stored text "えるりっくは勇者だ。" should be used as-is, not double-converted
@@ -568,7 +549,7 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           expect(controller.segments[0].text, 'アメノトリフネが飛ぶ。');
@@ -597,7 +578,7 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
           await controller.resetSegment(0);
 
@@ -629,12 +610,12 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 1,
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
           await controller.resetAll();
 
@@ -882,7 +863,7 @@ void main() {
 
         await controller.generateSegment(
           segmentIndex: 0,
-          config: _qwen3Config(refWavPath: '/voices/Global.wav'),
+          config: _irodoriConfig(refWavPath: '/voices/Global.wav'),
           resolveRefWavPath: resolve,
         );
 
@@ -969,7 +950,7 @@ void main() {
         await single.updateSegmentRefWavPath(0, 'Anna.mp3');
         await single.generateSegment(
           segmentIndex: 0,
-          config: _qwen3Config(refWavPath: '/voices/Global.wav'),
+          config: _irodoriConfig(refWavPath: '/voices/Global.wav'),
           resolveRefWavPath: resolve,
         );
 
@@ -987,7 +968,7 @@ void main() {
         );
         await bulk.updateSegmentRefWavPath(0, 'Anna.mp3');
         await bulk.generateAllUngenerated(
-          config: _qwen3Config(refWavPath: '/voices/Global.wav'),
+          config: _irodoriConfig(refWavPath: '/voices/Global.wav'),
           resolveRefWavPath: resolve,
         );
 
@@ -1006,7 +987,7 @@ void main() {
 
           await controller.generateSegment(
             segmentIndex: 0,
-            config: _qwen3Config(refWavPath: '/voices/Global.wav'),
+            config: _irodoriConfig(refWavPath: '/voices/Global.wav'),
             resolveRefWavPath: resolve,
           );
 
@@ -1020,7 +1001,7 @@ void main() {
 
         await controller.generateSegment(
           segmentIndex: 0,
-          config: _qwen3Config(refWavPath: '/voices/Global.wav'),
+          config: _irodoriConfig(refWavPath: '/voices/Global.wav'),
           resolveRefWavPath: resolve,
         );
 
@@ -1054,7 +1035,7 @@ void main() {
         final result = await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(result, true);
@@ -1093,12 +1074,12 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 1,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         // spawn should only be called once
@@ -1130,7 +1111,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(
+          config: _irodoriConfig(
             modelDir: '/models',
             refWavPath: '/voices/female.wav',
           ),
@@ -1171,7 +1152,7 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(
+            config: _irodoriConfig(
               modelDir: '/models',
               refWavPath: '/Users/someone/voices/voice.wav',
             ),
@@ -1215,7 +1196,7 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(
+            config: _irodoriConfig(
               modelDir: '/models',
               refWavPath: '/Users/someone/voices/custom_voice.wav',
             ),
@@ -1257,7 +1238,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         // DB should store '' (not null), preserving "なし" setting
@@ -1300,7 +1281,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(controller.segments[0].hasAudio, true);
@@ -1349,7 +1330,7 @@ void main() {
 
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         // Only segment 1 should have been synthesized
@@ -1386,7 +1367,7 @@ void main() {
         final startedSegments = <int>[];
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
           onSegmentStart: (index) {
             startedSegments.add(index);
           },
@@ -1429,7 +1410,7 @@ void main() {
 
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(isolate.synthesizeRequests, isEmpty);
@@ -2091,7 +2072,7 @@ void main() {
         expect(isolate.synthesizeCaptions.single, isNull);
       });
 
-      test('qwen3: segment memo is NOT passed as caption', () async {
+      test('piper: segment memo is NOT passed as caption', () async {
         final isolate = FakeTtsIsolate();
         final player = FakeAudioPlayer();
         final controller = TtsEditController(
@@ -2111,7 +2092,14 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(),
+          config: const PiperEngineConfig(
+            modelDir: '/fake/piper/model.onnx',
+            sampleRate: 22050,
+            dicDir: '/fake/dic',
+            lengthScale: 1.0,
+            noiseScale: 0.667,
+            noiseW: 0.8,
+          ),
         );
 
         expect(isolate.synthesizeCaptions.single, isNull);
@@ -2255,7 +2243,7 @@ void main() {
 
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(
+          config: _irodoriConfig(
             modelDir: '/models',
             refWavPath: '/voices/global.wav',
           ),
@@ -2296,7 +2284,7 @@ void main() {
         controller.segments[0].refWavPath = 'custom_voice.wav';
 
         await controller.generateAllUngenerated(
-          config: _qwen3Config(
+          config: _irodoriConfig(
             modelDir: '/models',
             refWavPath: '/voices/global.wav',
           ),
@@ -2336,7 +2324,7 @@ void main() {
 
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(
+          config: _irodoriConfig(
             modelDir: '/models',
             refWavPath: '/voices/global.wav',
           ),
@@ -2374,7 +2362,7 @@ void main() {
         controller.segments[0].refWavPath = '';
 
         await controller.generateAllUngenerated(
-          config: _qwen3Config(
+          config: _irodoriConfig(
             modelDir: '/models',
             refWavPath: '/voices/global.wav',
           ),
@@ -2606,7 +2594,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(controller.modelLoaded, true);
@@ -2646,7 +2634,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         await controller.cancel();
@@ -2657,7 +2645,7 @@ void main() {
         final result = await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 1,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(result, true);
@@ -2719,7 +2707,7 @@ void main() {
             .generateSegment(
               resolveRefWavPath: null,
               segmentIndex: 0,
-              config: _qwen3Config(modelDir: '/models'),
+              config: _irodoriConfig(modelDir: '/models'),
             )
             .then((result) {
               generateCompleted = true;
@@ -2771,7 +2759,7 @@ void main() {
             controller.generateSegment(
               resolveRefWavPath: null,
               segmentIndex: 0,
-              config: _qwen3Config(modelDir: '/models'),
+              config: _irodoriConfig(modelDir: '/models'),
             ),
           );
           await Future.delayed(Duration.zero);
@@ -2818,7 +2806,7 @@ void main() {
           final generateFuture = controller
               .generateAllUngenerated(
                 resolveRefWavPath: null,
-                config: _qwen3Config(modelDir: '/models'),
+                config: _irodoriConfig(modelDir: '/models'),
               )
               .then((_) {
                 generateCompleted = true;
@@ -2870,7 +2858,7 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(sampleRate: 22050),
+            config: _irodoriConfig(sampleRate: 22050),
           );
 
           final episode = await repository.findEpisodeByFileName('test.txt');
@@ -3055,7 +3043,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         await controller.dispose();
@@ -3208,7 +3196,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(modelDir: '/model'),
+          config: _irodoriConfig(modelDir: '/model'),
         );
 
         await controller.dispose();
@@ -3257,7 +3245,7 @@ void main() {
         final generateFuture = controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         await Future.delayed(Duration.zero);
@@ -3313,7 +3301,7 @@ void main() {
         final ok = await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(ok, isFalse);
@@ -3348,7 +3336,7 @@ void main() {
           await controller.generateSegment(
             resolveRefWavPath: null,
             segmentIndex: 0,
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           expect(captured, contains('not in this build'));
@@ -3378,7 +3366,7 @@ void main() {
         final generateFuture = controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
         await Future.delayed(Duration.zero);
         await Future.delayed(Duration.zero);
@@ -3587,7 +3575,7 @@ void main() {
 
           await controller.generateAllUngenerated(
             resolveRefWavPath: null,
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
           );
 
           expect(isolate.synthesizeRequests.map((r) => r.$1), ['文1。', '文3。']);
@@ -3610,7 +3598,7 @@ void main() {
 
           await controller.generateAllUngenerated(
             resolveRefWavPath: null,
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
           );
 
           expect(isolate.synthesizeRequests, isEmpty);
@@ -3751,7 +3739,7 @@ void main() {
 
           await controller.generateAllUngenerated(
             resolveRefWavPath: null,
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
           );
 
           // The blank segment must not reach the engine, and — critically —
@@ -3777,7 +3765,7 @@ void main() {
 
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         final episode = await repository.findEpisodeByFileName('test.txt');
@@ -3799,7 +3787,7 @@ void main() {
         final generated = await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(generated, isTrue);
@@ -3824,7 +3812,7 @@ void main() {
         );
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(reported, isFalse);
@@ -3845,7 +3833,7 @@ void main() {
 
           await controller.generateAllUngenerated(
             resolveRefWavPath: null,
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
           );
           expect(controller.segments[0].skip, isTrue);
 
@@ -3858,7 +3846,7 @@ void main() {
 
           await controller.generateAllUngenerated(
             resolveRefWavPath: null,
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
           );
 
           // Reset restores the dictionary-converted text, which is empty
@@ -3909,7 +3897,7 @@ void main() {
       var ended = false;
       final running = controller
           .generateAllUngenerated(
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
             resolveRefWavPath: null,
           )
           .then((_) => ended = true);
@@ -3984,7 +3972,7 @@ void main() {
 
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(await storedStatus(), TtsEpisodeStatus.completed);
@@ -3998,7 +3986,7 @@ void main() {
 
         final run = controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
         await finishFirstSentence(isolate);
         await controller.cancel();
@@ -4014,7 +4002,7 @@ void main() {
 
         final run = controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
         await finishFirstSentence(isolate);
         isolate.failSynthesis(error: 'boom');
@@ -4030,7 +4018,7 @@ void main() {
 
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(isolate.synthesizeRequests, isEmpty);
@@ -4044,7 +4032,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 2,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(await storedStatus(), TtsEpisodeStatus.completed);
@@ -4064,7 +4052,7 @@ void main() {
 
         await controller.generateAllUngenerated(
           resolveRefWavPath: null,
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(await storedStatus(), isNull);

@@ -6,9 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novel_viewer/features/settings/data/font_family.dart';
 import 'package:novel_viewer/features/settings/data/settings_repository.dart';
 import 'package:novel_viewer/features/llm_summary/domain/llm_config.dart';
+import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
-import 'package:novel_viewer/features/tts/data/tts_model_size.dart';
 
 import '../../../test_utils/flutter_secure_storage_mock.dart';
 
@@ -483,23 +482,6 @@ void main() {
   });
 
   group('SettingsRepository - TTS settings', () {
-    test('getTtsModelSize returns small when no value stored', () {
-      final repo = buildRepo();
-      expect(repo.getTtsModelSize(), TtsModelSize.small);
-    });
-
-    test('setTtsModelSize and getTtsModelSize round-trip', () async {
-      final repo = buildRepo();
-      await repo.setTtsModelSize(TtsModelSize.large);
-      expect(repo.getTtsModelSize(), TtsModelSize.large);
-    });
-
-    test('getTtsModelSize returns small for invalid stored value', () async {
-      await prefs.setString('tts_model_size', 'invalid');
-      final repo = buildRepo();
-      expect(repo.getTtsModelSize(), TtsModelSize.small);
-    });
-
     test('getTtsRefWavPath returns empty string when no value stored', () {
       final repo = buildRepo();
       expect(repo.getTtsRefWavPath(), '');
@@ -511,29 +493,22 @@ void main() {
       expect(repo.getTtsRefWavPath(), '/path/to/ref.wav');
     });
 
-    test('TTS settings persist independently', () async {
-      final repo = buildRepo();
-      await repo.setTtsModelSize(TtsModelSize.large);
-      await repo.setTtsRefWavPath('/ref.wav');
-      expect(repo.getTtsModelSize(), TtsModelSize.large);
-      expect(repo.getTtsRefWavPath(), '/ref.wav');
+    test('the stored engine is null when none was chosen', () {
+      expect(buildRepo().getTtsEngineType(), isNull);
     });
 
-    test('getTtsLanguage returns ja when no value stored', () {
-      final repo = buildRepo();
-      expect(repo.getTtsLanguage(), TtsLanguage.ja);
+    test('the stored engine is null for a retired engine, and its name is '
+        'kept', () async {
+      await prefs.setString('tts_engine_type', 'qwen3');
+
+      expect(buildRepo().getTtsEngineType(), isNull);
+      expect(prefs.getString('tts_engine_type'), 'qwen3');
     });
 
-    test('setTtsLanguage and getTtsLanguage round-trip', () async {
+    test('setTtsEngineType and getTtsEngineType round-trip', () async {
       final repo = buildRepo();
-      await repo.setTtsLanguage(TtsLanguage.en);
-      expect(repo.getTtsLanguage(), TtsLanguage.en);
-    });
-
-    test('getTtsLanguage returns ja for invalid stored value', () async {
-      await prefs.setString('tts_language', 'invalid');
-      final repo = buildRepo();
-      expect(repo.getTtsLanguage(), TtsLanguage.ja);
+      await repo.setTtsEngineType(TtsEngineType.piper);
+      expect(repo.getTtsEngineType(), TtsEngineType.piper);
     });
   });
 

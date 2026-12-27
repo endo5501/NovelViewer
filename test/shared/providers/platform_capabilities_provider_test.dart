@@ -46,7 +46,6 @@ void main() {
       final container = _containerWith(
         const PlatformCapabilities(
           piperTts: true,
-          qwen3Tts: true,
           irodoriTts: true,
           ttsAudioExport: true,
           appUpdate: false,

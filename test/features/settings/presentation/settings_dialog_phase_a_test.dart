@@ -80,13 +80,13 @@ void main() {
   }
 
   group('Engine selector (Phase A 2.8)', () {
-    testWidgets('shows SegmentedButton with Qwen3 and Piper segments', (
+    testWidgets('shows SegmentedButton with Irodori-TTS and Piper segments', (
       tester,
     ) async {
       await openTtsTab(tester);
 
       expect(find.byType(SegmentedButton<TtsEngineType>), findsOneWidget);
-      expect(find.text('Qwen3-TTS'), findsOneWidget);
+      expect(find.text('Irodori-TTS'), findsOneWidget);
       expect(find.text('Piper'), findsOneWidget);
     });
 

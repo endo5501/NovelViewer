@@ -157,13 +157,6 @@ class TtsSession {
 
     try {
       switch (config) {
-        case Qwen3EngineConfig():
-          _isolate.loadModel(
-            config.modelDir,
-            engineType: TtsEngineType.qwen3,
-            languageId: config.languageId,
-            embeddingCacheDir: config.embeddingCacheDir,
-          );
         case PiperEngineConfig():
           _isolate.loadModel(
             config.modelDir,
