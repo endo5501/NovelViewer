@@ -5,7 +5,7 @@
 - [x] 1.1 `scripts/test/list_test_shard_test.sh` を先に書く。全ジョブの和が全ファイルと一致すること、重複が無いこと、割り当てが毎回同じこと、空の割り当て・不正な引数で失敗することを確かめ、スクリプトが無いために失敗することを確認する
 - [x] 1.2 `scripts/list_test_shard.sh` を実装し、1.1 のテストが通ることを確認する
 - [x] 1.3 `test.yml` を、静的解析 1 ジョブ・テスト 4 ジョブ・集約ジョブ `test` に分ける（`fail-fast: false`、`flutter test` は、`cmd.exe` の長さの上限を避けて呼び出しを分ける `scripts/run_test_shard.sh` から呼ぶ。テスト `scripts/test/run_test_shard_test.sh` を先に書く）。`actionlint` でエラーが無いことを確認する
-- [ ] 1.4 `test.yml` のサブモジュールの取得を `third_party/audio.cpp` だけにし、`irodori_model_spec_asset_test` がスキップされずに通ることを CI のログで確認する
+- [x] 1.4 `test.yml` のサブモジュールの取得を `third_party/audio.cpp` だけにし、`irodori_model_spec_asset_test` がスキップされずに通ることを CI のログで確認する
 - [x] 1.5 取り消しを PR だけにし、main の並行実行のグループにコミットのハッシュを含める。`actionlint` でエラーが無いことを確認する
 
 ## 2. Release のテストの待ち合わせ
@@ -27,7 +27,7 @@
 
 ## 5. CI での確認
 
-- [ ] 5.1 PR の CI で、全ジョブのテストの合計が、成功とスキップのそれぞれで分割前の main（成功 5,345、スキップ 41）と一致することと、かかった時間を確認し、結果を design.md に記録する
+- [x] 5.1 PR の CI で、全ジョブのテストの合計が、成功とスキップのそれぞれで分割前の main（成功 5,345、スキップ 41）と一致することと、かかった時間を確認し、結果を design.md に記録する
 - [ ] 5.2 テストを 1 件わざと失敗させたコミットで、残りのジョブが最後まで走り、集約ジョブ `test` が失敗することを確認してから、そのコミットを取り除く
 - [ ] 5.3 `workflow_dispatch` を 2 回実行し、2 回目に DLL がキャッシュから使われることと、短くなった時間を確認する
 
