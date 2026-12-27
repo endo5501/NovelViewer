@@ -4,7 +4,7 @@
 
 - [x] 1.1 `scripts/test/list_test_shard_test.sh` を先に書く。全ジョブの和が全ファイルと一致すること、重複が無いこと、割り当てが毎回同じこと、空の割り当て・不正な引数で失敗することを確かめ、スクリプトが無いために失敗することを確認する
 - [x] 1.2 `scripts/list_test_shard.sh` を実装し、1.1 のテストが通ることを確認する
-- [x] 1.3 `test.yml` を、静的解析 1 ジョブ・テスト 4 ジョブ・集約ジョブ `test` に分ける（`fail-fast: false`、`flutter test` は bash から呼ぶ）。`actionlint` でエラーが無いことを確認する
+- [x] 1.3 `test.yml` を、静的解析 1 ジョブ・テスト 4 ジョブ・集約ジョブ `test` に分ける（`fail-fast: false`、`flutter test` は、`cmd.exe` の長さの上限を避けて呼び出しを分ける `scripts/run_test_shard.sh` から呼ぶ。テスト `scripts/test/run_test_shard_test.sh` を先に書く）。`actionlint` でエラーが無いことを確認する
 - [ ] 1.4 `test.yml` のサブモジュールの取得を `third_party/audio.cpp` だけにし、`irodori_model_spec_asset_test` がスキップされずに通ることを CI のログで確認する
 - [x] 1.5 取り消しを PR だけにし、main の並行実行のグループにコミットのハッシュを含める。`actionlint` でエラーが無いことを確認する
 
@@ -12,7 +12,7 @@
 
 - [x] 2.1 `scripts/test/wait_for_test_run_test.sh` を、スタブの `gh` を使って先に書く。成功、実行中から成功、失敗、取り消し、見つからない、時間切れ、一時的な API エラーからの回復を確かめ、失敗することを確認する
 - [x] 2.2 `scripts/wait_for_test_run.sh` を実装し、2.1 のテストが通ることを確認する
-- [x] 2.3 `release.yml` から静的解析とテストを外し、公開の直前にタグのときだけ 2.2 を呼ぶ。`actions: read` を加え、`actionlint` でエラーが無いことを確認する
+- [x] 2.3 `release.yml` から静的解析とテストを外し（LAME の DLL を読み込む 5 ファイルだけは、DLL のビルドの後に残す）、公開の直前にタグのときだけ 2.2 を呼ぶ。`actions: read` を加え、`actionlint` でエラーが無いことを確認する
 
 ## 3. DLL のキャッシュ
 
@@ -33,11 +33,11 @@
 
 ## 6. 最終確認
 
-- [ ] 6.1 code-reviewスキルを使用してコードレビューを実施
-- [ ] 6.2 codexスキルを使用して現在開発中のコードレビューを実施
-- [ ] 6.3 `fvm dart format lib test`でフォーマットを実行
-- [ ] 6.4 `fvm flutter analyze`でリントを実行
-- [ ] 6.5 `fvm flutter test`でテストを実行
+- [x] 6.1 code-reviewスキルを使用してコードレビューを実施
+- [x] 6.2 codexスキルを使用して現在開発中のコードレビューを実施
+- [x] 6.3 `fvm dart format lib test`でフォーマットを実行
+- [x] 6.4 `fvm flutter analyze`でリントを実行
+- [x] 6.5 `fvm flutter test`でテストを実行
 
 ## Workflow follow-up
 

@@ -20,7 +20,7 @@ NovelViewer は Flutter stable を使用するマルチプラットフォーム�
 
 | ID | 操作 | 前提・入力 | 結果 | 状態 |
 |---|---|---|---|---|
-| A-08-01 | 🟢 VERIFIED CI検証 | 🟢 VERIFIED main pushまたはPR、Windows latest | 🟢 VERIFIED `flutter analyze` と、ファイル単位で4ジョブに分けた `flutter test`、結果をまとめる `test` ジョブ | 🟢 VERIFIED [REF: .github/workflows/test.yml:3-87] [REF: scripts/list_test_shard.sh:1-38] |
+| A-08-01 | 🟢 VERIFIED CI検証 | 🟢 VERIFIED main pushまたはPR、Windows latest | 🟢 VERIFIED `flutter analyze` と、ファイル単位で4ジョブに分けた `flutter test`、結果をまとめる `test` ジョブ | 🟢 VERIFIED [REF: .github/workflows/test.yml:3-79] [REF: scripts/list_test_shard.sh:1-32] |
 | A-08-02 | 🟢 VERIFIED release前処理 | 🟢 VERIFIED cleanなmain、増加する `X.Y.Z`、重複しないtag | 🟢 VERIFIED build番号+1、commit、tag、main/tag push | 🟢 VERIFIED [REF: scripts/release.sh:13-26] [REF: scripts/release.sh:28-75] [REF: scripts/release.sh:76-92] |
 | A-08-03 | 🟢 VERIFIED tag/version検査 | 🟢 VERIFIED tagとpubspecのversion（build metadata除外） | 🟢 VERIFIED 不一致ならbuild前に終了 | 🟢 VERIFIED [REF: scripts/verify_release_version.sh:13-46] [REF: .github/workflows/release.yml:24-26] |
 | A-08-04 | 🟢 VERIFIED Windows package作成 | 🟢 VERIFIED Vulkan SDK、Flutter、CMake生成DLL、Inno Setup | 🟢 VERIFIED portable ZIPとinstaller EXE | 🟢 VERIFIED [REF: .github/workflows/release.yml:28-79] [REF: .github/workflows/release.yml:117-143] |
@@ -74,7 +74,7 @@ flowchart TD
 
 ### テストが通らずに公開されなかったとき
 
-リリースworkflowはテストを実行せず、公開の直前に「Wait for the main tests」で、同じコミットのmainの `Test` workflowの成功を確かめる。失敗・取り消し・30分以内に終わらない場合は、何も公開せずに失敗する。[CONFIDENCE: HIGH] [REF: .github/workflows/release.yml:179-187] [REF: scripts/wait_for_test_run.sh:1-55]
+リリースworkflowが実行するテストは、ビルドしたLAMEのDLLを読み込むものだけである。残りは、公開の直前に「Wait for the main tests」で、同じコミットのmainの `Test` workflowの成功を確かめる。失敗・取り消し・30分以内に終わらない場合は、何も公開せずに失敗する。[CONFIDENCE: HIGH] [REF: .github/workflows/release.yml:193-200] [REF: scripts/wait_for_test_run.sh:1-49]
 
 - 一時的な失敗なら、mainの `Test` の失敗したジョブを再実行し（`gh run rerun <run-id> --failed`）、成功した後に `Release Windows Build` の失敗したジョブを同じ方法で再実行する。
 - コードの問題なら、mainで直してから新しい版でリリースし直す。
