@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 
 /// Fake abort handle that records lifecycle calls, so the F111 handle behaviour
 /// can be verified without the native library.
@@ -24,39 +23,25 @@ class _FakeAbortHandle implements TtsAbortHandle {
   void free() => freeCount++;
 }
 
-/// Factory that hands out per-engine-family [_FakeAbortHandle]s and records how
-/// many handles were created across a session. Mirrors the production design:
-/// one handle for the speech.cpp family and one for the audio.cpp family,
-/// each with its own fixed address; piper has none.
+/// Creates [_FakeAbortHandle]s and records them.
 class _FakeAbortHandleFactory {
-  final int speechCppAddress = 0x1234;
-  final int audiocppAddress = 0x5678;
-
   final List<_FakeAbortHandle> created = [];
 
-  Map<TtsAbortFamily, TtsAbortHandle> create() {
-    final speechCpp = _FakeAbortHandle(speechCppAddress);
-    final audiocpp = _FakeAbortHandle(audiocppAddress);
-    created
-      ..add(speechCpp)
-      ..add(audiocpp);
-    return {
-      TtsAbortFamily.speechCpp: speechCpp,
-      TtsAbortFamily.audioCpp: audiocpp,
-    };
+  TtsAbortHandle create() {
+    final handle = _FakeAbortHandle(0x1234 + created.length);
+    created.add(handle);
+    return handle;
   }
 }
 
 void main() {
   group('TtsIsolateMessage', () {
-    test('LoadModelMessage holds model directory and thread count', () {
+    test('LoadModelMessage holds the model directory', () {
       final msg = LoadModelMessage(
         modelDir: '/path/to/models',
         engineType: TtsEngineType.irodori,
-        nThreads: 8,
       );
       expect(msg.modelDir, '/path/to/models');
-      expect(msg.nThreads, 8);
     });
 
     test('LoadModelMessage holds piper engine type and params', () {
@@ -99,27 +84,18 @@ void main() {
       expect(msg.refWavPath, '/path/to/ref.wav');
     });
 
-    test('SynthesizeMessage defaults irodori caption/guidance to null', () {
+    test('SynthesizeMessage defaults the caption to null', () {
       final msg = SynthesizeMessage(text: 'こんにちは');
       expect(msg.caption, isNull);
-      expect(msg.speakerGuidanceScale, isNull);
-      expect(msg.captionGuidanceScale, isNull);
-      expect(msg.numInferenceSteps, isNull);
     });
 
-    test('SynthesizeMessage holds irodori caption and guidance params', () {
+    test('SynthesizeMessage holds the caption', () {
       final msg = SynthesizeMessage(
         text: 'こんにちは',
         refWavPath: '/path/to/ref.wav',
         caption: '落ち着いた大人の女性の声',
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
       );
       expect(msg.caption, '落ち着いた大人の女性の声');
-      expect(msg.speakerGuidanceScale, 5.0);
-      expect(msg.captionGuidanceScale, 3.0);
-      expect(msg.numInferenceSteps, 40);
     });
 
     test('DisposeMessage is a simple marker', () {
@@ -217,75 +193,9 @@ void main() {
     });
   });
 
-  group('abortFamilyFor', () {
-    test('names the library that reads the engine\'s abort handle', () {
-      expect(
-        abortFamilyFor(TtsEngineType.irodori, IrodoriRuntime.audioCpp),
-        TtsAbortFamily.audioCpp,
-      );
-      expect(
-        abortFamilyFor(TtsEngineType.irodori, IrodoriRuntime.speechCpp),
-        TtsAbortFamily.speechCpp,
-      );
-      expect(
-        abortFamilyFor(TtsEngineType.piper, IrodoriRuntime.speechCpp),
-        isNull,
-      );
-    });
-  });
-
-  group('LoadModelMessage', () {
-    test('carries the Irodori runtime, audio.cpp by default', () {
-      expect(
-        LoadModelMessage(
-          modelDir: '/m',
-          engineType: TtsEngineType.irodori,
-        ).irodoriRuntime,
-        IrodoriRuntime.audioCpp,
-      );
-      expect(
-        LoadModelMessage(
-          modelDir: '/m',
-          engineType: TtsEngineType.irodori,
-          irodoriRuntime: IrodoriRuntime.speechCpp,
-        ).irodoriRuntime,
-        IrodoriRuntime.speechCpp,
-      );
-    });
-  });
-
-  group('LoadModelMessage - Irodori variant traits', () {
-    test('carries no guidance by default', () {
-      final msg = LoadModelMessage(
-        modelDir: '/m',
-        engineType: TtsEngineType.irodori,
-      );
-      expect(msg.irodoriAcceptsGuidance, isFalse);
-    });
-
-    test('carries no codec decoder by default', () {
-      final msg = LoadModelMessage(
-        modelDir: '/m',
-        engineType: TtsEngineType.irodori,
-      );
-      expect(msg.irodoriCodecDecoder, isNull);
-    });
-
-    test('carries the traits it is given', () {
-      final msg = LoadModelMessage(
-        modelDir: '/m',
-        engineType: TtsEngineType.irodori,
-        irodoriAcceptsGuidance: true,
-        irodoriCodecDecoder: 'w768-48k',
-      );
-      expect(msg.irodoriAcceptsGuidance, isTrue);
-      expect(msg.irodoriCodecDecoder, 'w768-48k');
-    });
-  });
-
-  group('SpeechCppAbortHandle', () {
+  group('TtsAbortFlag', () {
     test('owns a flag that starts clear and that abort sets', () {
-      final handle = SpeechCppAbortHandle.allocate();
+      final handle = TtsAbortFlag.allocate();
       addTearDown(handle.free);
       final flag = Pointer<Int32>.fromAddress(handle.address);
 
@@ -298,205 +208,76 @@ void main() {
     });
   });
 
-  group('TtsIsolate - the speech.cpp abort handle', () {
-    test('is created at spawn without any native library', () async {
-      // The flag is plain memory: a build without speech_cpp still gets one,
-      // as nothing but the worker's callbacks ever read it.
+  group('TtsIsolate - the abort handle', () {
+    test('needs no engine library, and abort sets it', () async {
       final iso = TtsIsolate();
       await iso.spawn();
-
-      expect(
-        iso.debugAbortHandleAddressFor(TtsAbortFamily.speechCpp),
-        isNotNull,
-      );
-
-      await iso.dispose();
-    });
-
-    test('keeps its address across model reloads', () async {
-      final iso = TtsIsolate();
-      await iso.spawn();
-      final before = iso.debugAbortHandleAddressFor(TtsAbortFamily.speechCpp);
-
-      iso.loadModel('/nonexistent/a', engineType: TtsEngineType.irodori);
-      iso.loadModel('/nonexistent/b', engineType: TtsEngineType.piper);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-
-      expect(iso.debugAbortHandleAddressFor(TtsAbortFamily.speechCpp), before);
-
-      await iso.dispose();
-    });
-
-    test('abort sets it', () async {
-      final iso = TtsIsolate();
-      await iso.spawn();
-      final flag = Pointer<Int32>.fromAddress(
-        iso.debugAbortHandleAddressFor(TtsAbortFamily.speechCpp)!,
-      );
+      final flag = Pointer<Int32>.fromAddress(iso.debugAbortHandleAddress!);
 
       iso.abort();
 
       expect(flag.value, 1);
       await iso.dispose();
     });
-  });
 
-  group('TtsIsolate - abort handle lifecycle (F111)', () {
-    test(
-      'spawn creates per-engine abort handles available before loadModel',
-      () async {
-        final factory = _FakeAbortHandleFactory();
-        final iso = TtsIsolate(abortHandleFactory: factory.create);
+    test('one handle is created at spawn, before any load', () async {
+      final factory = _FakeAbortHandleFactory();
+      final iso = TtsIsolate(abortHandleFactory: factory.create);
 
-        await iso.spawn();
+      await iso.spawn();
 
-        // One handle per engine family (speech.cpp + audio.cpp); piper has none.
-        expect(factory.created, hasLength(2));
-        expect(
-          iso.debugAbortHandleAddressFor(TtsAbortFamily.speechCpp),
-          factory.speechCppAddress,
-        );
-        expect(
-          iso.debugAbortHandleAddressFor(TtsAbortFamily.audioCpp),
-          factory.audiocppAddress,
-        );
+      expect(iso.debugAbortHandleAddress, factory.created.single.address);
 
-        await iso.dispose();
-      },
-    );
+      await iso.dispose();
+    });
 
-    test(
-      'the speech.cpp abort target address is stable across model reloads',
-      () async {
-        final factory = _FakeAbortHandleFactory();
-        final iso = TtsIsolate(abortHandleFactory: factory.create);
-        await iso.spawn();
+    test('stays the same across model reloads and engine switches', () async {
+      final factory = _FakeAbortHandleFactory();
+      final iso = TtsIsolate(abortHandleFactory: factory.create);
+      await iso.spawn();
+      final before = iso.debugAbortHandleAddress;
 
-        final addrBefore = iso.debugAbortHandleAddressFor(
-          TtsAbortFamily.speechCpp,
-        );
+      // The worker fails to load these, which does not matter here: the abort
+      // target must not depend on what is loaded.
+      final replies = iso.responses.take(3).toList();
+      iso.loadModel('/nonexistent/a', engineType: TtsEngineType.piper);
+      iso.loadModel('/nonexistent/b', engineType: TtsEngineType.irodori);
+      iso.loadModel('/nonexistent/c', engineType: TtsEngineType.piper);
+      await replies;
 
-        // Reload / switch models several times. The worker will fail to load
-        // (no native library in tests) but that is irrelevant: the abort target
-        // for a given engine family must not depend on any per-context address.
-        iso.loadModel(
-          '/nonexistent/model-a',
-          engineType: TtsEngineType.irodori,
-        );
-        iso.loadModel('/nonexistent/model-b', engineType: TtsEngineType.piper);
-        iso.loadModel(
-          '/nonexistent/model-c',
-          engineType: TtsEngineType.irodori,
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(before, isNotNull);
+      expect(iso.debugAbortHandleAddress, before);
+      expect(factory.created, hasLength(1));
 
-        final addrAfter = iso.debugAbortHandleAddressFor(
-          TtsAbortFamily.speechCpp,
-        );
+      iso.abort();
+      expect(factory.created.single.abortCount, 1);
 
-        expect(addrBefore, isNotNull);
-        expect(addrAfter, addrBefore, reason: 'handle address must be stable');
-        expect(
-          factory.created,
-          hasLength(2),
-          reason: 'reloads must not create new handles',
-        );
+      await iso.dispose();
+    });
 
-        iso.abort();
-        // abort() sets ALL live handles (harmless for the inactive engine).
-        for (final handle in factory.created) {
-          expect(handle.abortCount, 1);
-        }
+    test('abort before any load is safe', () async {
+      final factory = _FakeAbortHandleFactory();
+      final iso = TtsIsolate(abortHandleFactory: factory.create);
+      await iso.spawn();
 
-        await iso.dispose();
-      },
-    );
+      iso.abort();
 
-    test(
-      'irodori abort target address is stable across an irodori reload',
-      () async {
-        final factory = _FakeAbortHandleFactory();
-        final iso = TtsIsolate(abortHandleFactory: factory.create);
-        await iso.spawn();
+      expect(factory.created.single.abortCount, 1);
+      await iso.dispose();
+    });
 
-        final addrBefore = iso.debugAbortHandleAddressFor(
-          TtsAbortFamily.audioCpp,
-        );
+    test('dispose frees it once the worker has ended', () async {
+      final factory = _FakeAbortHandleFactory();
+      final iso = TtsIsolate(abortHandleFactory: factory.create);
+      await iso.spawn();
+      expect(factory.created.single.freeCount, 0);
 
-        // Switch between engines including the irodori branch. The
-        // worker fails to load (no native library in tests) but the abort
-        // target must stay stable and no new handle may be created.
-        iso.loadModel('/nonexistent/piper', engineType: TtsEngineType.piper);
-        iso.loadModel(
-          '/nonexistent/irodori',
-          engineType: TtsEngineType.irodori,
-        );
-        iso.loadModel(
-          '/nonexistent/piper-again',
-          engineType: TtsEngineType.piper,
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+      await iso.dispose();
 
-        expect(
-          iso.debugAbortHandleAddressFor(TtsAbortFamily.audioCpp),
-          addrBefore,
-        );
-        expect(
-          factory.created,
-          hasLength(2),
-          reason: 'switching to irodori must not create a new handle',
-        );
+      expect(factory.created.single.freeCount, 1);
+    });
 
-        iso.abort();
-        for (final handle in factory.created) {
-          expect(handle.abortCount, 1);
-        }
-
-        await iso.dispose();
-      },
-    );
-
-    test(
-      'abort before any loadModel is safe (handles exist at spawn)',
-      () async {
-        final factory = _FakeAbortHandleFactory();
-        final iso = TtsIsolate(abortHandleFactory: factory.create);
-        await iso.spawn();
-
-        iso.abort();
-
-        for (final handle in factory.created) {
-          expect(handle.abortCount, 1);
-        }
-
-        await iso.dispose();
-      },
-    );
-
-    test(
-      'dispose frees all abort handles (after worker termination)',
-      () async {
-        final factory = _FakeAbortHandleFactory();
-        final iso = TtsIsolate(abortHandleFactory: factory.create);
-        await iso.spawn();
-
-        for (final handle in factory.created) {
-          expect(
-            handle.freeCount,
-            0,
-            reason: 'handles must not be freed before dispose',
-          );
-        }
-
-        await iso.dispose();
-
-        for (final handle in factory.created) {
-          expect(handle.freeCount, 1);
-        }
-      },
-    );
-
-    test('dispose without spawn does not create or free a handle', () async {
+    test('dispose without spawn creates and frees none', () async {
       final factory = _FakeAbortHandleFactory();
       final iso = TtsIsolate(abortHandleFactory: factory.create);
 
@@ -573,28 +354,25 @@ void main() {
       await sub.cancel();
     });
 
-    test(
-      'worker death path still frees all abort handles on dispose',
-      () async {
-        final factory = _FakeAbortHandleFactory();
-        final iso = TtsIsolate(abortHandleFactory: factory.create);
-        await iso.spawn();
+    test('worker death path still frees the abort handle on dispose', () async {
+      final factory = _FakeAbortHandleFactory();
+      final iso = TtsIsolate(abortHandleFactory: factory.create);
+      await iso.spawn();
 
-        iso.debugCrashWorker();
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+      iso.debugCrashWorker();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
 
-        await iso.dispose();
+      await iso.dispose();
 
-        for (final handle in factory.created) {
-          expect(
-            handle.freeCount,
-            1,
-            reason:
-                'a Dart-level worker death leaves no native call in flight, '
-                'so the handles are safe to free (no F111 regression)',
-          );
-        }
-      },
-    );
+      for (final handle in factory.created) {
+        expect(
+          handle.freeCount,
+          1,
+          reason:
+              'a Dart-level worker death leaves no native call in flight, '
+              'so the handle is safe to free',
+        );
+      }
+    });
   });
 }

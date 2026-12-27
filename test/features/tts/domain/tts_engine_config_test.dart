@@ -4,7 +4,6 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
@@ -36,53 +35,33 @@ void main() {
       const config = IrodoriEngineConfig(
         modelDir: '/models/irodori',
         sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
         refWavPath: '/voice/narrator.wav',
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
       );
 
       expect(config.modelDir, '/models/irodori');
       expect(config.sampleRate, 48000);
       expect(config.refWavPath, '/voice/narrator.wav');
-      expect(config.speakerGuidanceScale, 5.0);
-      expect(config.captionGuidanceScale, 3.0);
-      expect(config.numInferenceSteps, 40);
     });
 
     test('refWavPath is optional', () {
       const config = IrodoriEngineConfig(
         modelDir: '/models/irodori',
         sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
       );
 
       expect(config.refWavPath, isNull);
     });
 
-    test('modelLoadKey excludes refWavPath/guidance/steps — two configs '
-        'differing only in those fields share the same modelLoadKey', () {
+    test('modelLoadKey excludes refWavPath', () {
       const a = IrodoriEngineConfig(
         modelDir: '/models/irodori',
         sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
         refWavPath: '/voice/a.wav',
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
       );
       const b = IrodoriEngineConfig(
         modelDir: '/models/irodori',
         sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
         refWavPath: '/voice/b.wav',
-        speakerGuidanceScale: 4.2,
-        captionGuidanceScale: 2.1,
-        numInferenceSteps: 25,
       );
 
       expect(a.modelLoadKey, b.modelLoadKey);
@@ -92,39 +71,10 @@ void main() {
       const a = IrodoriEngineConfig(
         modelDir: '/models/irodori-a',
         sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
       );
       const b = IrodoriEngineConfig(
         modelDir: '/models/irodori-b',
         sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
-      );
-
-      expect(a.modelLoadKey, isNot(b.modelLoadKey));
-    });
-
-    test('modelLoadKey differs between v5 and v5 PDD 4step', () {
-      const a = IrodoriEngineConfig(
-        modelDir: '/models/irodori',
-        sampleRate: 48000,
-        variant: IrodoriModelVariant.v5,
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
-      );
-      const b = IrodoriEngineConfig(
-        modelDir: '/models/irodori',
-        sampleRate: 48000,
-        variant: IrodoriModelVariant.v5Pdd4,
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
       );
 
       expect(a.modelLoadKey, isNot(b.modelLoadKey));
@@ -136,11 +86,7 @@ void main() {
       const config = IrodoriEngineConfig(
         modelDir: '/models/irodori',
         sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
         refWavPath: '/voice/narrator.wav',
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
       );
 
       expect(config.synthesisFallbackRefWavPath, '/voice/narrator.wav');
@@ -157,38 +103,6 @@ void main() {
       );
 
       expect(config.synthesisFallbackRefWavPath, isNull);
-    });
-  });
-
-  group('irodoriSynthesisParams', () {
-    test('IrodoriEngineConfig returns a record with all three params', () {
-      const config = IrodoriEngineConfig(
-        modelDir: '/models/irodori',
-        sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
-        speakerGuidanceScale: 4.5,
-        captionGuidanceScale: 2.5,
-        numInferenceSteps: 20,
-      );
-
-      final params = config.irodoriSynthesisParams;
-      expect(params, isNotNull);
-      expect(params!.speakerGuidanceScale, 4.5);
-      expect(params.captionGuidanceScale, 2.5);
-      expect(params.numInferenceSteps, 20);
-    });
-
-    test('PiperEngineConfig returns null', () {
-      const config = PiperEngineConfig(
-        modelDir: '/models/piper/foo.onnx',
-        sampleRate: 22050,
-        dicDir: '/models/piper/open_jtalk_dic',
-        lengthScale: 0.8,
-        noiseScale: 0.667,
-        noiseW: 0.8,
-      );
-
-      expect(config.irodoriSynthesisParams, isNull);
     });
   });
 
@@ -209,14 +123,7 @@ void main() {
         noiseScale: 0.5,
         noiseW: 0.8,
       );
-      const irodori = IrodoriEngineConfig(
-        modelDir: '/m',
-        sampleRate: 48000,
-        variant: IrodoriModelVariant.v3,
-        speakerGuidanceScale: 5.0,
-        captionGuidanceScale: 3.0,
-        numInferenceSteps: 40,
-      );
+      const irodori = IrodoriEngineConfig(modelDir: '/m', sampleRate: 48000);
 
       expect(describe(piper), 'piper');
       expect(describe(irodori), 'irodori');
@@ -273,9 +180,6 @@ void main() {
 
     test('returns IrodoriEngineConfig for irodori type', () async {
       await prefs.setString('tts_ref_wav_path', 'narrator.wav');
-      await prefs.setDouble('irodori_speaker_guidance_scale', 4.5);
-      await prefs.setDouble('irodori_caption_guidance_scale', 2.5);
-      await prefs.setInt('irodori_num_inference_steps', 20);
       final container = createContainer();
       addTearDown(container.dispose);
 
@@ -288,7 +192,7 @@ void main() {
       final irodori = config as IrodoriEngineConfig;
       expect(
         irodori.modelDir,
-        p.join('/home/user', 'models', 'Irodori-TTS-600M-v3-VoiceDesign-GGUF'),
+        p.join('/home/user', 'models', 'Irodori-TTS-v5-Small-PDD-4step-GGUF'),
       );
       expect(irodori.sampleRate, 48000);
       // refWavPath is resolved through VoiceReferenceService — joins voices/.
@@ -296,9 +200,47 @@ void main() {
         irodori.refWavPath,
         p.join('/home/user', 'voices', 'narrator.wav'),
       );
-      expect(irodori.speakerGuidanceScale, 4.5);
-      expect(irodori.captionGuidanceScale, 2.5);
-      expect(irodori.numInferenceSteps, 20);
+    });
+
+    group('Irodori-TTS always runs v5 Small PDD 4step', () {
+      for (final isIOS in [false, true]) {
+        for (final stored in [null, 'v3', 'v4', 'v4.1-mf', 'v5']) {
+          test('isIOS: $isIOS, irodori_model_variant: $stored', () async {
+            if (stored != null) {
+              await prefs.setString('irodori_model_variant', stored);
+            }
+            final container = ProviderContainer(
+              overrides: [
+                sharedPreferencesProvider.overrideWithValue(prefs),
+                libraryPathProvider.overrideWithValue('/home/user/NovelViewer'),
+                platformCapabilitiesProvider.overrideWithValue(
+                  PlatformCapabilities.forPlatform(
+                    isIOS: isIOS,
+                    isMacOS: false,
+                  ),
+                ),
+              ],
+            );
+            addTearDown(container.dispose);
+
+            final config = TtsEngineConfig.resolveFromReader(
+              container.read,
+              TtsEngineType.irodori,
+            );
+
+            expect(
+              config.modelDir,
+              p.join(
+                '/home/user',
+                'models',
+                'Irodori-TTS-v5-Small-PDD-4step-GGUF',
+              ),
+            );
+            expect(config.sampleRate, 48000);
+            expect(prefs.getString('irodori_model_variant'), stored);
+          });
+        }
+      }
     });
 
     group('a stored reference voice the engine cannot read', () {
@@ -378,21 +320,6 @@ void main() {
       expect(config.refWavPath, isNull);
     });
 
-    test('Irodori uses default guidance/steps when unset', () async {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      final config =
-          TtsEngineConfig.resolveFromReader(
-                container.read,
-                TtsEngineType.irodori,
-              )
-              as IrodoriEngineConfig;
-      expect(config.speakerGuidanceScale, 5.0);
-      expect(config.captionGuidanceScale, 3.0);
-      expect(config.numInferenceSteps, 40);
-    });
-
     test(
       'does not subscribe — repeated reads yield current values without notifications',
       () async {
@@ -434,29 +361,12 @@ void main() {
   });
 
   group('stripsTextTags', () {
-    IrodoriEngineConfig irodori(IrodoriModelVariant variant) =>
-        IrodoriEngineConfig(
-          modelDir: '/models/irodori',
-          sampleRate: 48000,
-          variant: variant,
-          speakerGuidanceScale: 5.0,
-          captionGuidanceScale: 3.0,
-          numInferenceSteps: 40,
-        );
-
-    test('is true for the Irodori variants that read text tags', () {
-      expect(irodori(IrodoriModelVariant.v5).stripsTextTags, isTrue);
-      expect(irodori(IrodoriModelVariant.v5Pdd4).stripsTextTags, isTrue);
-    });
-
-    test('is false for the other Irodori variants', () {
-      for (final variant in IrodoriModelVariant.values) {
-        if (variant == IrodoriModelVariant.v5 ||
-            variant == IrodoriModelVariant.v5Pdd4) {
-          continue;
-        }
-        expect(irodori(variant).stripsTextTags, isFalse, reason: '$variant');
-      }
+    test('is true for Irodori-TTS, which reads text tags', () {
+      const irodori = IrodoriEngineConfig(
+        modelDir: '/models/irodori',
+        sampleRate: 48000,
+      );
+      expect(irodori.stripsTextTags, isTrue);
     });
 
     test('is false for Piper', () {

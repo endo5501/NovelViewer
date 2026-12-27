@@ -10,7 +10,6 @@ import 'package:novel_viewer/features/llm_summary/domain/llm_config.dart';
 import 'package:novel_viewer/features/llm_summary/domain/llm_config_normalization.dart';
 import 'package:novel_viewer/features/settings/data/font_family.dart';
 import 'package:novel_viewer/features/settings/data/text_display_mode.dart';
-import '../../tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/domain/tts_playback_speed.dart';
 import 'package:novel_viewer/features/tts/data/piper_model_download_service.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
@@ -36,12 +35,6 @@ class SettingsRepository {
   static const _piperLengthScaleKey = 'piper_length_scale';
   static const _piperNoiseScaleKey = 'piper_noise_scale';
   static const _piperNoiseWKey = 'piper_noise_w';
-  static const _irodoriModelVariantKey = 'irodori_model_variant';
-  static const _irodoriSpeakerGuidanceScaleKey =
-      'irodori_speaker_guidance_scale';
-  static const _irodoriCaptionGuidanceScaleKey =
-      'irodori_caption_guidance_scale';
-  static const _irodoriNumInferenceStepsKey = 'irodori_num_inference_steps';
   static const _shortcutBindingsKey = 'keyboard_shortcuts';
 
   static const defaultFontSize = 14.0;
@@ -277,52 +270,6 @@ class SettingsRepository {
 
   Future<void> setPiperNoiseW(double value) async {
     await _prefs.setDouble(_piperNoiseWKey, value);
-  }
-
-  // Irodori model variant (spec irodori-model-variant)
-  //
-  // Defaults to v3 so existing users keep caption support; an unreadable or
-  // unknown stored value also resolves to v3 rather than silently moving the
-  // user onto the caption-less v4.
-  IrodoriModelVariant getIrodoriModelVariant() {
-    return IrodoriModelVariant.fromStorageKey(
-      _prefs.getString(_irodoriModelVariantKey),
-    );
-  }
-
-  Future<void> setIrodoriModelVariant(IrodoriModelVariant value) async {
-    await _prefs.setString(_irodoriModelVariantKey, value.storageKey);
-  }
-
-  // Irodori synthesis parameters (design D8 / spec irodori-caption-synthesis)
-  double getIrodoriSpeakerGuidanceScale() {
-    return (_prefs.getDouble(_irodoriSpeakerGuidanceScaleKey) ?? 5.0).clamp(
-      0.0,
-      10.0,
-    );
-  }
-
-  Future<void> setIrodoriSpeakerGuidanceScale(double value) async {
-    await _prefs.setDouble(_irodoriSpeakerGuidanceScaleKey, value);
-  }
-
-  double getIrodoriCaptionGuidanceScale() {
-    return (_prefs.getDouble(_irodoriCaptionGuidanceScaleKey) ?? 3.0).clamp(
-      0.0,
-      10.0,
-    );
-  }
-
-  Future<void> setIrodoriCaptionGuidanceScale(double value) async {
-    await _prefs.setDouble(_irodoriCaptionGuidanceScaleKey, value);
-  }
-
-  int getIrodoriNumInferenceSteps() {
-    return (_prefs.getInt(_irodoriNumInferenceStepsKey) ?? 40).clamp(10, 80);
-  }
-
-  Future<void> setIrodoriNumInferenceSteps(int value) async {
-    await _prefs.setInt(_irodoriNumInferenceStepsKey, value);
   }
 
   /// Keyboard shortcut bindings for the customizable actions.

@@ -361,42 +361,6 @@ abstract class AppLocalizations {
   /// **'ダウンロード済み'**
   String get settings_irodoriDownloaded;
 
-  /// No description provided for @settings_irodoriSpeakerGuidanceScale.
-  ///
-  /// In ja, this message translates to:
-  /// **'話者ガイダンス強度 (speaker_guidance_scale)'**
-  String get settings_irodoriSpeakerGuidanceScale;
-
-  /// No description provided for @settings_irodoriCaptionGuidanceScale.
-  ///
-  /// In ja, this message translates to:
-  /// **'キャプションガイダンス強度 (caption_guidance_scale)'**
-  String get settings_irodoriCaptionGuidanceScale;
-
-  /// No description provided for @settings_irodoriModelVariant.
-  ///
-  /// In ja, this message translates to:
-  /// **'モデルバージョン'**
-  String get settings_irodoriModelVariant;
-
-  /// No description provided for @settings_irodoriVariantNoGuidance.
-  ///
-  /// In ja, this message translates to:
-  /// **'このモデルはガイダンスと推論ステップ数を自身で扱うため、調整する項目はありません。'**
-  String get settings_irodoriVariantNoGuidance;
-
-  /// No description provided for @settings_irodoriVariantSlowOnDevice.
-  ///
-  /// In ja, this message translates to:
-  /// **'この端末では v5 の生成に時間がかかり、文ごとの待ち時間が音声の長さの2〜3倍になります。下の推論ステップ数を減らすと速くなります。'**
-  String get settings_irodoriVariantSlowOnDevice;
-
-  /// No description provided for @settings_irodoriVariantNoCaption.
-  ///
-  /// In ja, this message translates to:
-  /// **'選択中のモデルはキャプション非対応です。セグメントのメモは合成に反映されません。'**
-  String get settings_irodoriVariantNoCaption;
-
   /// No description provided for @settings_irodoriLegacyAssetsFound.
   ///
   /// In ja, this message translates to:
@@ -414,12 +378,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'旧形式のモデルデータを削除します。この操作は取り消せません。'**
   String get settings_irodoriLegacyAssetsConfirm;
-
-  /// No description provided for @settings_irodoriNumInferenceSteps.
-  ///
-  /// In ja, this message translates to:
-  /// **'推論ステップ数 (num_inference_steps)'**
-  String get settings_irodoriNumInferenceSteps;
 
   /// No description provided for @settings_referenceAudioLabel.
   ///

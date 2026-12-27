@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
@@ -379,138 +378,8 @@ void main() {
     });
   });
 
-  group('Irodori variants follow the platform lineup', () {
-    ProviderContainer containerOn({required bool isIOS}) {
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          platformCapabilitiesProvider.overrideWithValue(
-            PlatformCapabilities.forPlatform(isIOS: isIOS, isMacOS: false),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-      return container;
-    }
-
-    test('the desktop offers v3, v4, v5 and v5 PDD 4step', () {
-      final container = containerOn(isIOS: false);
-
-      expect(container.read(supportedIrodoriVariantsProvider), [
-        IrodoriModelVariant.v3,
-        IrodoriModelVariant.v4,
-        IrodoriModelVariant.v5,
-        IrodoriModelVariant.v5Pdd4,
-      ]);
-    });
-
-    test('iOS offers v4.1 MF, v5 and v5 PDD 4step', () {
-      final container = containerOn(isIOS: true);
-
-      expect(container.read(supportedIrodoriVariantsProvider), [
-        IrodoriModelVariant.v41Mf,
-        IrodoriModelVariant.v5,
-        IrodoriModelVariant.v5Pdd4,
-      ]);
-    });
-
-    test('the desktop does not offer v4.1 MF, and keeps it stored', () async {
-      await prefs.setString('irodori_model_variant', 'v4.1-mf');
-      final container = containerOn(isIOS: false);
-
-      expect(
-        container.read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v3,
-      );
-      expect(prefs.getString('irodori_model_variant'), 'v4.1-mf');
-    });
-
-    test('a v5 choice is restored on either platform', () async {
-      await prefs.setString('irodori_model_variant', 'v5');
-
-      expect(
-        containerOn(isIOS: true).read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v5,
-      );
-      expect(
-        containerOn(isIOS: false).read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v5,
-      );
-    });
-
-    test('a v5 PDD 4step choice is restored on either platform', () async {
-      await prefs.setString('irodori_model_variant', 'v5-pdd4');
-
-      expect(
-        containerOn(isIOS: true).read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v5Pdd4,
-      );
-      expect(
-        containerOn(isIOS: false).read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v5Pdd4,
-      );
-    });
-
-    test('the default is v3 on the desktop', () {
-      final container = containerOn(isIOS: false);
-
-      expect(
-        container.read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v3,
-      );
-    });
-
-    test('the default is v4.1 MF on iOS', () {
-      final container = containerOn(isIOS: true);
-
-      expect(
-        container.read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v41Mf,
-      );
-    });
-
-    test('a variant iOS cannot run resolves without being rewritten', () async {
-      await prefs.setString('irodori_model_variant', 'v3');
-      final container = containerOn(isIOS: true);
-
-      expect(
-        container.read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v41Mf,
-      );
-      expect(prefs.getString('irodori_model_variant'), 'v3');
-    });
-
-    test('a persisted desktop choice is restored', () async {
-      await prefs.setString('irodori_model_variant', 'v4');
-      final container = containerOn(isIOS: false);
-
-      expect(
-        container.read(irodoriModelVariantProvider),
-        IrodoriModelVariant.v4,
-      );
-    });
-
-    test('the model directory follows the resolved variant on iOS', () {
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          libraryPathProvider.overrideWithValue('/home/user/NovelViewer'),
-          platformCapabilitiesProvider.overrideWithValue(
-            const PlatformCapabilities.forPlatform(isIOS: true, isMacOS: false),
-          ),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      expect(
-        container.read(irodoriModelDirProvider),
-        p.join('/home/user', 'models', 'Irodori-TTS-v4.1-Small-MF-GGUF'),
-      );
-    });
-  });
-
   group('irodoriModelDirProvider', () {
-    test('resolves to models/Irodori-TTS-600M-v3-VoiceDesign-GGUF', () {
+    test('resolves to models/Irodori-TTS-v5-Small-PDD-4step-GGUF', () {
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -521,7 +390,7 @@ void main() {
 
       expect(
         container.read(irodoriModelDirProvider),
-        p.join('/home/user', 'models', 'Irodori-TTS-600M-v3-VoiceDesign-GGUF'),
+        p.join('/home/user', 'models', 'Irodori-TTS-v5-Small-PDD-4step-GGUF'),
       );
     });
 
@@ -535,69 +404,6 @@ void main() {
       addTearDown(container.dispose);
 
       expect(container.read(irodoriModelDirProvider), '');
-    });
-  });
-
-  group('irodoriSpeakerGuidanceScaleProvider', () {
-    test('returns 5.0 by default', () {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      expect(container.read(irodoriSpeakerGuidanceScaleProvider), 5.0);
-    });
-
-    test('setValue persists and updates state', () async {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      await container
-          .read(irodoriSpeakerGuidanceScaleProvider.notifier)
-          .setValue(4.2);
-
-      expect(container.read(irodoriSpeakerGuidanceScaleProvider), 4.2);
-      expect(prefs.getDouble('irodori_speaker_guidance_scale'), 4.2);
-    });
-  });
-
-  group('irodoriCaptionGuidanceScaleProvider', () {
-    test('returns 3.0 by default', () {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      expect(container.read(irodoriCaptionGuidanceScaleProvider), 3.0);
-    });
-
-    test('setValue persists and updates state', () async {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      await container
-          .read(irodoriCaptionGuidanceScaleProvider.notifier)
-          .setValue(4.5);
-
-      expect(container.read(irodoriCaptionGuidanceScaleProvider), 4.5);
-      expect(prefs.getDouble('irodori_caption_guidance_scale'), 4.5);
-    });
-  });
-
-  group('irodoriNumInferenceStepsProvider', () {
-    test('returns 40 by default', () {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      expect(container.read(irodoriNumInferenceStepsProvider), 40);
-    });
-
-    test('setValue persists and updates state', () async {
-      final container = createContainer();
-      addTearDown(container.dispose);
-
-      await container
-          .read(irodoriNumInferenceStepsProvider.notifier)
-          .setValue(20);
-
-      expect(container.read(irodoriNumInferenceStepsProvider), 20);
-      expect(prefs.getInt('irodori_num_inference_steps'), 20);
     });
   });
 

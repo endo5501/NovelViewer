@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
 
 /// Whether text-to-speech can run on this platform.
@@ -39,11 +38,6 @@ final defaultTtsEngineProvider = Provider<TtsEngineType>(
 /// has no iOS build, so the export button is withheld there.
 final ttsAudioExportSupportedProvider = Provider<bool>(
   (ref) => ref.watch(platformCapabilitiesProvider).ttsAudioExport,
-);
-
-/// The Irodori-TTS variants offered here (`irodori-model-variant`).
-final irodoriLineupProvider = Provider<IrodoriLineup>(
-  (ref) => ref.watch(platformCapabilitiesProvider).irodoriLineup,
 );
 
 /// Whether a reference voice can be recorded with the microphone here.

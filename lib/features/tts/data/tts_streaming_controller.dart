@@ -727,16 +727,12 @@ class TtsStreamingController {
         // Newly-generated segments (no DB row) carry no memo yet, so they
         // synthesise caption-less; stored segments regenerated after a memo
         // was written get the caption.
-        final irodoriParams = config.irodoriSynthesisParams;
         final caption = TtsEngineConfig.captionFromMemo(config, dbRow?.memo);
         final result = await _session
             .synthesize(
               text: synthText,
               refWavPath: synthRefWavPath,
               caption: caption,
-              speakerGuidanceScale: irodoriParams?.speakerGuidanceScale,
-              captionGuidanceScale: irodoriParams?.captionGuidanceScale,
-              numInferenceSteps: irodoriParams?.numInferenceSteps,
             )
             .whenComplete(() => _generating = false);
         // A null result is either a real synthesis failure or an abort. As

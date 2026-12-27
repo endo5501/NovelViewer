@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/synthesis_foreground_gate.dart';
 import 'package:novel_viewer/features/tts/data/text_segmenter.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
@@ -19,14 +18,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../tts/support/scripted_tts_isolate.dart';
 
-const _config = IrodoriEngineConfig(
-  modelDir: '/fake/model',
-  sampleRate: 24000,
-  variant: IrodoriModelVariant.v3,
-  speakerGuidanceScale: 5.0,
-  captionGuidanceScale: 3.0,
-  numInferenceSteps: 40,
-);
+const _config = IrodoriEngineConfig(modelDir: '/fake/model', sampleRate: 24000);
 
 class _RecordingInhibitor implements SleepInhibitor {
   final calls = <String>[];

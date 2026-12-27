@@ -27,22 +27,6 @@ enum ProgressSyncSignIn {
   ios,
 }
 
-/// The set of Irodori-TTS variants a platform offers.
-///
-/// Declared beside the capability model rather than with the Irodori variants
-/// so that this model, like [ProgressSyncSignIn], depends on nothing in the
-/// features. Each variant names the lineups it belongs to
-/// (`irodori-model-variant`): the desktop runs both audio.cpp and speech.cpp,
-/// so the runtime alone no longer says which variants a platform offers.
-enum IrodoriLineup {
-  /// macOS and Windows: v3 and v4 on audio.cpp, v5 on speech.cpp.
-  desktop,
-
-  /// iOS: speech.cpp only, since audio.cpp's models exceed the memory an iPad
-  /// grants an app.
-  ios,
-}
-
 /// How the app keeps the system from going to sleep by itself during long work.
 enum SleepInhibition {
   none,
@@ -64,7 +48,6 @@ class PlatformCapabilities {
     required this.llmSummary,
     required this.onDeviceLlm,
     this.progressSyncSignIn = ProgressSyncSignIn.desktop,
-    this.irodoriLineup = IrodoriLineup.desktop,
     this.voiceRecording = true,
     this.voiceFileDragDrop = true,
     this.voicesFolderReveal = true,
@@ -77,10 +60,8 @@ class PlatformCapabilities {
   ///
   /// Speech synthesis is answered per engine, because each runs on a native
   /// library built per platform and they do not share an answer. Piper is
-  /// built and verified for iOS (piper-ios-build). Irodori-TTS is offered everywhere, on a
-  /// runtime that differs by platform: audio.cpp's model exceeds the memory an
-  /// iPad grants an app, and speech.cpp's v4.1 Small MF fits
-  /// (speech-cpp-ios-build). MP3 export is withheld on iOS: the iOS LAME build
+  /// built and verified for iOS (piper-ios-build). Irodori-TTS is offered
+  /// everywhere, on speech.cpp. MP3 export is withheld on iOS: the iOS LAME build
   /// is there to decode MP3 reference voices, and export is not verified on
   /// iOS.
   ///
@@ -131,7 +112,6 @@ class PlatformCapabilities {
   }) : piperTts = true,
        irodoriTts = true,
        irodoriTtsByDefault = !isIOS,
-       irodoriLineup = isIOS ? IrodoriLineup.ios : IrodoriLineup.desktop,
        voiceRecording = !isIOS,
        voiceFileDragDrop = !isIOS,
        voicesFolderReveal = !isIOS,
@@ -164,9 +144,6 @@ class PlatformCapabilities {
   /// rather than Piper. Not on iOS: readers there who never chose use Piper,
   /// and an update must not ask them for a 1.76 GB model.
   final bool irodoriTtsByDefault;
-
-  /// The Irodori-TTS variants offered here.
-  final IrodoriLineup irodoriLineup;
 
   /// Recording a reference voice with the microphone.
   final bool voiceRecording;

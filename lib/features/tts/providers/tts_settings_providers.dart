@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/data/settings_repository.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/voice_reference_service.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
@@ -63,10 +63,8 @@ class _SystemVoiceFilePicker implements VoiceFilePicker {
 /// the rule synthesis follows (`TtsEngineConfig.referenceExtensionsFor`), for
 /// the voice lists, which show only these.
 final acceptedReferenceExtensionsProvider = Provider<Set<String>>(
-  (ref) => TtsEngineConfig.referenceExtensionsFor(
-    ref.watch(ttsEngineTypeProvider),
-    irodoriVariant: ref.watch(irodoriModelVariantProvider),
-  ),
+  (ref) =>
+      TtsEngineConfig.referenceExtensionsFor(ref.watch(ttsEngineTypeProvider)),
 );
 
 /// The reference voices the engine in use can read, for the voice lists of
@@ -263,114 +261,11 @@ class PiperNoiseWNotifier extends _SettingDoubleNotifier {
       (repo, value) => repo.setPiperNoiseW(value);
 }
 
-// --- Irodori model variant ---
-
-/// The variants this platform offers, in the order the selector lists them:
-/// those in the platform's Irodori lineup, in enum order.
-final supportedIrodoriVariantsProvider = Provider<List<IrodoriModelVariant>>((
-  ref,
-) {
-  final lineup = ref.watch(irodoriLineupProvider);
-  return [
-    for (final variant in IrodoriModelVariant.values)
-      if (variant.lineups.contains(lineup)) variant,
-  ];
-});
-
-final irodoriModelVariantProvider =
-    NotifierProvider<IrodoriModelVariantNotifier, IrodoriModelVariant>(
-      IrodoriModelVariantNotifier.new,
-    );
-
-/// The variant in use: the persisted choice when this platform runs it,
-/// otherwise the first variant it does run.
-///
-/// The persisted value is left alone, as [TtsEngineTypeNotifier] leaves the
-/// engine: a reader who restores a desktop backup on the iPad keeps their
-/// desktop choice there.
-class IrodoriModelVariantNotifier extends Notifier<IrodoriModelVariant> {
-  @override
-  IrodoriModelVariant build() {
-    final persisted = ref
-        .watch(settingsRepositoryProvider)
-        .getIrodoriModelVariant();
-    final supported = ref.watch(supportedIrodoriVariantsProvider);
-    if (supported.isEmpty || supported.contains(persisted)) return persisted;
-    return supported.first;
-  }
-
-  Future<void> setValue(IrodoriModelVariant value) async {
-    await ref.read(settingsRepositoryProvider).setIrodoriModelVariant(value);
-    state = value;
-  }
-}
-
 // --- Irodori model directory ---
 
-/// Directory holding the selected variant's single GGUF.
-///
-/// Each variant gets its own directory because the native loader refuses to
-/// start when a model directory contains more than one `.gguf`.
+/// Directory holding the Irodori-TTS model's GGUF.
 final irodoriModelDirProvider = Provider<String>((ref) {
   final modelsBaseDir = ref.watch(modelsDirectoryPathProvider);
   if (modelsBaseDir == null) return '';
-  final variant = ref.watch(irodoriModelVariantProvider);
-  return p.join(modelsBaseDir, variant.modelDirName);
+  return p.join(modelsBaseDir, IrodoriModel.dirName);
 });
-
-// --- Irodori synthesis parameters ---
-
-abstract class _SettingIntNotifier extends Notifier<int> {
-  int Function(SettingsRepository) get _getter;
-  Future<void> Function(SettingsRepository, int) get _setter;
-
-  @override
-  int build() => _getter(ref.watch(settingsRepositoryProvider));
-
-  Future<void> setValue(int value) async {
-    await _setter(ref.read(settingsRepositoryProvider), value);
-    state = value;
-  }
-}
-
-final irodoriSpeakerGuidanceScaleProvider =
-    NotifierProvider<IrodoriSpeakerGuidanceScaleNotifier, double>(
-      IrodoriSpeakerGuidanceScaleNotifier.new,
-    );
-
-class IrodoriSpeakerGuidanceScaleNotifier extends _SettingDoubleNotifier {
-  @override
-  double Function(SettingsRepository) get _getter =>
-      (repo) => repo.getIrodoriSpeakerGuidanceScale();
-  @override
-  Future<void> Function(SettingsRepository, double) get _setter =>
-      (repo, value) => repo.setIrodoriSpeakerGuidanceScale(value);
-}
-
-final irodoriCaptionGuidanceScaleProvider =
-    NotifierProvider<IrodoriCaptionGuidanceScaleNotifier, double>(
-      IrodoriCaptionGuidanceScaleNotifier.new,
-    );
-
-class IrodoriCaptionGuidanceScaleNotifier extends _SettingDoubleNotifier {
-  @override
-  double Function(SettingsRepository) get _getter =>
-      (repo) => repo.getIrodoriCaptionGuidanceScale();
-  @override
-  Future<void> Function(SettingsRepository, double) get _setter =>
-      (repo, value) => repo.setIrodoriCaptionGuidanceScale(value);
-}
-
-final irodoriNumInferenceStepsProvider =
-    NotifierProvider<IrodoriNumInferenceStepsNotifier, int>(
-      IrodoriNumInferenceStepsNotifier.new,
-    );
-
-class IrodoriNumInferenceStepsNotifier extends _SettingIntNotifier {
-  @override
-  int Function(SettingsRepository) get _getter =>
-      (repo) => repo.getIrodoriNumInferenceSteps();
-  @override
-  Future<void> Function(SettingsRepository, int) get _setter =>
-      (repo, value) => repo.setIrodoriNumInferenceSteps(value);
-}

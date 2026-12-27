@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/data/tts_dictionary_database.dart';
@@ -28,18 +27,19 @@ IrodoriEngineConfig _irodoriConfig({
   String modelDir = '/fake/irodori',
   int sampleRate = 48000,
   String? refWavPath,
-  double speakerGuidanceScale = 5.0,
-  double captionGuidanceScale = 3.0,
-  int numInferenceSteps = 40,
-  IrodoriModelVariant variant = IrodoriModelVariant.v3,
 }) => IrodoriEngineConfig(
   modelDir: modelDir,
   sampleRate: sampleRate,
-  variant: variant,
   refWavPath: refWavPath,
-  speakerGuidanceScale: speakerGuidanceScale,
-  captionGuidanceScale: captionGuidanceScale,
-  numInferenceSteps: numInferenceSteps,
+);
+
+const _piperConfig = PiperEngineConfig(
+  modelDir: '/fake/piper/model.onnx',
+  sampleRate: 22050,
+  dicDir: '/fake/dic',
+  lengthScale: 1.0,
+  noiseScale: 0.667,
+  noiseW: 0.8,
 );
 
 class FakeTtsIsolate implements TtsIsolate {
@@ -66,7 +66,7 @@ class FakeTtsIsolate implements TtsIsolate {
   Stream<TtsIsolateResponse> get responses => _responseController.stream;
 
   @override
-  int? debugAbortHandleAddressFor(TtsAbortFamily family) => null;
+  int? get debugAbortHandleAddress => null;
 
   @override
   Future<void> spawn() async {
@@ -77,16 +77,11 @@ class FakeTtsIsolate implements TtsIsolate {
   void loadModel(
     String modelDir, {
     required TtsEngineType engineType,
-    int nThreads = 4,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    bool durationCorrection = false,
-    IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
-    bool irodoriAcceptsGuidance = false,
-    String? irodoriCodecDecoder,
   }) {
     if (blockModelLoad) return;
     Future.microtask(() {
@@ -99,14 +94,7 @@ class FakeTtsIsolate implements TtsIsolate {
   }
 
   @override
-  void synthesize(
-    String text, {
-    String? refWavPath,
-    String? caption,
-    double? speakerGuidanceScale,
-    double? captionGuidanceScale,
-    int? numInferenceSteps,
-  }) {
+  void synthesize(String text, {String? refWavPath, String? caption}) {
     synthesizeRequests.add((text, refWavPath));
     synthesizeCaptions.add(caption);
     if (synthesizeGate != null) {
@@ -625,11 +613,11 @@ void main() {
       );
     });
 
-    // v5 reads [...] and <...> as tags. The novel's own brackets are taken out
+    // Irodori-TTS reads [...] and <...> as tags. The novel's own brackets are taken out
     // where the dictionary is applied, before it; text edited on this screen
-    // keeps them, so a tag written there directs v5 (design D6).
+    // keeps them, so a tag written there directs the speech (design D6).
     group('text tag brackets', () {
-      final v5 = _irodoriConfig(variant: IrodoriModelVariant.v5);
+      final irodori = _irodoriConfig();
 
       TtsEditController controllerWith({TtsDictionaryRepository? dict}) =>
           TtsEditController(
@@ -642,7 +630,7 @@ void main() {
 
       setUp(() => tagIsolate = FakeTtsIsolate());
 
-      test('loadSegments strips them for display on v5', () async {
+      test('loadSegments strips them for display', () async {
         final controller = controllerWith();
 
         await controller.loadSegments(
@@ -681,7 +669,7 @@ void main() {
         expect(controller.segments[0].text, '[注]晴れ。');
       });
 
-      test('an unsaved segment is spoken without them on v5', () async {
+      test('an unsaved segment is spoken without them', () async {
         final controller = controllerWith();
         await controller.loadSegments(
           text: '[注]晴れ。',
@@ -692,13 +680,13 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: v5,
+          config: irodori,
         );
 
         expect(tagIsolate.synthesizeRequests.first.$1, '注晴れ。');
       });
 
-      test('an unsaved segment keeps them on another variant', () async {
+      test('an unsaved segment keeps them on Piper', () async {
         final controller = controllerWith(dict: dictRepository);
         await controller.loadSegments(
           text: '[注]晴れ。',
@@ -709,13 +697,13 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: _irodoriConfig(),
+          config: _piperConfig,
         );
 
         expect(tagIsolate.synthesizeRequests.first.$1, '[注]晴れ。');
       });
 
-      test('a tag written on this screen reaches v5', () async {
+      test('a tag written on this screen reaches the engine', () async {
         final controller = controllerWith(dict: dictRepository);
         await controller.loadSegments(
           text: '今日は晴れ。',
@@ -731,7 +719,7 @@ void main() {
         await controller.generateSegment(
           resolveRefWavPath: null,
           segmentIndex: 0,
-          config: v5,
+          config: irodori,
         );
 
         expect(
@@ -872,10 +860,7 @@ void main() {
 
       test('a reference the engine cannot read is spoken without one, in '
           'single and bulk generation', () async {
-        final config = _irodoriConfig(
-          variant: IrodoriModelVariant.v41Mf,
-          refWavPath: '/voices/Global.wav',
-        );
+        final config = _irodoriConfig(refWavPath: '/voices/Global.wav');
         final singleIsolate = FakeTtsIsolate();
         final single = await loadedController(singleIsolate);
         await single.updateSegmentRefWavPath(0, 'Anna.flac');
@@ -894,7 +879,7 @@ void main() {
         );
         await bulk.loadSegments(
           text: '一つ目の文です。',
-          fileName: 'bulk-mf.txt',
+          fileName: 'bulk-flac.txt',
           sampleRate: 48000,
         );
         await bulk.updateSegmentRefWavPath(0, 'Anna.flac');
@@ -907,12 +892,9 @@ void main() {
         expect(bulkIsolate.synthesizeRequests.single.$2, isNull);
       });
 
-      test('an MP3 reference is used on the speech.cpp variant, in '
+      test('an MP3 reference is used in '
           'single and bulk generation', () async {
-        final config = _irodoriConfig(
-          variant: IrodoriModelVariant.v41Mf,
-          refWavPath: '/voices/Global.wav',
-        );
+        final config = _irodoriConfig(refWavPath: '/voices/Global.wav');
         final singleIsolate = FakeTtsIsolate();
         final single = await loadedController(singleIsolate);
         await single.updateSegmentRefWavPath(0, 'Anna.mp3');
@@ -931,7 +913,7 @@ void main() {
         );
         await bulk.loadSegments(
           text: '一つ目の文です。',
-          fileName: 'bulk-mf-mp3.txt',
+          fileName: 'bulk-mp3.txt',
           sampleRate: 48000,
         );
         await bulk.updateSegmentRefWavPath(0, 'Anna.mp3');

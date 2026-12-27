@@ -5,12 +5,12 @@ import 'dart:ui' show AppLifecycleState, TextRange;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/synthesis_foreground_gate.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/data/tts_dictionary_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_dictionary_repository.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 import 'package:novel_viewer/features/tts/data/tts_playback_controller.dart';
@@ -20,6 +20,7 @@ import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/shared/utils/content_hash.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support/held_file.dart';
@@ -87,7 +88,7 @@ class _FakeTtsIsolate implements TtsIsolate {
   Stream<TtsIsolateResponse> get responses => _responseController.stream;
 
   @override
-  int? debugAbortHandleAddressFor(TtsAbortFamily family) => null;
+  int? get debugAbortHandleAddress => null;
 
   @override
   Future<void> spawn() async {
@@ -98,16 +99,11 @@ class _FakeTtsIsolate implements TtsIsolate {
   void loadModel(
     String modelDir, {
     required TtsEngineType engineType,
-    int nThreads = 4,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    bool durationCorrection = false,
-    IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
-    bool irodoriAcceptsGuidance = false,
-    String? irodoriCodecDecoder,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
@@ -133,14 +129,7 @@ class _FakeTtsIsolate implements TtsIsolate {
   }
 
   @override
-  void synthesize(
-    String text, {
-    String? refWavPath,
-    String? caption,
-    double? speakerGuidanceScale,
-    double? captionGuidanceScale,
-    int? numInferenceSteps,
-  }) {
+  void synthesize(String text, {String? refWavPath, String? caption}) {
     synthesizeRequests.add(text);
     synthesizeRefWavPaths.add(refWavPath);
     synthesizeCaptions.add(caption);
@@ -510,18 +499,10 @@ IrodoriEngineConfig _irodoriConfig({
   String modelDir = '/fake/irodori',
   int sampleRate = 48000,
   String? refWavPath,
-  double speakerGuidanceScale = 5.0,
-  double captionGuidanceScale = 3.0,
-  int numInferenceSteps = 40,
-  IrodoriModelVariant variant = IrodoriModelVariant.v3,
 }) => IrodoriEngineConfig(
   modelDir: modelDir,
   sampleRate: sampleRate,
-  variant: variant,
   refWavPath: refWavPath,
-  speakerGuidanceScale: speakerGuidanceScale,
-  captionGuidanceScale: captionGuidanceScale,
-  numInferenceSteps: numInferenceSteps,
 );
 
 /// Test helper that builds a Piper engine config with sensible defaults.
@@ -611,7 +592,7 @@ void main() {
       );
     });
 
-    // v5 reads [...] and <...> as tags, so the novel's own brackets are taken
+    // Irodori-TTS reads [...] and <...> as tags, so the novel's own brackets are taken
     // out before the dictionary (design D6).
     group('text tag brackets', () {
       Future<_FakeTtsIsolate> play(TtsEngineConfig config) async {
@@ -634,27 +615,17 @@ void main() {
         return isolate;
       }
 
-      test('an unsaved segment is spoken without them on v5', () async {
-        final isolate = await play(
-          _irodoriConfig(variant: IrodoriModelVariant.v5),
-        );
-
-        expect(isolate.synthesizeRequests.first, '注今日はb晴れ/b。');
-      });
-
       test(
-        'an unsaved segment is spoken without them on v5 PDD 4step',
+        'an unsaved segment is spoken without them on Irodori-TTS',
         () async {
-          final isolate = await play(
-            _irodoriConfig(variant: IrodoriModelVariant.v5Pdd4),
-          );
+          final isolate = await play(_irodoriConfig());
 
           expect(isolate.synthesizeRequests.first, '注今日はb晴れ/b。');
         },
       );
 
-      test('an unsaved segment keeps them on another variant', () async {
-        final isolate = await play(_irodoriConfig());
+      test('an unsaved segment keeps them on Piper', () async {
+        final isolate = await play(_piperConfig());
 
         expect(isolate.synthesizeRequests.first, '[注]今日は<b>晴れ</b>。');
       });
@@ -1594,62 +1565,53 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _irodoriConfig(
-          variant: IrodoriModelVariant.v41Mf,
-          refWavPath: '/voices/global.wav',
-        ),
+        config: _irodoriConfig(refWavPath: '/voices/global.wav'),
         resolveRefWavPath: (fileName) => '/voices/$fileName',
       );
 
       expect(isolate.synthesizeRefWavPaths, [null, '/voices/global.wav']);
     });
 
-    test(
-      'a segment\'s MP3 reference is used on the speech.cpp variant',
-      () async {
-        const text = '文1。文2。';
-        final episodeId = await repository.createEpisode(
-          fileName: '0001_テスト.txt',
-          sampleRate: 48000,
-          status: TtsEpisodeStatus.partial,
-          textHash: _computeTextHash(text),
-        );
-        await repository.insertSegment(
-          episodeId: episodeId,
-          segmentIndex: 0,
-          text: '文1。',
-          textOffset: 0,
-          textLength: 3,
-          refWavPath: 'narrator.mp3',
-        );
+    test('a segment\'s MP3 reference is used', () async {
+      const text = '文1。文2。';
+      final episodeId = await repository.createEpisode(
+        fileName: '0001_テスト.txt',
+        sampleRate: 48000,
+        status: TtsEpisodeStatus.partial,
+        textHash: _computeTextHash(text),
+      );
+      await repository.insertSegment(
+        episodeId: episodeId,
+        segmentIndex: 0,
+        text: '文1。',
+        textOffset: 0,
+        textLength: 3,
+        refWavPath: 'narrator.mp3',
+      );
 
-        final isolate = _FakeTtsIsolate();
-        final controller = TtsStreamingController(
-          read: container.read,
-          ttsIsolate: isolate,
-          audioPlayer: _AutoCompleteAudioPlayer(),
-          repository: repository,
-          tempDirPath: tempDir.path,
-          bufferDrainDelay: Duration.zero,
-        );
+      final isolate = _FakeTtsIsolate();
+      final controller = TtsStreamingController(
+        read: container.read,
+        ttsIsolate: isolate,
+        audioPlayer: _AutoCompleteAudioPlayer(),
+        repository: repository,
+        tempDirPath: tempDir.path,
+        bufferDrainDelay: Duration.zero,
+      );
 
-        await controller.start(
-          modelsReady: true,
-          text: text,
-          fileName: '0001_テスト.txt',
-          config: _irodoriConfig(
-            variant: IrodoriModelVariant.v41Mf,
-            refWavPath: '/voices/global.wav',
-          ),
-          resolveRefWavPath: (fileName) => '/voices/$fileName',
-        );
+      await controller.start(
+        modelsReady: true,
+        text: text,
+        fileName: '0001_テスト.txt',
+        config: _irodoriConfig(refWavPath: '/voices/global.wav'),
+        resolveRefWavPath: (fileName) => '/voices/$fileName',
+      );
 
-        expect(isolate.synthesizeRefWavPaths, [
-          '/voices/narrator.mp3',
-          '/voices/global.wav',
-        ]);
-      },
-    );
+      expect(isolate.synthesizeRefWavPaths, [
+        '/voices/narrator.mp3',
+        '/voices/global.wav',
+      ]);
+    });
 
     test(
       'on-demand generation stores NULL ref_wav_path for new segments',
@@ -3034,7 +2996,7 @@ void main() {
         expect(isolate.loadModelCalls, hasLength(1));
         final call = isolate.loadModelCalls.first;
         expect(call.engineType, TtsEngineType.irodori);
-        expect(call.modelDir, '/models/irodori');
+        expect(call.modelDir, p.join('/models/irodori', IrodoriModel.fileName));
       });
     });
   });

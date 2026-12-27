@@ -154,19 +154,6 @@ void main() {
           ? null
           : 'needs macos/Frameworks/libspeech_cpp.dylib',
     );
-
-    test(
-      'binds speech_request_set_float',
-      () {
-        final bindings = SpeechCppNativeBindings(
-          DynamicLibrary.open(dylib.absolute.path),
-        );
-        expect(() => bindings.requestSetFloat, returnsNormally);
-      },
-      skip: Platform.isMacOS && dylib.existsSync()
-          ? null
-          : 'needs macos/Frameworks/libspeech_cpp.dylib',
-    );
   });
 
   group('SpeechCppErrors.check', () {
@@ -243,10 +230,6 @@ void main() {
           applied.add((option, value));
           return _ok;
         },
-        setFloat: (request, option, value) {
-          applied.add((option, value));
-          return _ok;
-        },
         errors: _errors(lastError: 'unknown option'),
       );
     });
@@ -259,34 +242,6 @@ void main() {
     test('a known int option is set under the id the library gave', () {
       options.setInt(nullptr, 'seed', 7);
       expect(applied, [(41, 7)]);
-    });
-
-    test('a known float option is set under the id the library gave', () {
-      options.setFloat(nullptr, 'cfg_scale_speaker', 6.0);
-      expect(applied, [(42, 6.0)]);
-    });
-
-    test('a float the library refuses names the option and the detail', () {
-      final refusing = SpeechCppOptions(
-        optionFromName: (name, out) {
-          out.value = 42;
-          return _ok;
-        },
-        setString: (request, option, value) => _invalidArgument,
-        setInt: (request, option, value) => _invalidArgument,
-        setFloat: (request, option, value) => _invalidArgument,
-        errors: _errors(lastError: 'cfg_scale_speaker must be at most 20'),
-      );
-      expect(
-        () => refusing.setFloat(nullptr, 'cfg_scale_speaker', 99.0),
-        throwsA(
-          isA<SpeechCppException>().having(
-            (e) => e.toString(),
-            'message',
-            allOf(contains('cfg_scale_speaker'), contains('at most 20')),
-          ),
-        ),
-      );
     });
 
     test('an unknown option names itself and sets nothing', () {
@@ -311,7 +266,6 @@ void main() {
         },
         setString: (request, option, value) => _invalidArgument,
         setInt: (request, option, value) => _invalidArgument,
-        setFloat: (request, option, value) => _invalidArgument,
         errors: _errors(lastError: 'voice "nobody" is not one of none'),
       );
       expect(

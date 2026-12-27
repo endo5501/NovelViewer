@@ -5,9 +5,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:logging/logging.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_spec_installer.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 import 'package:novel_viewer/features/tts/data/tts_session.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
@@ -20,11 +19,7 @@ class _LoadModelCall {
     this.lengthScale,
     this.noiseScale,
     this.noiseW,
-    this.durationCorrection = false,
-    this.irodoriRuntime = IrodoriRuntime.audioCpp,
     this.referenceTempDir,
-    this.irodoriAcceptsGuidance = false,
-    this.irodoriCodecDecoder,
   });
   final String modelDir;
   final TtsEngineType engineType;
@@ -32,23 +27,7 @@ class _LoadModelCall {
   final double? lengthScale;
   final double? noiseScale;
   final double? noiseW;
-  final bool durationCorrection;
-  final IrodoriRuntime irodoriRuntime;
   final String? referenceTempDir;
-  final bool irodoriAcceptsGuidance;
-  final String? irodoriCodecDecoder;
-}
-
-/// Records the model directories the session asks for a contract copy in.
-class _RecordingSpecInstaller extends IrodoriModelSpecInstaller {
-  _RecordingSpecInstaller() : super(loadSpec: () async => '{}');
-
-  final installedIn = <String>[];
-
-  @override
-  Future<void> install(String modelDir) async {
-    installedIn.add(modelDir);
-  }
 }
 
 class _FakeTtsIsolate implements TtsIsolate {
@@ -61,9 +40,6 @@ class _FakeTtsIsolate implements TtsIsolate {
   final loadModelCalls = <_LoadModelCall>[];
   final synthesizeRequests = <(String text, String? refWavPath)>[];
   final synthesizeCaptions = <String?>[];
-  final synthesizeSpeakerGuidance = <double?>[];
-  final synthesizeCaptionGuidance = <double?>[];
-  final synthesizeSteps = <int?>[];
   Completer<void>? synthesizeGate;
   bool blockModelLoad = false;
   bool autoSucceedSynthesis = true;
@@ -72,7 +48,7 @@ class _FakeTtsIsolate implements TtsIsolate {
   Stream<TtsIsolateResponse> get responses => _responseController.stream;
 
   @override
-  int? debugAbortHandleAddressFor(TtsAbortFamily family) => null;
+  int? get debugAbortHandleAddress => null;
 
   @override
   bool get hasWorkerDied => workerDied;
@@ -89,16 +65,11 @@ class _FakeTtsIsolate implements TtsIsolate {
   void loadModel(
     String modelDir, {
     required TtsEngineType engineType,
-    int nThreads = 4,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    bool durationCorrection = false,
-    IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
-    bool irodoriAcceptsGuidance = false,
-    String? irodoriCodecDecoder,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
@@ -108,11 +79,7 @@ class _FakeTtsIsolate implements TtsIsolate {
         lengthScale: lengthScale,
         noiseScale: noiseScale,
         noiseW: noiseW,
-        durationCorrection: durationCorrection,
-        irodoriRuntime: irodoriRuntime,
         referenceTempDir: referenceTempDir,
-        irodoriAcceptsGuidance: irodoriAcceptsGuidance,
-        irodoriCodecDecoder: irodoriCodecDecoder,
       ),
     );
     if (blockModelLoad) return;
@@ -124,19 +91,9 @@ class _FakeTtsIsolate implements TtsIsolate {
   }
 
   @override
-  void synthesize(
-    String text, {
-    String? refWavPath,
-    String? caption,
-    double? speakerGuidanceScale,
-    double? captionGuidanceScale,
-    int? numInferenceSteps,
-  }) {
+  void synthesize(String text, {String? refWavPath, String? caption}) {
     synthesizeRequests.add((text, refWavPath));
     synthesizeCaptions.add(caption);
-    synthesizeSpeakerGuidance.add(speakerGuidanceScale);
-    synthesizeCaptionGuidance.add(captionGuidanceScale);
-    synthesizeSteps.add(numInferenceSteps);
     if (synthesizeGate != null) return;
     if (!autoSucceedSynthesis) return;
     Future.microtask(() {
@@ -234,230 +191,47 @@ void main() {
       await session.dispose();
     });
 
-    test('ensureModelLoaded sends loadModel for irodori config', () async {
+    test('Irodori-TTS is given a directory for MP3 conversions', () async {
+      // The worker cannot reach path_provider, so the session finds the
+      // temporary directory and sends it with the load (design D4).
       final isolate = _FakeTtsIsolate();
-      final session = TtsSession(isolate: isolate);
+      final session = TtsSession(
+        isolate: isolate,
+        temporaryDirectory: () async => Directory('/var/tmp/app'),
+      );
 
       await session.ensureModelLoaded(_irodori());
 
-      expect(isolate.spawned, isTrue);
-      expect(isolate.loadModelCalls, hasLength(1));
-      final call = isolate.loadModelCalls.first;
-      expect(call.engineType, TtsEngineType.irodori);
-      expect(call.modelDir, '/i/m');
+      expect(isolate.loadModelCalls.single.referenceTempDir, '/var/tmp/app');
       await session.dispose();
     });
-
-    test(
-      'ensureModelLoaded names the runtime of the irodori variant',
-      () async {
-        for (final variant in IrodoriModelVariant.values) {
-          final isolate = _FakeTtsIsolate();
-          final session = TtsSession(
-            isolate: isolate,
-            irodoriSpecInstaller: _RecordingSpecInstaller(),
-          );
-
-          await session.ensureModelLoaded(
-            IrodoriEngineConfig(
-              modelDir: '/i/${variant.storageKey}',
-              sampleRate: 48000,
-              variant: variant,
-              speakerGuidanceScale: 5.0,
-              captionGuidanceScale: 3.0,
-              numInferenceSteps: 40,
-            ),
-          );
-
-          expect(
-            isolate.loadModelCalls.single.irodoriRuntime,
-            variant.runtime,
-            reason: 'variant ${variant.storageKey}',
-          );
-          await session.dispose();
-        }
-      },
-    );
-
-    test(
-      'a speech.cpp variant is given a directory for MP3 conversions',
-      () async {
-        // The worker cannot reach path_provider, so the session finds the
-        // temporary directory and sends it with the load (design D4).
-        final isolate = _FakeTtsIsolate();
-        final session = TtsSession(
-          isolate: isolate,
-          irodoriSpecInstaller: _RecordingSpecInstaller(),
-          temporaryDirectory: () async => Directory('/var/tmp/app'),
-        );
-
-        await session.ensureModelLoaded(_irodoriMf());
-
-        expect(isolate.loadModelCalls.single.referenceTempDir, '/var/tmp/app');
-        await session.dispose();
-      },
-    );
 
     test('without a temporary directory the model still loads', () async {
       // Only an MP3 reference needs the directory; a WAVE one does not.
       final isolate = _FakeTtsIsolate();
       final session = TtsSession(
         isolate: isolate,
-        irodoriSpecInstaller: _RecordingSpecInstaller(),
         temporaryDirectory: () async =>
             throw const FileSystemException('cannot create'),
       );
 
-      expect(await session.ensureModelLoaded(_irodoriMf()), isTrue);
+      expect(await session.ensureModelLoaded(_irodori()), isTrue);
       expect(isolate.loadModelCalls.single.referenceTempDir, isNull);
       await session.dispose();
     });
 
-    test('an audio.cpp variant is given no such directory', () async {
-      // audio.cpp reads MP3 itself.
-      var asked = 0;
+    test('Irodori-TTS is loaded from its GGUF file', () async {
       final isolate = _FakeTtsIsolate();
-      final session = TtsSession(
-        isolate: isolate,
-        irodoriSpecInstaller: _RecordingSpecInstaller(),
-        temporaryDirectory: () async {
-          asked++;
-          return Directory('/var/tmp/app');
-        },
-      );
+      final session = TtsSession(isolate: isolate);
 
       await session.ensureModelLoaded(_irodori());
 
-      expect(isolate.loadModelCalls.single.referenceTempDir, isNull);
-      expect(asked, 0);
-      await session.dispose();
-    });
-
-    test('a speech.cpp variant is loaded from its GGUF file', () async {
-      // speech.cpp reads a model file; audio.cpp reads a directory.
-      final isolate = _FakeTtsIsolate();
-      final session = TtsSession(
-        isolate: isolate,
-        irodoriSpecInstaller: _RecordingSpecInstaller(),
-      );
-
-      await session.ensureModelLoaded(_irodoriMf());
-
+      expect(isolate.spawned, isTrue);
       final call = isolate.loadModelCalls.single;
       expect(call.engineType, TtsEngineType.irodori);
-      expect(call.irodoriRuntime, IrodoriRuntime.speechCpp);
-      expect(
-        call.modelDir,
-        p.join('/i/mf', IrodoriModelVariant.v41Mf.ggufFileName),
-      );
-      expect(call.durationCorrection, isFalse);
+      expect(call.modelDir, p.join('/i/m', IrodoriModel.fileName));
       await session.dispose();
     });
-
-    test('a speech.cpp variant gets no audio.cpp model contract', () async {
-      final installer = _RecordingSpecInstaller();
-      final isolate = _FakeTtsIsolate();
-      final session = TtsSession(
-        isolate: isolate,
-        irodoriSpecInstaller: installer,
-      );
-
-      await session.ensureModelLoaded(_irodoriMf());
-
-      expect(installer.installedIn, isEmpty);
-      await session.dispose();
-    });
-
-    // The engine validates request options against the contract embedded in
-    // the GGUF, which predates duration_correction. Writing the runtime's own
-    // contract beside the model overrides it.
-    test(
-      'ensureModelLoaded writes the model contract for irodori only',
-      () async {
-        final installer = _RecordingSpecInstaller();
-        final isolate = _FakeTtsIsolate();
-        final session = TtsSession(
-          isolate: isolate,
-          irodoriSpecInstaller: installer,
-        );
-
-        await session.ensureModelLoaded(_irodori());
-        expect(installer.installedIn, ['/i/m']);
-
-        await session.ensureModelLoaded(_piper());
-        expect(installer.installedIn, [
-          '/i/m',
-        ], reason: 'only the Irodori engine reads this contract');
-
-        await session.dispose();
-      },
-    );
-
-    // The duration correction is calibrated per variant, so it is sent with
-    // the load rather than with each synthesis request.
-    test(
-      'ensureModelLoaded sends the variant duration-correction flag',
-      () async {
-        for (final variant in IrodoriModelVariant.values) {
-          final isolate = _FakeTtsIsolate();
-          final session = TtsSession(isolate: isolate);
-
-          await session.ensureModelLoaded(
-            IrodoriEngineConfig(
-              modelDir: '/i/${variant.storageKey}',
-              sampleRate: 48000,
-              variant: variant,
-              speakerGuidanceScale: 5.0,
-              captionGuidanceScale: 3.0,
-              numInferenceSteps: 40,
-            ),
-          );
-
-          expect(
-            isolate.loadModelCalls.single.durationCorrection,
-            variant.needsDurationCorrection,
-            reason: 'variant ${variant.storageKey}',
-          );
-          await session.dispose();
-        }
-      },
-    );
-
-    // Whether the engine sets the guidance options and replaces the text's
-    // brackets are properties of the model, so they travel with the load.
-    test(
-      'ensureModelLoaded sends the variant guidance and tag traits',
-      () async {
-        for (final variant in IrodoriModelVariant.values) {
-          final isolate = _FakeTtsIsolate();
-          final session = TtsSession(isolate: isolate);
-
-          await session.ensureModelLoaded(
-            IrodoriEngineConfig(
-              modelDir: '/i/${variant.storageKey}',
-              sampleRate: 48000,
-              variant: variant,
-              speakerGuidanceScale: 5.0,
-              captionGuidanceScale: 3.0,
-              numInferenceSteps: 40,
-            ),
-          );
-
-          final call = isolate.loadModelCalls.single;
-          expect(
-            call.irodoriAcceptsGuidance,
-            variant.acceptsGuidance,
-            reason: 'variant ${variant.storageKey}',
-          );
-          expect(
-            call.irodoriCodecDecoder,
-            variant.codecDecoder,
-            reason: 'variant ${variant.storageKey}',
-          );
-          await session.dispose();
-        }
-      },
-    );
 
     test(
       'two distinct-but-equivalent Irodori configs reuse the loaded model',
@@ -465,25 +239,16 @@ void main() {
         final isolate = _FakeTtsIsolate();
         final session = TtsSession(isolate: isolate);
 
-        // Same modelDir — only synthesis-time fields (refWavPath / guidance /
-        // steps) differ. modelLoadKey is (type, modelDir), so no reload.
+        // Same modelDir — only the synthesis-time refWavPath differs. modelLoadKey is (type, modelDir), so no reload.
         const a = IrodoriEngineConfig(
           modelDir: '/i/m',
           sampleRate: 48000,
-          variant: IrodoriModelVariant.v3,
           refWavPath: '/voice/a.wav',
-          speakerGuidanceScale: 5.0,
-          captionGuidanceScale: 3.0,
-          numInferenceSteps: 40,
         );
         const b = IrodoriEngineConfig(
           modelDir: '/i/m',
           sampleRate: 48000,
-          variant: IrodoriModelVariant.v3,
           refWavPath: '/voice/b.wav',
-          speakerGuidanceScale: 6.0,
-          captionGuidanceScale: 4.5,
-          numInferenceSteps: 32,
         );
 
         await session.ensureModelLoaded(a);
@@ -499,7 +264,7 @@ void main() {
     );
 
     test(
-      'synthesize forwards caption and guidance/steps to the isolate',
+      'synthesize forwards the reference and the caption to the isolate',
       () async {
         final isolate = _FakeTtsIsolate();
         final session = TtsSession(isolate: isolate);
@@ -509,15 +274,10 @@ void main() {
           text: 'こんにちは',
           refWavPath: '/voice/ref.wav',
           caption: '落ち着いた大人の女性の声',
-          speakerGuidanceScale: 5.0,
-          captionGuidanceScale: 3.0,
-          numInferenceSteps: 40,
         );
 
+        expect(isolate.synthesizeRequests.single.$2, '/voice/ref.wav');
         expect(isolate.synthesizeCaptions.single, '落ち着いた大人の女性の声');
-        expect(isolate.synthesizeSpeakerGuidance.single, 5.0);
-        expect(isolate.synthesizeCaptionGuidance.single, 3.0);
-        expect(isolate.synthesizeSteps.single, 40);
         await session.dispose();
       },
     );
@@ -754,7 +514,11 @@ void main() {
         'when model load fails', () async {
       final isolate = _FakeTtsIsolate();
       final logger = Logger('tts.session.test.modelload');
-      final session = TtsSession(isolate: isolate, logger: logger);
+      final session = TtsSession(
+        isolate: isolate,
+        logger: logger,
+        temporaryDirectory: () async => Directory.systemTemp,
+      );
 
       final records = <LogRecord>[];
       Logger.root.level = Level.ALL;
@@ -820,7 +584,11 @@ void main() {
     test('successful model load and synthesis emit no error WARNING', () async {
       final isolate = _FakeTtsIsolate();
       final logger = Logger('tts.session.test.happy');
-      final session = TtsSession(isolate: isolate, logger: logger);
+      final session = TtsSession(
+        isolate: isolate,
+        logger: logger,
+        temporaryDirectory: () async => Directory.systemTemp,
+      );
 
       final records = <LogRecord>[];
       Logger.root.level = Level.ALL;
@@ -891,7 +659,11 @@ void main() {
       final isolate = _FakeTtsIsolate();
       isolate.blockModelLoad = true; // never replies on its own
       final logger = Logger('tts.session.test.death.load');
-      final session = TtsSession(isolate: isolate, logger: logger);
+      final session = TtsSession(
+        isolate: isolate,
+        logger: logger,
+        temporaryDirectory: () async => Directory.systemTemp,
+      );
 
       final records = <LogRecord>[];
       Logger.root.level = Level.ALL;
@@ -1072,23 +844,8 @@ void main() {
   });
 }
 
-IrodoriEngineConfig _irodoriMf() => const IrodoriEngineConfig(
-  modelDir: '/i/mf',
-  sampleRate: 48000,
-  variant: IrodoriModelVariant.v41Mf,
-  speakerGuidanceScale: 5.0,
-  captionGuidanceScale: 3.0,
-  numInferenceSteps: 40,
-);
-
-IrodoriEngineConfig _irodori({String modelDir = '/i/m'}) => IrodoriEngineConfig(
-  modelDir: modelDir,
-  sampleRate: 48000,
-  variant: IrodoriModelVariant.v3,
-  speakerGuidanceScale: 5.0,
-  captionGuidanceScale: 3.0,
-  numInferenceSteps: 40,
-);
+IrodoriEngineConfig _irodori({String modelDir = '/i/m'}) =>
+    IrodoriEngineConfig(modelDir: modelDir, sampleRate: 48000);
 
 PiperEngineConfig _piper() => const PiperEngineConfig(
   modelDir: '/p/m.onnx',

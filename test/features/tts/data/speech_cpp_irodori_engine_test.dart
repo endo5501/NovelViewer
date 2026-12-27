@@ -11,12 +11,11 @@ import 'package:novel_viewer/features/tts/data/tts_synthesis_result.dart';
 
 /// One synthesis request the fake model received.
 class _Request {
-  _Request(this.text, this.strings, this.ints, this.floats);
+  _Request(this.text, this.strings, this.ints);
 
   final String text;
   final Map<String, String> strings;
   final Map<String, int> ints;
-  final Map<String, double> floats;
 }
 
 /// Stands in for a speech.cpp model: records what it is asked and answers
@@ -46,10 +45,9 @@ class _FakeModel implements SpeechCppIrodoriModel {
     String text, {
     required Map<String, String> strings,
     required Map<String, int> ints,
-    required Map<String, double> floats,
     required bool Function() shouldStop,
   }) {
-    final request = _Request(text, strings, ints, floats);
+    final request = _Request(text, strings, ints);
     requests.add(request);
     final answer = respond;
     if (answer != null) return answer(request, shouldStop);
@@ -87,8 +85,6 @@ void main() {
     _FakeModel Function() model, {
     int maxPieceLength = 80,
     String Function(String mp3Path)? convertMp3,
-    bool acceptsGuidance = false,
-    String? codecDecoder,
   }) {
     final engine = SpeechCppIrodoriEngine(
       convertMp3: convertMp3,
@@ -101,12 +97,7 @@ void main() {
       maxPieceLength: maxPieceLength,
       minPauseSeconds: 0.3,
     );
-    engine.loadModel(
-      '/models/mf.gguf',
-      abortHandleAddress: stopFlag.address,
-      acceptsGuidance: acceptsGuidance,
-      codecDecoder: codecDecoder,
-    );
+    engine.loadModel('/models/pdd4.gguf', abortHandleAddress: stopFlag.address);
     return engine;
   }
 
@@ -115,23 +106,13 @@ void main() {
     String text, {
     String? refWavPath,
     String? caption,
-    double speakerGuidanceScale = 5.0,
-    double captionGuidanceScale = 3.0,
-    int numInferenceSteps = 40,
-  }) => engine.synthesize(
-    text,
-    refWavPath: refWavPath,
-    caption: caption,
-    speakerGuidanceScale: speakerGuidanceScale,
-    captionGuidanceScale: captionGuidanceScale,
-    numInferenceSteps: numInferenceSteps,
-  );
+  }) => engine.synthesize(text, refWavPath: refWavPath, caption: caption);
 
   group('loading', () {
     test('loads the GGUF it is given and reports itself loaded', () {
       final engine = engineWith(_FakeModel.new);
 
-      expect(loadedPaths, ['/models/mf.gguf']);
+      expect(loadedPaths, ['/models/pdd4.gguf']);
       expect(engine.isLoaded, isTrue);
     });
 
@@ -139,11 +120,7 @@ void main() {
       final engine = SpeechCppIrodoriEngine(loadModelAt: (_) => _FakeModel());
       expect(engine.isLoaded, isFalse);
 
-      engine.loadModel(
-        '/m.gguf',
-        abortHandleAddress: stopFlag.address,
-        acceptsGuidance: false,
-      );
+      engine.loadModel('/m.gguf', abortHandleAddress: stopFlag.address);
       engine.dispose();
 
       expect(engine.isLoaded, isFalse);
@@ -158,9 +135,8 @@ void main() {
     test('a reload frees the previous model', () {
       final engine = engineWith(_FakeModel.new);
       engine.loadModel(
-        '/models/mf.gguf',
+        '/models/pdd4.gguf',
         abortHandleAddress: stopFlag.address,
-        acceptsGuidance: false,
       );
 
       expect(models.first.disposed, isTrue);
@@ -197,9 +173,8 @@ void main() {
       speak(engine, '一つ目。', refWavPath: '/voices/a.wav');
 
       engine.loadModel(
-        '/models/mf.gguf',
+        '/models/pdd4.gguf',
         abortHandleAddress: stopFlag.address,
-        acceptsGuidance: false,
       );
       speak(engine, '二つ目。', refWavPath: '/voices/a.wav');
 
@@ -435,116 +410,24 @@ void main() {
     });
   });
 
-  group('guidance', () {
-    test('the guidance values never reach speech.cpp on MF', () {
+  group('request options', () {
+    test('a reference and a caption add no steps and no guidance', () {
+      // PDD distilled the steps and the guidance into the model, and
+      // speech.cpp refuses those options for it.
       final engine = engineWith(_FakeModel.new);
 
       speak(engine, '文。', refWavPath: '/voices/a.wav', caption: '静かに');
 
       final request = models.single.requests.single;
-      expect(request.strings.keys, unorderedEquals(['voice', 'instructions']));
-      expect(request.ints.keys, unorderedEquals(['seed']));
-      expect(request.floats, isEmpty);
-    });
-
-    test('v5 with a reference and a caption gets every guidance option', () {
-      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
-
-      speak(
-        engine,
-        '文。',
-        refWavPath: '/voices/a.wav',
-        caption: '静かに',
-        speakerGuidanceScale: 6.0,
-        captionGuidanceScale: 4.0,
-        numInferenceSteps: 32,
-      );
-
-      final request = models.single.requests.single;
-      expect(request.ints['steps'], 32);
-      expect(request.floats, {
-        'cfg_scale_speaker': 6.0,
-        'cfg_scale_instructions': 4.0,
-      });
-    });
-
-    test('v5 without a reference or caption gets the steps only', () {
-      // speech.cpp refuses a scale that has nothing to guide.
-      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
-
-      speak(engine, '文。', speakerGuidanceScale: 6.0, numInferenceSteps: 32);
-
-      final request = models.single.requests.single;
-      expect(request.ints['steps'], 32);
-      expect(request.floats, isEmpty);
-    });
-
-    test('v5 with a reference only gets the speaker scale', () {
-      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
-
-      speak(engine, '文。', refWavPath: '/voices/a.wav');
-
-      expect(models.single.requests.single.floats, {'cfg_scale_speaker': 5.0});
-    });
-
-    test('v5 with a caption only gets the caption scale', () {
-      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
-
-      speak(engine, '文。', caption: '静かに');
-
-      expect(models.single.requests.single.floats, {
-        'cfg_scale_instructions': 3.0,
-      });
-    });
-
-    test('a caption of only spaces is no caption on v5', () {
-      // speech.cpp strips the instructions and then refuses a caption scale
-      // with nothing to guide, so the memo's blank caption must not reach it.
-      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
-
-      speak(engine, '文。', caption: ' 　\n');
-
-      final request = models.single.requests.single;
-      expect(request.strings.keys, ['voice']);
-      expect(request.floats, isEmpty);
-    });
-
-    test('every piece of a long sentence gets the same guidance', () {
-      final engine = engineWith(
-        _FakeModel.new,
-        maxPieceLength: 5,
-        acceptsGuidance: true,
-      );
-
-      speak(engine, 'あいうえお、かきくけこ。', refWavPath: '/voices/a.wav');
-
-      final requests = models.single.requests;
-      expect(requests, hasLength(2));
-      for (final request in requests) {
-        expect(request.ints['steps'], 40);
-        expect(request.floats, {'cfg_scale_speaker': 5.0});
-      }
-    });
-  });
-
-  group('codec decoder', () {
-    test('a decoder given at load is sent as codec_decoder', () {
-      final engine = engineWith(_FakeModel.new, codecDecoder: 'w768-48k');
-
-      speak(engine, '文。');
-
       expect(
-        models.single.requests.single.strings['codec_decoder'],
-        'w768-48k',
+        request.strings.keys,
+        unorderedEquals(['voice', 'instructions', 'codec_decoder']),
       );
+      expect(request.ints.keys, ['seed']);
     });
 
-    test('every piece of a long sentence gets the decoder', () {
-      final engine = engineWith(
-        _FakeModel.new,
-        maxPieceLength: 5,
-        codecDecoder: 'w768-48k',
-      );
+    test('every piece of a long sentence gets the distilled decoder', () {
+      final engine = engineWith(_FakeModel.new, maxPieceLength: 5);
 
       speak(engine, 'あいうえお、かきくけこ。');
 
@@ -555,63 +438,23 @@ void main() {
       }
     });
 
-    test('without a decoder no codec_decoder is sent', () {
-      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+    test('a caption of only spaces is no caption', () {
+      final engine = engineWith(_FakeModel.new);
 
-      speak(engine, '文。', refWavPath: '/voices/a.wav', caption: '静かに');
+      speak(engine, '文。', caption: ' 　\n');
 
       expect(
         models.single.requests.single.strings.keys,
-        isNot(contains('codec_decoder')),
+        isNot(contains('instructions')),
       );
-    });
-
-    test('a reload without a decoder stops sending the previous one', () {
-      final engine = engineWith(_FakeModel.new, codecDecoder: 'w768-48k');
-      engine.loadModel(
-        '/models/v5.gguf',
-        abortHandleAddress: stopFlag.address,
-        acceptsGuidance: true,
-      );
-
-      speak(engine, '文。');
-
-      expect(
-        models.last.requests.single.strings.keys,
-        isNot(contains('codec_decoder')),
-      );
-    });
-
-    test('v5 PDD 4step gets the decoder and no guidance or steps', () {
-      // PDD distilled the steps and the guidance into the model, and
-      // speech.cpp refuses those options for it.
-      final engine = engineWith(_FakeModel.new, codecDecoder: 'w768-48k');
-
-      speak(
-        engine,
-        '文。',
-        refWavPath: '/voices/a.wav',
-        caption: '静かに',
-        speakerGuidanceScale: 6.0,
-        captionGuidanceScale: 4.0,
-        numInferenceSteps: 32,
-      );
-
-      final request = models.single.requests.single;
-      expect(
-        request.strings.keys,
-        unorderedEquals(['voice', 'instructions', 'codec_decoder']),
-      );
-      expect(request.ints.keys, unorderedEquals(['seed']));
-      expect(request.floats, isEmpty);
     });
   });
 
   group('text tags', () {
-    // v5 reads [...] and <...> in the text as tags. They reach speech.cpp as
+    // The model reads [...] and <...> in the text as tags. They reach speech.cpp as
     // written, so a tag typed into the text directs the speech.
-    test('tags in the text reach speech.cpp as written on v5', () {
-      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+    test('tags in the text reach speech.cpp as written', () {
+      final engine = engineWith(_FakeModel.new);
 
       speak(engine, '[pause]今日は<whisper>いい天気</whisper>です。');
 
@@ -621,8 +464,8 @@ void main() {
       );
     });
 
-    test('full-width brackets reach speech.cpp as written on v5', () {
-      final engine = engineWith(_FakeModel.new, acceptsGuidance: true);
+    test('full-width brackets reach speech.cpp as written', () {
+      final engine = engineWith(_FakeModel.new);
 
       speak(engine, '［注］＜重要＞');
 

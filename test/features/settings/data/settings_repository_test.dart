@@ -7,7 +7,6 @@ import 'package:novel_viewer/features/settings/data/font_family.dart';
 import 'package:novel_viewer/features/settings/data/settings_repository.dart';
 import 'package:novel_viewer/features/llm_summary/domain/llm_config.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 
 import '../../../test_utils/flutter_secure_storage_mock.dart';
 
@@ -509,118 +508,6 @@ void main() {
       final repo = buildRepo();
       await repo.setTtsEngineType(TtsEngineType.piper);
       expect(repo.getTtsEngineType(), TtsEngineType.piper);
-    });
-  });
-
-  group('SettingsRepository - Irodori model variant', () {
-    test('getIrodoriModelVariant returns v3 when nothing is stored', () {
-      // v3 is the default so existing users keep caption support and are not
-      // silently moved onto v4 (spec irodori-model-variant).
-      final repo = buildRepo();
-      expect(repo.getIrodoriModelVariant(), IrodoriModelVariant.v3);
-    });
-
-    test('setIrodoriModelVariant persists and reads back', () async {
-      final repo = buildRepo();
-      await repo.setIrodoriModelVariant(IrodoriModelVariant.v4);
-      expect(buildRepo().getIrodoriModelVariant(), IrodoriModelVariant.v4);
-
-      await repo.setIrodoriModelVariant(IrodoriModelVariant.v3);
-      expect(buildRepo().getIrodoriModelVariant(), IrodoriModelVariant.v3);
-    });
-
-    test(
-      'getIrodoriModelVariant falls back to v3 for an unknown stored value',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          'irodori_model_variant': 'v99',
-        });
-        prefs = await SharedPreferences.getInstance();
-        expect(buildRepo().getIrodoriModelVariant(), IrodoriModelVariant.v3);
-      },
-    );
-  });
-
-  group('SettingsRepository - Irodori synthesis parameters', () {
-    test('getIrodoriSpeakerGuidanceScale returns default 5.0 when no value '
-        'stored', () {
-      final repo = buildRepo();
-      expect(repo.getIrodoriSpeakerGuidanceScale(), 5.0);
-    });
-
-    test('getIrodoriSpeakerGuidanceScale clamps a stored value below the '
-        'minimum to 0.0', () async {
-      await prefs.setDouble('irodori_speaker_guidance_scale', -1.0);
-      final repo = buildRepo();
-      expect(repo.getIrodoriSpeakerGuidanceScale(), 0.0);
-    });
-
-    test('getIrodoriSpeakerGuidanceScale clamps a stored value above the '
-        'maximum to 10.0', () async {
-      await prefs.setDouble('irodori_speaker_guidance_scale', 99.0);
-      final repo = buildRepo();
-      expect(repo.getIrodoriSpeakerGuidanceScale(), 10.0);
-    });
-
-    test('getIrodoriSpeakerGuidanceScale returns an in-range stored value '
-        'unchanged', () async {
-      await prefs.setDouble('irodori_speaker_guidance_scale', 7.5);
-      final repo = buildRepo();
-      expect(repo.getIrodoriSpeakerGuidanceScale(), 7.5);
-    });
-
-    test('getIrodoriCaptionGuidanceScale returns default 3.0 when no value '
-        'stored', () {
-      final repo = buildRepo();
-      expect(repo.getIrodoriCaptionGuidanceScale(), 3.0);
-    });
-
-    test('getIrodoriCaptionGuidanceScale clamps a stored value below the '
-        'minimum to 0.0', () async {
-      await prefs.setDouble('irodori_caption_guidance_scale', -1.0);
-      final repo = buildRepo();
-      expect(repo.getIrodoriCaptionGuidanceScale(), 0.0);
-    });
-
-    test('getIrodoriCaptionGuidanceScale clamps a stored value above the '
-        'maximum to 10.0', () async {
-      await prefs.setDouble('irodori_caption_guidance_scale', 99.0);
-      final repo = buildRepo();
-      expect(repo.getIrodoriCaptionGuidanceScale(), 10.0);
-    });
-
-    test('getIrodoriCaptionGuidanceScale returns an in-range stored value '
-        'unchanged', () async {
-      await prefs.setDouble('irodori_caption_guidance_scale', 2.5);
-      final repo = buildRepo();
-      expect(repo.getIrodoriCaptionGuidanceScale(), 2.5);
-    });
-
-    test('getIrodoriNumInferenceSteps returns default 40 when no value '
-        'stored', () {
-      final repo = buildRepo();
-      expect(repo.getIrodoriNumInferenceSteps(), 40);
-    });
-
-    test('getIrodoriNumInferenceSteps clamps a stored value below the '
-        'minimum to 10', () async {
-      await prefs.setInt('irodori_num_inference_steps', 5);
-      final repo = buildRepo();
-      expect(repo.getIrodoriNumInferenceSteps(), 10);
-    });
-
-    test('getIrodoriNumInferenceSteps clamps a stored value above the '
-        'maximum to 80', () async {
-      await prefs.setInt('irodori_num_inference_steps', 999);
-      final repo = buildRepo();
-      expect(repo.getIrodoriNumInferenceSteps(), 80);
-    });
-
-    test('getIrodoriNumInferenceSteps returns an in-range stored value '
-        'unchanged', () async {
-      await prefs.setInt('irodori_num_inference_steps', 55);
-      final repo = buildRepo();
-      expect(repo.getIrodoriNumInferenceSteps(), 55);
     });
   });
 }

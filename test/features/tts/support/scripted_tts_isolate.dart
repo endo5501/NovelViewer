@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 
@@ -81,7 +80,7 @@ class ScriptedTtsIsolate implements TtsIsolate {
   Stream<TtsIsolateResponse> get responses => _responses.stream;
 
   @override
-  int? debugAbortHandleAddressFor(TtsAbortFamily family) => null;
+  int? get debugAbortHandleAddress => null;
 
   @override
   Future<void> spawn() async {}
@@ -90,16 +89,11 @@ class ScriptedTtsIsolate implements TtsIsolate {
   void loadModel(
     String modelDir, {
     required TtsEngineType engineType,
-    int nThreads = 4,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    bool durationCorrection = false,
-    IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
-    bool irodoriAcceptsGuidance = false,
-    String? irodoriCodecDecoder,
   }) {
     loads++;
     onLoad?.call();
@@ -108,14 +102,7 @@ class ScriptedTtsIsolate implements TtsIsolate {
   }
 
   @override
-  void synthesize(
-    String text, {
-    String? refWavPath,
-    String? caption,
-    double? speakerGuidanceScale,
-    double? captionGuidanceScale,
-    int? numInferenceSteps,
-  }) {
+  void synthesize(String text, {String? refWavPath, String? caption}) {
     spoken.add(text);
     references.add(refWavPath);
     captions.add(caption);

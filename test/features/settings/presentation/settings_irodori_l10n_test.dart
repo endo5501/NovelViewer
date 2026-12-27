@@ -23,18 +23,6 @@ void main() {
         test('settings_irodoriDownloaded is non-empty', () {
           expect(l10n.settings_irodoriDownloaded, isNotEmpty);
         });
-        test('settings_irodoriSpeakerGuidanceScale is non-empty', () {
-          expect(l10n.settings_irodoriSpeakerGuidanceScale, isNotEmpty);
-        });
-        test('settings_irodoriCaptionGuidanceScale is non-empty', () {
-          expect(l10n.settings_irodoriCaptionGuidanceScale, isNotEmpty);
-        });
-        test('settings_irodoriNumInferenceSteps is non-empty', () {
-          expect(l10n.settings_irodoriNumInferenceSteps, isNotEmpty);
-        });
-        test('settings_irodoriVariantNoGuidance is non-empty', () {
-          expect(l10n.settings_irodoriVariantNoGuidance, isNotEmpty);
-        });
       },
     );
   }

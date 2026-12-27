@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -9,8 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
-import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 import 'package:novel_viewer/features/tts/providers/irodori_model_download_providers.dart';
 
 void main() {
@@ -29,19 +29,15 @@ void main() {
     }
   });
 
-  // A small manifest matching the fake payload sizes the tests' mock HTTP
-  // clients and pre-written fixture files use, overriding the real
-  // multi-hundred-megabyte-to-gigabyte pinned sizes
-  // (IrodoriModelDownloadService.defaultExpectedFileSizes) so fixtures can
-  // stay small. Provided by default; individual tests may override further.
-  final testExpectedFileSizes = <IrodoriModelVariant, int>{
-    for (final v in IrodoriModelVariant.values) v: 5,
-  };
+  /// What the model must be for a body of [size] zero bytes, which the mock
+  /// clients and fixture files below use instead of the real 1.76 GB.
+  ({int size, String sha256}) zeros(int size) =>
+      (size: size, sha256: sha256.convert(List.filled(size, 0)).toString());
 
   ProviderContainer createContainer({
     required http.Client httpClient,
     String? libraryPath,
-    Map<IrodoriModelVariant, int>? expectedFileSizes,
+    int modelSize = 5,
   }) {
     return ProviderContainer(
       overrides: [
@@ -50,24 +46,18 @@ void main() {
         ),
         sharedPreferencesProvider.overrideWithValue(prefs),
         httpClientProvider.overrideWithValue(httpClient),
-        irodoriExpectedFileSizesProvider.overrideWithValue(
-          expectedFileSizes ?? testExpectedFileSizes,
-        ),
+        irodoriExpectedFileProvider.overrideWithValue(zeros(modelSize)),
       ],
     );
   }
 
-  /// Places the selected variant's single GGUF, sized to match the manifest
-  /// above. The GGUF embeds spec/config/tokenizer, so no sibling directories.
-  void writeAllRequiredFiles(
-    String modelsDir, {
-    IrodoriModelVariant variant = IrodoriModelVariant.v3,
-  }) {
-    final dir = Directory(p.join(modelsDir, variant.modelDirName))
+  /// Places the model's single GGUF, of the size expected above.
+  void writeModel(String modelsDir) {
+    final dir = Directory(p.join(modelsDir, IrodoriModel.dirName))
       ..createSync(recursive: true);
     File(
-      p.join(dir.path, variant.ggufFileName),
-    ).writeAsBytesSync(List.filled(testExpectedFileSizes[variant]!, 0));
+      p.join(dir.path, IrodoriModel.fileName),
+    ).writeAsBytesSync(List.filled(5, 0));
   }
 
   group('irodoriModelDownloadProvider', () {
@@ -79,23 +69,20 @@ void main() {
       expect(state, isA<IrodoriModelDownloadIdle>());
     });
 
-    test(
-      'initial state is completed when all required files already exist',
-      () {
-        final modelsDir = p.join(tempDir.path, 'models');
-        writeAllRequiredFiles(modelsDir);
+    test('initial state is completed when the model already exists', () {
+      final modelsDir = p.join(tempDir.path, 'models');
+      writeModel(modelsDir);
 
-        final container = createContainer(
-          httpClient: http.Client(),
-          expectedFileSizes: {for (final v in IrodoriModelVariant.values) v: 5},
-        );
-        addTearDown(container.dispose);
+      final container = createContainer(
+        httpClient: http.Client(),
+        modelSize: 5,
+      );
+      addTearDown(container.dispose);
 
-        final state = container.read(irodoriModelDownloadProvider);
-        expect(state, isA<IrodoriModelDownloadCompleted>());
-        expect((state as IrodoriModelDownloadCompleted).modelsDir, modelsDir);
-      },
-    );
+      final state = container.read(irodoriModelDownloadProvider);
+      expect(state, isA<IrodoriModelDownloadCompleted>());
+      expect((state as IrodoriModelDownloadCompleted).modelsDir, modelsDir);
+    });
 
     test('initial state is idle when library path is not set', () {
       final container = createContainer(
@@ -139,10 +126,7 @@ void main() {
         );
       });
 
-      final container = createContainer(
-        httpClient: mockClient,
-        expectedFileSizes: {for (final v in IrodoriModelVariant.values) v: 10},
-      );
+      final container = createContainer(httpClient: mockClient, modelSize: 10);
       addTearDown(container.dispose);
 
       container.listen(irodoriModelDownloadProvider, (previous, next) {
@@ -157,9 +141,7 @@ void main() {
 
       expect(progressUpdates, isNotEmpty);
       expect(
-        progressUpdates.any(
-          (s) => s.currentFile == IrodoriModelVariant.v3.ggufFileName,
-        ),
+        progressUpdates.any((s) => s.currentFile == IrodoriModel.fileName),
         isTrue,
       );
     });
@@ -214,15 +196,12 @@ void main() {
         );
       });
 
-      // A variant is a single file, so there is no next-file loop boundary
+      // The model is a single file, so there is no next-file loop boundary
       // for the cancel flag to be observed at — it has to be caught inside
       // the stream. Two chunks are sent: the first raises progress (which
       // triggers the cancel below), the second gives downloadFile a chunk
       // boundary at which to notice it.
-      final container = createContainer(
-        httpClient: mockClient,
-        expectedFileSizes: {for (final v in IrodoriModelVariant.values) v: 20},
-      );
+      final container = createContainer(httpClient: mockClient, modelSize: 20);
       addTearDown(container.dispose);
 
       final notifier = container.read(irodoriModelDownloadProvider.notifier);
@@ -272,128 +251,32 @@ void main() {
     });
   });
 
-  group('irodoriModelDownloadProvider - variant switched mid-download', () {
-    /// Serves a body that only completes once [release] is closed, so a
-    /// download can be held open while the variant is switched underneath it.
-    ({http.Client client, StreamController<List<int>> release}) heldClient(
-      int totalBytes,
-    ) {
+  group('irodoriModelDownloadProvider - a second start', () {
+    test('does not start another transfer while one is running', () async {
       final release = StreamController<List<int>>();
-      final client = MockClient.streaming((request, _) async {
-        return http.StreamedResponse(
-          release.stream,
-          200,
-          contentLength: totalBytes,
-        );
-      });
-      return (client: client, release: release);
-    }
-
-    test('an in-flight transfer must not mark the newly selected variant as '
-        'downloaded', () async {
-      // The body matches the manifest, so without the guard this transfer
-      // would complete successfully and set Completed.
-      final held = heldClient(5);
-      final container = createContainer(httpClient: held.client);
-      addTearDown(container.dispose);
-
-      // Mirrors the settings UI watching the provider: without a listener
-      // Riverpod rebuilds lazily on the next read, which would overwrite the
-      // stale write and hide the defect.
-      container.listen(irodoriModelDownloadProvider, (_, _) {});
-
-      final notifier = container.read(irodoriModelDownloadProvider.notifier);
-      final future = notifier.startDownload();
-
-      // Switching rebuilds the notifier; the transfer already running belongs
-      // to the previous variant and must not speak for the new one.
-      await container
-          .read(irodoriModelVariantProvider.notifier)
-          .setValue(IrodoriModelVariant.v4);
-
-      held.release.add(List.filled(5, 0));
-      await held.release.close();
-      await future;
-
-      expect(
-        container.read(irodoriModelDownloadProvider),
-        isNot(isA<IrodoriModelDownloadCompleted>()),
-        reason: 'v4 was never downloaded, so it must still offer the download',
-      );
-    });
-
-    test('cancel reaches the transfer that is actually running', () async {
-      // The manifest matches the full 10-byte body, so the file would exist
-      // if the transfer ran to completion — its absence is the evidence that
-      // the cancel reached the service actually on the wire.
-      final held = heldClient(10);
+      var requests = 0;
       final container = createContainer(
-        httpClient: held.client,
-        expectedFileSizes: {for (final v in IrodoriModelVariant.values) v: 10},
+        httpClient: MockClient.streaming((request, _) async {
+          requests++;
+          return http.StreamedResponse(release.stream, 200, contentLength: 5);
+        }),
       );
       addTearDown(container.dispose);
-
       container.listen(irodoriModelDownloadProvider, (_, _) {});
-
       final notifier = container.read(irodoriModelDownloadProvider.notifier);
-      final future = notifier.startDownload();
 
-      await container
-          .read(irodoriModelVariantProvider.notifier)
-          .setValue(IrodoriModelVariant.v4);
-
-      // Cancelling after the rebuild must stop the multi-GB transfer that is
-      // still on the wire, not a fresh service that owns nothing.
-      notifier.cancelDownload();
-
-      held.release.add(List.filled(5, 0));
-      await Future<void>.delayed(Duration.zero);
-      held.release.add(List.filled(5, 0));
-      // Not awaited: once downloadFile cancels its subscription the
-      // controller's close() never completes, which would hang the test.
-      unawaited(held.release.close());
-      await future;
-
-      expect(
-        File(
-          p.join(
-            tempDir.path,
-            'models',
-            IrodoriModelVariant.v3.modelDirName,
-            IrodoriModelVariant.v3.ggufFileName,
-          ),
-        ).existsSync(),
-        isFalse,
-        reason: 'a cancelled transfer must not leave a finished file',
-      );
-    });
-
-    test('a second download cannot start while one is in flight', () async {
-      final held = heldClient(5);
-      final container = createContainer(httpClient: held.client);
-      addTearDown(container.dispose);
-
-      container.listen(irodoriModelDownloadProvider, (_, _) {});
-
-      final notifier = container.read(irodoriModelDownloadProvider.notifier);
       final first = notifier.startDownload();
-
-      // The rebuild resets state to idle, which used to defeat the
-      // "already downloading" guard and allow a concurrent transfer.
-      await container
-          .read(irodoriModelVariantProvider.notifier)
-          .setValue(IrodoriModelVariant.v4);
-
+      await notifier.startDownload();
+      // A rebuild resets the state to idle while the transfer keeps running.
+      container.invalidate(irodoriModelDownloadProvider);
+      container.read(irodoriModelDownloadProvider);
       await notifier.startDownload();
 
-      held.release.add(List.filled(5, 0));
-      await held.release.close();
+      release.add(List.filled(5, 0));
+      await release.close();
       await first;
 
-      expect(
-        container.read(irodoriModelDownloadProvider),
-        isNot(isA<IrodoriModelDownloadCompleted>()),
-      );
+      expect(requests, 1);
     });
   });
 

@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'irodori_audio_join.dart';
 import 'irodori_sentence_splitter.dart';
 import 'mp3_decoder.dart';
-import 'irodori_synthesis_engine.dart';
+import 'irodori_model.dart';
 import 'speech_cpp_native_bindings.dart';
 import 'tts_synthesis_result.dart';
 
@@ -25,24 +25,19 @@ abstract interface class SpeechCppIrodoriModel {
 
   void addVoice(String name, String path);
 
-  /// Speaks one request of [text] with the [strings], [ints] and [floats]
-  /// options, set by name, stopping once [shouldStop] answers true.
+  /// Speaks one request of [text] with the [strings] and [ints] options, set
+  /// by name, stopping once [shouldStop] answers true.
   SpeechCppSynthesis synthesize(
     String text, {
     required Map<String, String> strings,
     required Map<String, int> ints,
-    required Map<String, double> floats,
     required bool Function() shouldStop,
   });
 
   void dispose();
 }
 
-/// Irodori-TTS on speech.cpp: v4.1 Small MF on iOS and v5 Small on the
-/// desktop and iOS (`irodori-speech-cpp-engine`).
-///
-/// It answers the synthesis calls audio.cpp's [IrodoriTtsEngine] answers, so
-/// the worker can run either:
+/// Irodori-TTS on speech.cpp (`irodori-speech-cpp-engine`):
 /// - a reference voice is added to the model once per load and reused; an MP3
 ///   is first converted to a temporary WAVE by [convertMp3], which is deleted
 ///   once the voice is added (`mp3-reference-decoding`);
@@ -50,22 +45,18 @@ abstract interface class SpeechCppIrodoriModel {
 /// - a sentence longer than [maxPieceLength] is spoken in pieces cut at its
 ///   commas, with one seed, and joined with a pause of at least
 ///   [minPauseSeconds];
-/// - the guidance scales and the step count are used only by a model that
-///   accepts them (v5): MF folded the guidance into its training, and
-///   speech.cpp refuses those options for it. Even then a scale is sent only
-///   when it has something to guide, since speech.cpp refuses one that does
-///   not;
-/// - a variant that names a codec decoder (v5 PDD 4step) has it sent as
-///   `codec_decoder` with every request;
-/// - a model that reads `[...]` and `<...>` in the text as tags (v5) is given
-///   the text with those brackets replaced, so a novel's brackets are read as
-///   text rather than as instructions.
+/// - [IrodoriModel.codecDecoder] is sent as `codec_decoder` with every request,
+///   and no guidance scale or step count: they are distilled into the model,
+///   and speech.cpp refuses those options for it;
+/// - the text is passed on as it is. The model reads `[...]` and `<...>` in it
+///   as tags, so that one typed on the edit screen directs the speech; the
+///   novel's own brackets are gone by then (`TtsEngineConfig.stripsTextTags`).
 ///
 /// Aborting reads the flag at the address the worker is given
-/// (`SpeechCppAbortHandle`), at each sampler step and decoded window. The
+/// (`TtsAbortFlag`), at each sampler step and decoded window. The
 /// flag belongs to the caller and outlives this engine, so [abort] and
 /// [resetAbort] stay safe after [dispose].
-class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
+class SpeechCppIrodoriEngine {
   SpeechCppIrodoriEngine({
     required SpeechCppIrodoriModel Function(String ggufPath) loadModelAt,
     String Function(String mp3Path)? convertMp3,
@@ -103,32 +94,13 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
   /// keeps a voice with the model it was added to.
   final _voices = <String, String>{};
 
-  @override
   bool get isLoaded => _model != null;
-
-  /// Whether the loaded model takes the guidance scales and the step count.
-  bool _acceptsGuidance = false;
-
-  /// The decoder the loaded model's latent is turned into audio with, or
-  /// null for the codec's own.
-  String? _codecDecoder;
 
   /// Loads the GGUF at [ggufPath], replacing any model loaded before, and
   /// reads aborts from the 32-bit flag at [abortHandleAddress] (0 for none).
-  ///
-  /// [acceptsGuidance] and [codecDecoder] are the variant's
-  /// (`irodori-model-variant`): properties of the model, so they come with
-  /// the load rather than with each request.
-  void loadModel(
-    String ggufPath, {
-    required int abortHandleAddress,
-    required bool acceptsGuidance,
-    String? codecDecoder,
-  }) {
+  void loadModel(String ggufPath, {required int abortHandleAddress}) {
     dispose();
     _abortFlag = Pointer<Int32>.fromAddress(abortHandleAddress);
-    _acceptsGuidance = acceptsGuidance;
-    _codecDecoder = codecDecoder;
     try {
       _model = _loadModelAt(ggufPath);
     } on SpeechCppException catch (e) {
@@ -136,14 +108,12 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
     }
   }
 
-  @override
+  /// Synthesizes [text] in the voice of [refWavPath], when given, described by
+  /// [caption], when given.
   TtsSynthesisResult synthesize(
     String text, {
     String? refWavPath,
     String? caption,
-    required double speakerGuidanceScale,
-    required double captionGuidanceScale,
-    required int numInferenceSteps,
   }) {
     final model = _model;
     if (model == null) {
@@ -151,26 +121,16 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
     }
 
     final hasVoice = refWavPath != null && refWavPath.isNotEmpty;
-    // speech.cpp strips the instructions, then refuses a caption scale with
-    // nothing left to guide, so a blank memo is no caption.
+    // A blank memo is no caption.
     final hasCaption = caption != null && caption.trim().isNotEmpty;
     final strings = {
       'voice': hasVoice ? _voiceFor(model, refWavPath) : 'none',
       if (hasCaption) 'instructions': caption,
-      'codec_decoder': ?_codecDecoder,
+      'codec_decoder': IrodoriModel.codecDecoder,
     };
     // One seed for every piece, so the pieces of a sentence come from the
     // same draw. speech.cpp takes 0 to 2^53 - 1.
-    final ints = {
-      'seed': _random.nextInt(1 << 32),
-      if (_acceptsGuidance) 'steps': numInferenceSteps,
-    };
-    final floats = {
-      if (_acceptsGuidance && hasVoice)
-        'cfg_scale_speaker': speakerGuidanceScale,
-      if (_acceptsGuidance && hasCaption)
-        'cfg_scale_instructions': captionGuidanceScale,
-    };
+    final ints = {'seed': _random.nextInt(1 << 32)};
     final pieces = <Float32List>[];
     for (final piece in splitAtCommas(text, maxLength: maxPieceLength)) {
       if (_abortRequested()) throw const TtsSynthesisCancelledException();
@@ -180,7 +140,6 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
           piece,
           strings: strings,
           ints: ints,
-          floats: floats,
           shouldStop: _abortRequested,
         );
       } on SpeechCppException catch (e) {
@@ -255,19 +214,16 @@ class SpeechCppIrodoriEngine implements IrodoriSynthesisEngine {
 
   /// Sets the abort flag. The worker isolate rarely calls this itself; the
   /// main isolate writes the same flag through its handle.
-  @override
   void abort() {
     if (_abortFlag != nullptr) _abortFlag.value = 1;
   }
 
   /// Clears the abort flag so the next synthesis runs.
-  @override
   void resetAbort() {
     if (_abortFlag != nullptr) _abortFlag.value = 0;
   }
 
   /// Frees the model. The abort flag is the caller's and is left alone.
-  @override
   void dispose() {
     _model?.dispose();
     _model = null;
@@ -291,15 +247,9 @@ class _NativeModel implements SpeechCppIrodoriModel {
     String text, {
     required Map<String, String> strings,
     required Map<String, int> ints,
-    required Map<String, double> floats,
     required bool Function() shouldStop,
   }) {
-    final request = _model.newRequest(
-      text,
-      strings: strings,
-      ints: ints,
-      floats: floats,
-    );
+    final request = _model.newRequest(text, strings: strings, ints: ints);
     try {
       return request.synthesize(shouldStop: shouldStop);
     } finally {

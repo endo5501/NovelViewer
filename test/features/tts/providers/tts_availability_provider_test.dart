@@ -88,24 +88,6 @@ void main() {
     });
   });
 
-  group('irodoriLineupProvider', () {
-    test('is the desktop lineup on a desktop platform', () {
-      final container = _containerWith(
-        const PlatformCapabilities.forPlatform(isIOS: false, isMacOS: true),
-      );
-
-      expect(container.read(irodoriLineupProvider), IrodoriLineup.desktop);
-    });
-
-    test('is the iOS lineup on iOS', () {
-      final container = _containerWith(
-        const PlatformCapabilities.forPlatform(isIOS: true, isMacOS: false),
-      );
-
-      expect(container.read(irodoriLineupProvider), IrodoriLineup.ios);
-    });
-  });
-
   group('voice library feature providers', () {
     test('are all available on a desktop platform', () {
       final container = _containerWith(

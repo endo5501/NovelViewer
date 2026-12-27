@@ -4,12 +4,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
 import 'package:novel_viewer/features/tts/data/wav_writer.dart';
 
 /// v5 Small PDD 4step takes what the app sends it, on the real library: the
-/// variant's codec decoder, a reference voice and a caption, and no steps or
+/// codec decoder, a reference voice and a caption, and no steps or
 /// guidance (irodori-v5-pdd4 design D2, D4).
 ///
 /// Needs the macOS build of speech.cpp and the PDD 4step Q8_0 GGUF, named by
@@ -22,7 +22,7 @@ void main() {
       : modelPath == null || !File(modelPath).existsSync()
       ? 'needs IRODORI_V5_PDD4_GGUF naming the PDD 4step Q8_0 GGUF'
       : null;
-  final decoder = IrodoriModelVariant.v5Pdd4.codecDecoder!;
+  const decoder = IrodoriModel.codecDecoder;
 
   group('speech.cpp v5 PDD 4step takes what the app sends', () {
     late SpeechCppModel model;
@@ -32,14 +32,8 @@ void main() {
       String text, {
       required Map<String, String> strings,
       Map<String, int> ints = const {'seed': 1},
-      Map<String, double> floats = const {},
     }) {
-      final request = model.newRequest(
-        text,
-        strings: strings,
-        ints: ints,
-        floats: floats,
-      );
+      final request = model.newRequest(text, strings: strings, ints: ints);
       try {
         final outcome = request.synthesize();
         return (outcome as SpeechCppAudio).samples;

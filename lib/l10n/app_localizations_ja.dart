@@ -147,29 +147,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_irodoriDownloaded => 'ダウンロード済み';
 
   @override
-  String get settings_irodoriSpeakerGuidanceScale =>
-      '話者ガイダンス強度 (speaker_guidance_scale)';
-
-  @override
-  String get settings_irodoriCaptionGuidanceScale =>
-      'キャプションガイダンス強度 (caption_guidance_scale)';
-
-  @override
-  String get settings_irodoriModelVariant => 'モデルバージョン';
-
-  @override
-  String get settings_irodoriVariantNoGuidance =>
-      'このモデルはガイダンスと推論ステップ数を自身で扱うため、調整する項目はありません。';
-
-  @override
-  String get settings_irodoriVariantSlowOnDevice =>
-      'この端末では v5 の生成に時間がかかり、文ごとの待ち時間が音声の長さの2〜3倍になります。下の推論ステップ数を減らすと速くなります。';
-
-  @override
-  String get settings_irodoriVariantNoCaption =>
-      '選択中のモデルはキャプション非対応です。セグメントのメモは合成に反映されません。';
-
-  @override
   String get settings_irodoriLegacyAssetsFound => '旧形式のモデルデータが残っています';
 
   @override
@@ -178,10 +155,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settings_irodoriLegacyAssetsConfirm =>
       '旧形式のモデルデータを削除します。この操作は取り消せません。';
-
-  @override
-  String get settings_irodoriNumInferenceSteps =>
-      '推論ステップ数 (num_inference_steps)';
 
   @override
   String get settings_referenceAudioLabel => 'リファレンス音声ファイル';
