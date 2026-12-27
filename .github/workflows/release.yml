@@ -123,6 +123,14 @@ jobs:
             }
           }
 
+      - name: Guard against packaging retired engines
+        shell: pwsh
+        run: |
+          $root = "build\windows\x64\runner\Release"
+          foreach ($name in "qwen3_tts_ffi.dll", "audiocpp_ffi.dll", "model_specs") {
+            if (Test-Path -LiteralPath "$root\$name") { throw "$name belongs to a retired engine and must not be packaged" }
+          }
+
       - name: Create ZIP archive
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
