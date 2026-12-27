@@ -29,6 +29,8 @@ NovelViewerはWeb小説サイト（なろう、カクヨム）から小説をダ
  - Flutter はバージョンを固定せず stable に追随する（`.fvmrc` も CI の `subosito/flutter-action` も `stable`）。新しい stable での非推奨・破壊的変更に早く気づくため。CI の analyze / test だけが落ちたら、ローカルの fvm stable が古い可能性が高いので `fvm flutter upgrade`（stable のキャッシュを最新にする）で更新して再現する。`fvm flutter upgrade` の後は `fvm flutter clean --include-xcode-workspace` してからビルドする（しないと Xcode が旧エンジンのヘッダで作ったモジュールキャッシュ（`*.pcm`）を使い回し、`... has been modified since the module file ... was built` で失敗する。macOS のキャッシュは `build/` の中だが、iOS のキャッシュは `~/Library/Developer/Xcode/DerivedData/Runner-*` にあり、素の `fvm flutter clean` では消えない）
  - `fvm flutter test` - テスト実行
  - `bash scripts/test/build_app_test.sh` - `build_app.sh` のテスト(スタブの fvm / git で実行し、実ビルドはしない)
+ - `bash scripts/test/list_test_shard_test.sh` - `list_test_shard.sh` のテスト。このスクリプトは、CI の 4 つの並列ジョブにテストファイルを割り当てる（新しい `*_test.dart` は自動で対象になる）
+ - `bash scripts/test/wait_for_test_run_test.sh` - `wait_for_test_run.sh` のテスト（スタブの gh で実行）。このスクリプトは、リリースの公開前に同じコミットの main のテストの成功を待つ。公開されなかったときの再実行の手順と DLL のキャッシュの作り直し方は `docs/specs/maintenance/08-operations.md` 参照
  - `bash scripts/test/install_ios_test.sh` - `install_ios.sh` のテスト(スタブの xcrun / security / xcodebuild / fvm で実行し、実機には触れない)
  - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test/build_app_test.ps1` - `build_app.bat` のテスト(windows。同上)
  - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test/fetch_onnxruntime_windows_test.ps1` - `fetch_onnxruntime_windows.ps1` と `build_piper_windows.bat` の失敗時停止のテスト(windows。偽 nupkg で実行し、ダウンロードはしない)

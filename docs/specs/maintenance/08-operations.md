@@ -4,7 +4,7 @@
 
 NovelViewer は Flutter stable を使用するマルチプラットフォーム構成だが、継続的テストと自動リリースは Windows runner に集約されている。[CONFIDENCE: HIGH] [REF: .fvmrc:1-3] [REF: .github/workflows/test.yml:12-20] [REF: .github/workflows/release.yml:15-17]
 
-タグ `v*` のpushがWindowsリリースを起動し、タグと `pubspec.yaml` の整合性確認、ネイティブDLL作成、静的解析、テスト、Flutter release build、ライセンス同梱、ユーザーデータ混入検査、ZIP/installer/SHA256生成、GitHub Releases公開までを行う。[CONFIDENCE: HIGH] [REF: .github/workflows/release.yml:3-26] [REF: .github/workflows/release.yml:46-79] [REF: .github/workflows/release.yml:81-171]
+タグ `v*` のpushがWindowsリリースを起動し、タグと `pubspec.yaml` の整合性確認、ネイティブDLL作成、Flutter release build、ライセンス同梱、ユーザーデータ混入検査、ZIP/installer/SHA256生成、同じコミットのmainのテスト成功の確認、GitHub Releases公開までを行う。[CONFIDENCE: HIGH] [REF: .github/workflows/release.yml:3-26] [REF: .github/workflows/release.yml:46-79] [REF: .github/workflows/release.yml:81-171]
 
 ## モジュール
 
@@ -20,7 +20,7 @@ NovelViewer は Flutter stable を使用するマルチプラットフォーム�
 
 | ID | 操作 | 前提・入力 | 結果 | 状態 |
 |---|---|---|---|---|
-| A-08-01 | 🟢 VERIFIED CI検証 | 🟢 VERIFIED main pushまたはPR、Windows latest | 🟢 VERIFIED `flutter pub get`、`flutter analyze`、`flutter test` | 🟢 VERIFIED [REF: .github/workflows/test.yml:3-10] [REF: .github/workflows/test.yml:20-38] |
+| A-08-01 | 🟢 VERIFIED CI検証 | 🟢 VERIFIED main pushまたはPR、Windows latest | 🟢 VERIFIED `flutter analyze` と、ファイル単位で4ジョブに分けた `flutter test`、結果をまとめる `test` ジョブ | 🟢 VERIFIED [REF: .github/workflows/test.yml:3-87] [REF: scripts/list_test_shard.sh:1-38] |
 | A-08-02 | 🟢 VERIFIED release前処理 | 🟢 VERIFIED cleanなmain、増加する `X.Y.Z`、重複しないtag | 🟢 VERIFIED build番号+1、commit、tag、main/tag push | 🟢 VERIFIED [REF: scripts/release.sh:13-26] [REF: scripts/release.sh:28-75] [REF: scripts/release.sh:76-92] |
 | A-08-03 | 🟢 VERIFIED tag/version検査 | 🟢 VERIFIED tagとpubspecのversion（build metadata除外） | 🟢 VERIFIED 不一致ならbuild前に終了 | 🟢 VERIFIED [REF: scripts/verify_release_version.sh:13-46] [REF: .github/workflows/release.yml:24-26] |
 | A-08-04 | 🟢 VERIFIED Windows package作成 | 🟢 VERIFIED Vulkan SDK、Flutter、CMake生成DLL、Inno Setup | 🟢 VERIFIED portable ZIPとinstaller EXE | 🟢 VERIFIED [REF: .github/workflows/release.yml:28-79] [REF: .github/workflows/release.yml:117-143] |
@@ -59,18 +59,33 @@ flowchart TD
   Version --> Commit[Commit and vX.Y.Z tag]
   Commit --> Push[Push main and tag]
   Push --> TagGuard[Verify tag against pubspec]
-  TagGuard --> Native[Build native DLLs]
-  Native --> Quality[Analyze and test]
-  Quality --> FlutterBuild[Flutter Windows release build]
+  Push --> MainTest[Analyze and test on main]
+  TagGuard --> Native[Build native DLLs, or take them from the cache]
+  Native --> FlutterBuild[Flutter Windows release build]
   FlutterBuild --> PackageGuard[Licenses and user-data guard]
   PackageGuard --> Zip[Portable ZIP]
   PackageGuard --> Installer[Installer EXE]
   Zip --> Hash[SHA256]
   Installer --> Hash
-  Hash --> GitHubRelease[GitHub Release]
+  Hash --> WaitTest[Wait for the main tests]
+  MainTest --> WaitTest
+  WaitTest --> GitHubRelease[GitHub Release]
 ```
 
-リリースworkflowは同一ref単位で並行実行をcancelし、GitHub contentsへのwrite権限を持つ。[CONFIDENCE: HIGH] [REF: .github/workflows/release.yml:8-17]
+### テストが通らずに公開されなかったとき
+
+リリースworkflowはテストを実行せず、公開の直前に「Wait for the main tests」で、同じコミットのmainの `Test` workflowの成功を確かめる。失敗・取り消し・30分以内に終わらない場合は、何も公開せずに失敗する。[CONFIDENCE: HIGH] [REF: .github/workflows/release.yml:179-187] [REF: scripts/wait_for_test_run.sh:1-55]
+
+- 一時的な失敗なら、mainの `Test` の失敗したジョブを再実行し（`gh run rerun <run-id> --failed`）、成功した後に `Release Windows Build` の失敗したジョブを同じ方法で再実行する。
+- コードの問題なら、mainで直してから新しい版でリリースし直す。
+
+### ネイティブDLLのキャッシュ
+
+Piperとspeech.cppのDLLは、サブモジュールのコミット、ビルドスクリプト、runner OSの版が同じならキャッシュから使う。mainへのpushで `Native DLL Cache` workflowがキャッシュを用意し、無いときはリリースworkflowがその場でビルドする。[CONFIDENCE: HIGH] [REF: .github/actions/windows-tts-dlls/action.yml:1-95] [REF: .github/workflows/native-dlls.yml:1-24]
+
+作り直すときは、`.github/actions/windows-tts-dlls/action.yml` の鍵の番号（`r1`）を上げる。
+
+リリースworkflowは同一ref単位で並行実行をcancelし、GitHub contentsへのwrite権限と、テスト結果を読むためのactionsのread権限を持つ。[CONFIDENCE: HIGH] [REF: .github/workflows/release.yml:8-17]
 
 通常CIではネイティブDLLを作らず、DLL不在時にFFI integration testがself-skipする前提である。このため通常CIのgreenはネイティブ統合を含む完全なWindows検証を意味しない。[CONFIDENCE: HIGH] [REF: .github/workflows/test.yml:14-20]
 
