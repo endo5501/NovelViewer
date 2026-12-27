@@ -16,8 +16,8 @@
 
 ## 3. DLL のキャッシュ
 
-- [ ] 3.1 Piper と speech.cpp の DLL を、キャッシュから取り出すか、無ければビルドする複合アクションを作る（鍵は design D6）。DLL の存在の検証も含め、`release.yml` から使う。`workflow_dispatch` の実行が成功することを確認する
-- [ ] 3.2 ONNX Runtime の `LICENSE` をキャッシュに含め、キャッシュから取り出した実行でも `ONNXRUNTIME_LICENSE_MIT.txt` が配布物に入ることを確認する
+- [x] 3.1 Piper と speech.cpp の DLL を、キャッシュから取り出すか、無ければビルドする複合アクションを作る（鍵は design D6）。DLL の存在の検証も含め、`release.yml` から使う。`workflow_dispatch` の実行が成功することを確認する
+- [x] 3.2 ONNX Runtime の `LICENSE` をキャッシュに含め、キャッシュから取り出した実行でも `ONNXRUNTIME_LICENSE_MIT.txt` が配布物に入ることを確認する
 - [x] 3.3 main への push でキャッシュを用意するワークフローを加え、`actionlint` でエラーが無いことを確認する
 
 ## 4. ドキュメント
@@ -29,7 +29,7 @@
 
 - [x] 5.1 PR の CI で、全ジョブのテストの合計が、成功とスキップのそれぞれで分割前の main（成功 5,345、スキップ 41）と一致することと、かかった時間を確認し、結果を design.md に記録する
 - [x] 5.2 テストを 1 件わざと失敗させたコミットで、残りのジョブが最後まで走り、集約ジョブ `test` が失敗することを確認してから、そのコミットを取り除く
-- [ ] 5.3 `workflow_dispatch` を 2 回実行し、2 回目に DLL がキャッシュから使われることと、短くなった時間を確認する
+- [x] 5.3 `workflow_dispatch` を 2 回実行し、2 回目に DLL がキャッシュから使われることと、短くなった時間を確認する
 
 ## 6. 最終確認
 
