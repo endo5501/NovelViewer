@@ -32,10 +32,10 @@
 
 ## 5. ドキュメント
 
-- [ ] 5.1 README（日・英・中）を直す。残るエンジン、GPU が無い場合の Piper の案内、廃止した機能、古いモデルの消し方（design D3 の表）を書き、3 言語の内容が揃っていることを確認する
-- [ ] 5.2 `docs/ios.md`、`docs/specs/maintenance/`、`.claude/CLAUDE.md` から廃止したものの記述を取り除き、書かれたコマンドとスクリプトが実在することを確認する
-- [ ] 5.3 リリースノートの下書きを作り、廃止した機能、モデルの再取得、古いモデルの消し方が含まれることを確認する
-- [ ] 5.4 変更した spec の Purpose のうち、廃止したエンジンに触れているものを `openspec/specs/` で直し、`openspec validate --specs` が通ることを確認する。対象は `tts-engine-config`、`tts-engine-selection`、`tts-model-download`、`irodori-caption-synthesis`、`irodori-speech-cpp-engine`、`irodori-tts-model-download`、`speech-cpp-desktop-build`、`speech-cpp-ios-build`、`ci-tts-dll-build`
+- [x] 5.1 README（日・英・中）を直す。残るエンジン、GPU が無い場合の Piper の案内、廃止した機能、古いモデルの消し方（design D3 の表）を書き、3 言語の内容が揃っていることを確認する
+- [x] 5.2 `docs/ios.md`、`docs/specs/maintenance/`、`.claude/CLAUDE.md` から廃止したものの記述を取り除き、書かれたコマンドとスクリプトが実在することを確認する
+- [x] 5.3 リリースノートの下書きを作り、廃止した機能、モデルの再取得、古いモデルの消し方が含まれることを確認する
+- [x] 5.4 変更した spec の Purpose のうち、廃止したエンジンに触れているものを `openspec/specs/` で直し、`openspec validate --specs` が通ることを確認する。対象は `tts-engine-config`、`tts-engine-selection`、`tts-model-download`、`irodori-caption-synthesis`、`irodori-speech-cpp-engine`、`irodori-tts-model-download`、`speech-cpp-desktop-build`、`speech-cpp-ios-build`、`ci-tts-dll-build`
 
 ## 6. 実機での確認
 

@@ -12,7 +12,7 @@ NovelViewer は Flutter stable を使用するマルチプラットフォーム�
 |---|---|---|---|
 | M-08-01 | 🟢 VERIFIED Flutter構成 | 🟢 VERIFIED SDKチャネル、Dart SDK、version、lint、l10nを定義 | 🟢 VERIFIED [REF: .fvmrc:1-3] [REF: pubspec.yaml:19-22] [REF: analysis_options.yaml:1-16] [REF: l10n.yaml:1-3] |
 | M-08-02 | 🟢 VERIFIED GitHub Actions | 🟢 VERIFIED main/PR検証とtag駆動Windowsリリース | 🟢 VERIFIED [REF: .github/workflows/test.yml:3-79] [REF: .github/workflows/release.yml:3-212] |
-| M-08-03 | 🟢 VERIFIED ネイティブビルドスクリプト | 🟢 VERIFIED Qwen3 TTS、LAME、Piper/ONNX RuntimeをmacOS/Windows向けに作成・配置 | 🟢 VERIFIED [REF: scripts/build_tts_macos.sh:10-39] [REF: scripts/build_tts_windows.bat:8-36] [REF: scripts/build_lame_macos.sh:8-25] [REF: scripts/build_lame_windows.bat:8-23] [REF: scripts/build_piper_macos.sh:8-53] [REF: scripts/build_piper_windows.bat:8-36] |
+| M-08-03 | 🟢 VERIFIED ネイティブビルドスクリプト | 🟢 VERIFIED speech.cpp、LAME、Piper/ONNX RuntimeをmacOS/Windows向けに作成・配置 | 🟢 VERIFIED [REF: scripts/build_speech_macos.sh] [REF: scripts/build_speech_windows.bat] [REF: scripts/build_lame_macos.sh:8-25] [REF: scripts/build_lame_windows.bat:8-23] [REF: scripts/build_piper_macos.sh:8-53] [REF: scripts/build_piper_windows.bat:8-36] |
 | M-08-04 | 🟢 VERIFIED リリーススクリプト | 🟢 VERIFIED version/build更新、commit、tag、pushをWindows/Unixで同等化 | 🟢 VERIFIED [REF: scripts/release.ps1:1-10] [REF: scripts/release.ps1:73-91] [REF: scripts/release.sh:1-10] [REF: scripts/release.sh:75-92] |
 | M-08-05 | 🟢 VERIFIED プラットフォームrunner | 🟢 VERIFIED Android/iOS/Linux/macOS/Windowsの起動・bundle設定 | 🟢 VERIFIED [REF: android/app/build.gradle.kts:1-44] [REF: ios/Runner/AppDelegate.swift:1-13] [REF: linux/CMakeLists.txt:1-128] [REF: linux/runner/main.cc:1-6] [REF: macos/Runner/AppDelegate.swift:1-13] [REF: windows/CMakeLists.txt:1-113] [REF: windows/runner/main.cpp:1-43] |
 
@@ -25,7 +25,6 @@ NovelViewer は Flutter stable を使用するマルチプラットフォーム�
 | A-08-03 | 🟢 VERIFIED tag/version検査 | 🟢 VERIFIED tagとpubspecのversion（build metadata除外） | 🟢 VERIFIED 不一致ならbuild前に終了 | 🟢 VERIFIED [REF: scripts/verify_release_version.sh:13-46] [REF: .github/workflows/release.yml:29-32] |
 | A-08-04 | 🟢 VERIFIED Windows package作成 | 🟢 VERIFIED Vulkan SDK、Flutter、CMake生成DLL、Inno Setup | 🟢 VERIFIED portable ZIPとinstaller EXE | 🟢 VERIFIED [REF: .github/workflows/release.yml:34-85] [REF: .github/workflows/release.yml:145-173] |
 | A-08-05 | 🟢 VERIFIED artifact検査 | 🟢 VERIFIED ネイティブlicense、runtime user-data除外、成果物存在 | 🟢 VERIFIED SHA256 sidecarとGitHub Release | 🟢 VERIFIED [REF: .github/workflows/release.yml:109-143] [REF: .github/workflows/release.yml:152-212] |
-| A-08-06 | 🟢 VERIFIED TTS benchmark | 🟢 VERIFIED model directory必須、warmup/runs/timeout/max tokens等を検証 | 🟢 VERIFIED 実行時間・モデル情報等をtimestamp付きJSONへ保存 | 🟢 VERIFIED [REF: scripts/benchmark_tts.sh:52-106] [REF: scripts/benchmark_tts.sh:121-161] [REF: scripts/benchmark_tts.sh:243-289] |
 | A-08-07 | 🟢 VERIFIED cleanup | 🟢 VERIFIED repository rootから実行 | 🟢 VERIFIED Flutter cleanとrootの `flutter_*.log` 削除 | 🟢 VERIFIED [REF: scripts/clean.bat:1-12] [REF: scripts/clean.sh:1-8] |
 
 ## データ・成果物
@@ -34,11 +33,10 @@ NovelViewer は Flutter stable を使用するマルチプラットフォーム�
 |---|---|---|---|---|
 | 🟢 VERIFIED Windows portable | 🟢 VERIFIED Flutter runner release一式 | 🟢 VERIFIED `novel_viewer-windows-x64-v*.zip` | 🟢 VERIFIED SHA256を生成 | 🟢 VERIFIED [REF: .github/workflows/release.yml:145-150] [REF: .github/workflows/release.yml:175-191] |
 | 🟢 VERIFIED Windows installer | 🟢 VERIFIED Inno Setup | 🟢 VERIFIED `novel_viewer-setup-v*.exe` | 🟢 VERIFIED license存在・EXE存在・SHA256を確認 | 🟢 VERIFIED [REF: .github/workflows/release.yml:152-191] |
-| 🟢 VERIFIED native runtime | 🟢 VERIFIED Qwen3/LAME/Piper/ONNX build | 🟢 VERIFIED Windows release directoryまたはmacOS Frameworks | 🟢 VERIFIED CIはPiper/ONNX DLL存在を明示検査 | 🟢 VERIFIED [REF: scripts/build_tts_windows.bat:27-36] [REF: scripts/build_lame_windows.bat:14-23] [REF: scripts/build_piper_windows.bat:16-36] [REF: .github/actions/windows-tts-dlls/action.yml:47-53] |
-| 🟢 VERIFIED benchmark record | 🟢 VERIFIED TTS CLI | 🟢 VERIFIED `benchmarks/benchmark_YYYYMMDD_HHMMSS.json` | 🟢 VERIFIED 数値引数とCLI存在を事前検査 | 🟢 VERIFIED [REF: scripts/benchmark_tts.sh:96-116] [REF: scripts/benchmark_tts.sh:259-289] |
+| 🟢 VERIFIED native runtime | 🟢 VERIFIED speech.cpp/LAME/Piper/ONNX build | 🟢 VERIFIED Windows release directoryまたはmacOS Frameworks | 🟢 VERIFIED CIはspeech.cppとPiper/ONNXのDLL存在を明示検査 | 🟢 VERIFIED [REF: scripts/build_speech_windows.bat] [REF: scripts/build_lame_windows.bat:14-23] [REF: scripts/build_piper_windows.bat:16-36] [REF: .github/actions/windows-tts-dlls/action.yml:47-90] |
 | 🟢 VERIFIED Flutter bundles | 🟢 VERIFIED Linux/Windows CMake install | 🟢 VERIFIED executable、data、libraries、native assets、AOT | 🟢 VERIFIED assetsは再コピー前に旧内容を削除 | 🟢 VERIFIED [REF: linux/CMakeLists.txt:78-128] [REF: windows/CMakeLists.txt:66-113] |
 
-永続的な業務データschemaはこの章の割当に含まれず、本章のデータ対象はビルド成果物、version metadata、benchmark結果である。[CONFIDENCE: HIGH] [REF: pubspec.yaml:7-19] [REF: scripts/benchmark_tts.sh:259-289] [REF: .github/workflows/release.yml:145-212]
+永続的な業務データschemaはこの章の割当に含まれず、本章のデータ対象はビルド成果物とversion metadataである。[CONFIDENCE: HIGH] [REF: pubspec.yaml:7-19] [REF: .github/workflows/release.yml]
 
 ## 依存関係
 
@@ -46,7 +44,7 @@ NovelViewer は Flutter stable を使用するマルチプラットフォーム�
 |---|---|---|---|
 | 🟢 VERIFIED Flutter / Dart | 🟢 VERIFIED app build、analyze、test | 🟢 VERIFIED Flutter `stable`、Dart `^3.10.8` | 🟢 VERIFIED [REF: .fvmrc:1-3] [REF: pubspec.yaml:21-22] |
 | 🟢 VERIFIED GitHub Actions | 🟢 VERIFIED checkout、Flutter setup、release upload | 🟢 VERIFIED `actions/checkout@v5`、`subosito/flutter-action@v2`、`softprops/action-gh-release@v2` | 🟢 VERIFIED [REF: .github/workflows/release.yml:25-38] [REF: .github/workflows/release.yml:202-212] |
-| 🟢 VERIFIED Vulkan SDK | 🟢 VERIFIED Windows Qwen3 native build | 🟢 VERIFIED CI時点のlatestをLunarG APIから取得 | 🟢 VERIFIED [REF: scripts/install_vulkan_sdk_windows.ps1:1-13] |
+| 🟢 VERIFIED Vulkan SDK | 🟢 VERIFIED Windowsのspeech.cpp native build（CIではDLLのcacheが無いときだけ導入） | 🟢 VERIFIED CI時点のlatestをLunarG APIから取得 | 🟢 VERIFIED [REF: scripts/install_vulkan_sdk_windows.ps1:1-13] [REF: .github/actions/windows-tts-dlls/action.yml] |
 | 🟢 VERIFIED CMake / platform toolchains | 🟢 VERIFIED native FFIとdesktop runner | 🟢 VERIFIED Linux CMake 3.13、Windows CMake 3.14、C++14/17 | 🟢 VERIFIED [REF: linux/CMakeLists.txt:1-3] [REF: linux/CMakeLists.txt:42-46] [REF: windows/CMakeLists.txt:1-3] [REF: windows/CMakeLists.txt:40-49] |
 | 🟢 VERIFIED Inno Setup | 🟢 VERIFIED Windows installer | 🟢 VERIFIED CIでChocolateyから導入 | 🟢 VERIFIED [REF: .github/workflows/release.yml:79-85] [REF: .github/workflows/release.yml:152-173] |
 
@@ -94,7 +92,7 @@ Piperとspeech.cppのDLLは、サブモジュールのコミット、ビルド�
 | Platform | build/runner特性 | 配布自動化 | 状態 |
 |---|---|---|---|
 | 🟢 VERIFIED Windows | 🟢 VERIFIED C++17、Unicode、UTF-8、warnings as errors、1280x720 window | 🟢 VERIFIED ZIP/installer/GitHub Release | 🟢 VERIFIED [REF: windows/CMakeLists.txt:32-51] [REF: windows/runner/main.cpp:20-33] [REF: .github/workflows/release.yml:145-212] |
-| 🟢 VERIFIED macOS | 🟢 VERIFIED native dylibをFrameworksへ配置し、XcodeでEmbed & Signする手順 | 🟡 INFERRED repository内に自動公開workflowは割当ソース上見当たらない | 🟢 VERIFIED [REF: scripts/build_tts_macos.sh:30-44] [REF: scripts/build_lame_macos.sh:17-30] [REF: scripts/build_piper_macos.sh:20-53] |
+| 🟢 VERIFIED macOS | 🟢 VERIFIED native dylibをFrameworksへ配置し、ビルドフェーズが同梱・署名する | 🟡 INFERRED repository内に自動公開workflowは割当ソース上見当たらない | 🟢 VERIFIED [REF: scripts/build_speech_macos.sh] [REF: scripts/build_lame_macos.sh:17-30] [REF: scripts/build_piper_macos.sh:20-53] [REF: scripts/test/verify_macos_bundle.sh] |
 | 🟢 VERIFIED Linux | 🟢 VERIFIED relocatable bundle、GTK3、RPATH `$ORIGIN/lib` | 🟡 INFERRED repository内に自動公開workflowは割当ソース上見当たらない | 🟢 VERIFIED [REF: linux/CMakeLists.txt:7-17] [REF: linux/CMakeLists.txt:53-61] [REF: linux/CMakeLists.txt:78-128] |
 | 🟢 VERIFIED Android | 🟢 VERIFIED Flutter由来SDK値、Java/Kotlin 17 | 正式な保守・配布対象外 | 🟢 VERIFIED [REF: android/app/build.gradle.kts:8-30] |
 | 🟢 VERIFIED iOS | 🟢 VERIFIED generated plugin登録を行う標準AppDelegate | 正式な保守・配布対象外 | 🟢 VERIFIED [REF: ios/Runner/AppDelegate.swift:1-13] |
@@ -128,9 +126,9 @@ Piperとspeech.cppのDLLは、サブモジュールのコミット、ビルド�
 
 ## Deep-dive candidates (refer to them by ID)
 
-- **D-08-001**: macOS releaseのcodesign、notarization、artifact公開手順 — 配布上重要、割当ソースでは自動化未確認 [REF: scripts/build_tts_macos.sh:42-44]
+- **D-08-001**: macOS releaseのcodesign、notarization、artifact公開手順 — 配布上重要、割当ソースでは自動化未確認 [REF: scripts/test/verify_macos_bundle.sh]
 - **D-08-002**: 通常CIでself-skipされるFFI integration testの網羅性 — release回帰リスク [REF: .github/workflows/test.yml:18-23]
-- **D-08-003**: Windows native build scriptの途中失敗時exit code保証 — batch script保守性 [REF: scripts/build_tts_windows.bat:8-36] [REF: scripts/build_lame_windows.bat:8-23] [REF: scripts/build_piper_windows.bat:8-36]
+- **D-08-003**: Windows native build scriptの途中失敗時exit code保証 — batch script保守性 [REF: scripts/build_lame_windows.bat:8-23]
 - **D-08-004**: latest Vulkan SDK取得の再現性・供給網リスク — version非固定 [REF: scripts/install_vulkan_sdk_windows.ps1:1-13]
 - **D-08-005**: Android/iOSを維持対象とするか、desktop専用として除外するか — build matrixと署名方針に影響 [REF: .metadata:18-32] [REF: android/app/build.gradle.kts:33-38]
 

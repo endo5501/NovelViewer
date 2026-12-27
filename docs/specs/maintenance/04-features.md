@@ -14,7 +14,7 @@
 | メタデータ移行 | 旧形式データから小説単位DBへの移行 | フォルダーパス解決器とDB openerを注入でき、移行処理をファイルシステム・DB実装から分離する。[REF: lib/features/novel_metadata_db/data/novel_data_migrator.dart:12-188] | 🟢 VERIFIED |
 | 小説ダウンロード | サイト判定、目次・本文取得、差分更新、再試行、キャンセル、ファイル保存 | `DownloadService` がフォルダー命名、目次収集、エピソード取得、キャッシュ判定、進捗、失敗数を統括する。[REF: lib/features/text_download/data/download_service.dart:241-922] | 🟢 VERIFIED |
 | 本文検索 | `.txt` 横断検索、行番号・前後文脈の返却 | 結果はファイル単位の `SearchResult` と行単位の `SearchMatch` で表現される。[REF: lib/features/text_search/data/search_models.dart:1-35] 検索はASCIIで大文字小文字を区別せず、`.txt` のみを対象にする。[REF: test/features/text_search/data/text_search_service_test.dart:27-114] | 🟢 VERIFIED |
-| TTS | 文分割、モデル実行、isolate、ストリーミング再生、編集、音声出力、参照音声 | Qwen3/Piperのモデル実行とセッション、再生制御、編集用セグメント、WAV/MP3出力が個別クラスに分割される。[REF: lib/features/tts/data/tts_engine.dart:10-299] [REF: lib/features/tts/data/piper_tts_engine.dart:9-98] [REF: lib/features/tts/data/tts_session.dart:16-204] | 🟢 VERIFIED |
+| TTS | 文分割、モデル実行、isolate、ストリーミング再生、編集、音声出力、参照音声 | Irodori-TTS（speech.cpp）/Piperのモデル実行とセッション、再生制御、編集用セグメント、WAV/MP3出力が個別クラスに分割される。[REF: lib/features/tts/data/speech_cpp_irodori_engine.dart:59-232] [REF: lib/features/tts/data/piper_tts_engine.dart:9-98] [REF: lib/features/tts/data/tts_session.dart:16-204] | 🟢 VERIFIED |
 
 ### Deep-dive candidates (refer to them by ID)
 
@@ -92,7 +92,7 @@ sequenceDiagram
 | 構成要素 | 振る舞い | 状態 |
 |---|---|---|
 | `TextSegmenter` | 句点・感嘆符・疑問符・改行で分割し、閉じ括弧を句末へ含め、ルビ表記を読みへ変換する。[REF: test/features/tts/data/text_segmenter_test.dart:11-105] | 🟢 VERIFIED |
-| `TtsEngine` | native modelをloadし、言語、参照音声、abort handleを用いて音声を合成する。[REF: lib/features/tts/data/tts_engine.dart:28-299] | 🟢 VERIFIED |
+| `SpeechCppIrodoriEngine` | native modelをloadし、参照音声、caption、中断フラグを用いて音声を合成する。[REF: lib/features/tts/data/speech_cpp_irodori_engine.dart:59-232] | 🟢 VERIFIED |
 | `PiperTtsEngine` | Piper modelのload、length/noise parameter設定、合成、disposeを提供する。[REF: test/features/tts/data/piper_tts_engine_test.dart:110-204] | 🟢 VERIFIED |
 | `TtsIsolate` | model load、synthesis、disposeをmessage/responseで隔離し、abort handleを管理する。[REF: lib/features/tts/data/tts_isolate.dart:21-540] | 🟢 VERIFIED |
 | `TtsSession` | 同等設定のmodel loadを再利用し、合成中abortとdispose後の利用禁止を保証する。[REF: test/features/tts/data/tts_session_test.dart:150-276] | 🟢 VERIFIED |

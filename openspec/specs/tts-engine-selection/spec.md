@@ -1,6 +1,6 @@
 ## Purpose
 
-User selection between TTS engines (Qwen3-TTS / Piper / Irodori-TTS). Defines the `TtsEngineType` enum, persists the choice via SharedPreferences (default qwen3), exposes a Riverpod provider, offers only the engines the platform runs (Piper alone on iOS, with no selector) and resolves an unsupported stored choice to a supported engine without rewriting it, swaps the engine-specific settings panel with a SegmentedButton, and provides a Piper model dropdown when Piper is active.
+User selection between TTS engines (Irodori-TTS / Piper). Defines the `TtsEngineType` enum, persists the choice via SharedPreferences (default Irodori-TTS on the desktop, Piper on iOS), exposes a Riverpod provider, offers only the engines the platform runs and resolves an unsupported or retired stored choice to the platform's default engine without rewriting it, swaps the engine-specific settings panel with a SegmentedButton, and provides a Piper model dropdown when Piper is active.
 
 ## Requirements
 

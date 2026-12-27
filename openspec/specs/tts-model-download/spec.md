@@ -1,6 +1,6 @@
 ## Purpose
 
-Stream-download Qwen3-TTS GGUF model files (0.6B / 1.7B variants + tokenizer) from HuggingFace into per-size subdirectories alongside the library, with progress reporting, completion marker detection, partial-file cleanup on errors, and auto-derived model directories.
+Define where the models of every TTS engine are kept: the `models` directory beside the library, derived from the library path. Each engine's own download is specified separately (`irodori-tts-model-download`, `piper-tts-model-download`).
 
 ## Requirements
 

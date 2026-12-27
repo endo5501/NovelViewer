@@ -26,6 +26,7 @@ Phase 2では488ユニットを棚卸しし、未割当0件のWBSが承認され
 
 ## 制限事項
 
+- 読み上げエンジンの整理（Qwen3-TTSの廃止、Irodori-TTSのspeech.cppへの一本化）は、各章の説明に反映済みである。インベントリ網羅表、検証証拠、質問の記録、Sources Read、traceability.mdは、対象リビジョンを調べた記録なので、当時のファイル名のまま残している。
 - `third_party/`の内部実装はスコープ外である。
 - 深度は`outline`であり、各章のDeep-dive candidatesは要求時に追加調査する。
 - Android、iOS、Linuxは現状の正式サポート対象外である。

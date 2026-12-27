@@ -1,6 +1,6 @@
 ## Purpose
 
-speech.cpp を実行系とする Irodori-TTS エンジン（iOS の v4.1 Small MF、デスクトップと iOS の v5 Small と v5 Small PDD 4step）が、アプリの読み上げの中で満たす振る舞いを定める。対象は、モデルの読み込み、参照音声とキャプションの扱い、長い文の分割合成、中断、worker isolate でのエンジンの選び方、variant ごとに speech.cpp へ渡すオプションである。
+speech.cpp を実行系とする Irodori-TTS エンジン（v5 Small PDD 4step）が、アプリの読み上げの中で満たす振る舞いを定める。対象は、モデルの読み込み、参照音声とキャプションの扱い、長い文の分割合成、中断、worker isolate でのエンジンの選び方、speech.cpp へ渡すオプションである。
 
 ## Requirements
 

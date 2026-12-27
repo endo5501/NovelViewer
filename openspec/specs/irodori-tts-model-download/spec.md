@@ -1,6 +1,6 @@
 ## Purpose
 
-Irodori-TTS の実行に必要なモデル資産を Hugging Face からダウンロードする `IrodoriModelDownloadService` を提供する。資産は variant ごとに 1 本の GGUF（audio.cpp の `v3` / `v4` と `v4.1-mf` は F16、`v5` と `v5-pdd4` は Q8_0）であり、model spec / model_config / tokenizer / codec をすべて GGUF 内に埋め込むため兄弟ディレクトリを必要としない。variant ごとに独立した進捗表示・ダウンロード済み判定・キャンセル・失敗時の再試行 (完了済みファイルの skip) をサポートし、variant ディレクトリに GGUF が1本だけ残ることを保証する。あわせて旧形式 (safetensors 3ディレクトリ構成) の資産を検出し、ユーザの明示的な操作で後始末できるようにする。
+Irodori-TTS の実行に必要なモデル資産を Hugging Face からダウンロードする `IrodoriModelDownloadService` を提供する。資産は v5 Small PDD 4step の GGUF（Q8_0）1 本であり、model spec / model_config / tokenizer / codec をすべて GGUF 内に埋め込むため兄弟ディレクトリを必要としない。進捗表示・ダウンロード済み判定・キャンセル・失敗時の再試行 (完了済みファイルの skip) をサポートし、モデルのディレクトリに GGUF が1本だけ残ることを保証する。あわせて旧形式 (safetensors 3ディレクトリ構成) の資産を検出し、ユーザの明示的な操作で後始末できるようにする。
 
 ## Requirements
 

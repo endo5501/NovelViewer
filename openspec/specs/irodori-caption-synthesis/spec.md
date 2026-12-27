@@ -1,6 +1,6 @@
 ## Purpose
 
-Irodori エンジン選択時に、セグメントのメモ (`TtsEditSegment.memo`) を VoiceDesign caption として合成パイプラインに伝搬させる。caption はモデル再ロードを伴わない合成時パラメータとして扱い、guidance / steps の調整パラメータを SharedPreferences に永続化して各合成リクエストへ適用する。
+Irodori エンジン選択時に、セグメントのメモ (`TtsEditSegment.memo`) を VoiceDesign caption として合成パイプラインに伝搬させる。caption はモデル再ロードを伴わない合成時パラメータとして扱う。
 
 ## Requirements
 

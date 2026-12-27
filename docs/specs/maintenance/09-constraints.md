@@ -11,15 +11,15 @@
 |---|---|---|---|
 | C-091 | 🟢 VERIFIED Dart SDKは`^3.10.8`、Flutter依存はSDK由来である。[REF: pubspec.yaml:21-34] | 🟢 VERIFIED SDK更新時はDart制約とFlutter SDK由来パッケージを同時に評価する必要がある。[REF: pubspec.yaml:21-34] | 🟢 VERIFIED |
 | C-092 | 🟢 VERIFIED デスクトップDB初期化はLinux、macOS、Windowsで`sqflite_common_ffi`を使用する。[REF: lib/main.dart:28-34] | 🟢 VERIFIED 起動経路はデスクトップOS判定とFFIデータベース初期化に依存する。[REF: lib/main.dart:28-34] | 🟢 VERIFIED |
-| C-093 | 🟢 VERIFIED Qwen3-TTS共有ライブラリはmacOSとWindowsのみ名前解決し、他OSでは`UnsupportedError`となる。[REF: lib/features/tts/data/tts_native_bindings.dart:126-137] | 🟡 INFERRED Linuxではアプリ本体が起動できても、このTTSネイティブ境界は利用できない。[REF: lib/main.dart:32-34] [REF: lib/features/tts/data/tts_native_bindings.dart:133-137] | 🟡 INFERRED |
-| C-094 | 🟢 VERIFIED ネイティブ依存はqwen3-tts.cpp、LAME、piper-plusの3 Git submoduleとして管理される。[REF: .gitmodules:1-9] | 🟢 VERIFIED clone/build時にsubmodule取得が必要で、リリースCIもrecursive checkoutを行う。[REF: README.md:46-55] [REF: .github/workflows/release.yml:20-22] | 🟢 VERIFIED |
+| C-093 | 🟢 VERIFIED speech.cpp共有ライブラリはmacOS、Windows、iOSのみ名前解決し、他OSでは例外となる。[REF: lib/features/tts/data/speech_cpp_native_bindings.dart:167-186] | 🟡 INFERRED Linuxではアプリ本体が起動できても、このTTSネイティブ境界は利用できない。[REF: lib/main.dart:32-34] [REF: lib/features/tts/data/speech_cpp_native_bindings.dart:167-186] | 🟡 INFERRED |
+| C-094 | 🟢 VERIFIED ネイティブ依存はspeech.cpp、LAME、piper-plusの3 Git submoduleとして管理される。[REF: .gitmodules:1-9] | 🟢 VERIFIED clone/build時にsubmodule取得が必要で、リリースCIもrecursive checkoutを行う。[REF: README.md] [REF: .github/workflows/release.yml:28-31] | 🟢 VERIFIED |
 | C-095 | 🟢 VERIFIED 本体はpub.dev公開を無効化したprivate packageである。[REF: pubspec.yaml:3-5] | 🟢 VERIFIED 配布経路はpub.devではなく、デスクトップ成果物とGitHub Releaseを前提とする。[REF: pubspec.yaml:3-5] [REF: .github/workflows/release.yml:162-171] | 🟢 VERIFIED |
 | C-096 | 🟢 VERIFIED 汎用Web取得は静的HTMLの意味要素、既知CMS container、本文密度の順で抽出し、200文字未満を失敗扱いする。[REF: lib/features/text_download/data/sites/generic_web_site.dart:26-58] [REF: lib/features/text_download/data/sites/generic_web_site.dart:95-100] | 🟢 VERIFIED JavaScript描画ページや未知DOMに対する完全な抽出は保証されない実装形態である。[REF: lib/features/text_download/data/sites/generic_web_site.dart:26-29] [REF: lib/features/text_download/data/sites/generic_web_site.dart:147-176] | 🟢 VERIFIED |
 | C-097 | 🟢 VERIFIED OpenAI互換・Ollamaクライアントは設定された`baseUrl`を直接組み立ててHTTP要求する。[REF: lib/features/llm_summary/data/openai_compatible_client.dart:7-30] [REF: lib/features/llm_summary/data/ollama_client.dart:7-22] | 🟡 INFERRED 接続可否、互換レスポンス、可用性は外部endpointに依存する。[REF: lib/features/llm_summary/data/openai_compatible_client.dart:47-68] [REF: lib/features/llm_summary/data/ollama_client.dart:74-94] | 🟡 INFERRED |
 
 ### Deep-dive candidates (refer to them by ID)
 
-- **D-091**: C-093 — Linux上のTTS機能可否とUIでの機能抑止を実機・統合テストまで追跡する（プラットフォーム境界）。[REF: lib/features/tts/data/tts_native_bindings.dart:126-137]
+- **D-091**: C-093 — Linux上のTTS機能可否とUIでの機能抑止を実機・統合テストまで追跡する（プラットフォーム境界）。[REF: lib/features/tts/data/speech_cpp_native_bindings.dart:167-186]
 - **D-092**: C-094 — submodule commit、ネイティブABI、Dart FFI typedefの互換性マトリクスを作成する（高複雑度）。[REF: .gitmodules:1-9]
 - **D-093**: C-096 — 汎用Web抽出の対応/非対応サイトfixtureと品質基準を定義する（業務上重要）。[REF: lib/features/text_download/data/sites/generic_web_site.dart:95-176]
 
@@ -102,7 +102,7 @@ flowchart LR
 - `status`: `answered`
 - `answer`: Linuxは現状の正式サポート対象外。
 
-Linuxは現状の正式サポート対象外である。コード上はDB初期化にLinuxを含む一方、Qwen3-TTS FFIはLinuxを拒否する。[CONFIDENCE: HIGH] [REF: README.md:7-11] [REF: lib/main.dart:32-34] [REF: lib/features/tts/data/tts_native_bindings.dart:133-137]
+Linuxは現状の正式サポート対象外である。コード上はDB初期化にLinuxを含む一方、speech.cpp FFIはLinuxを拒否する。[CONFIDENCE: HIGH] [REF: README.md:7-11] [REF: lib/main.dart:32-34] [REF: lib/features/tts/data/speech_cpp_native_bindings.dart:167-186]
 
 ## Detail questions raised in this chapter
 

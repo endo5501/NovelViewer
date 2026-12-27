@@ -36,7 +36,7 @@ DB接続は遅延オープンされ、同時オープンを共有し、クロー
 | `HistoryEntry` | 語と複数の `WordSummary` | スナップショットを集約 | 🟢 VERIFIED [REF: lib/features/llm_summary/domain/history_entry.dart:8-54] |
 | `TtsEpisode` | ファイル名、sample rate、状態、参照音声、text hash、日時 | DB行の必須列欠落を拒否 | 🟢 VERIFIED [REF: lib/features/tts/domain/tts_episode.dart:4-37] [REF: lib/features/tts/domain/_row_helpers.dart:4-13] |
 | `TtsSegment` | episode ID、順序、テキスト範囲、音声BLOB、参照音声、memo | nullable BLOBを `Uint8List` 化 | 🟢 VERIFIED [REF: lib/features/tts/domain/tts_segment.dart:5-51] |
-| `TtsEngineConfig` | 共通モデルディレクトリ・sample rateと、Qwen3/Piper固有値 | sealed hierarchy、値等価性を定義 | 🟢 VERIFIED [REF: lib/features/tts/domain/tts_engine_config.dart:23-136] |
+| `TtsEngineConfig` | 共通モデルディレクトリ・sample rateと、Irodori/Piper固有値 | sealed hierarchy、値等価性を定義 | 🟢 VERIFIED [REF: lib/features/tts/domain/tts_engine_config.dart:28-199] |
 | `MoveDestination` / `ReadingProgressBadge` | 移動候補、既読数と総話数 | 子孫への移動を除外し、進捗率を0〜1に制限 | 🟢 VERIFIED [REF: lib/features/file_browser/domain/move_destination.dart:22-44] [REF: lib/features/file_browser/domain/reading_progress_badge.dart:19-42] |
 | `UpdateStatus` / `DistributionType` | 更新の4状態、installer/portable | 自動確認は24時間間隔、手動確認は抑制条件を無視 | 🟢 VERIFIED [REF: lib/features/app_update/domain/update_check_service.dart:8-95] [REF: lib/features/app_update/domain/distribution_type.dart:1-5] |
 | `AnalysisProgress`, `LlmConfig`, `MarkSpan`, `HoverToken` | 解析進捗、LLM接続設定、マーク範囲、ホバー範囲 | UI・解析処理間で受け渡す値オブジェクト | 🟢 VERIFIED [REF: lib/features/llm_summary/domain/analysis_progress.dart:1-33] [REF: lib/features/llm_summary/domain/llm_config.dart:1-12] [REF: lib/features/llm_summary/domain/mark_matcher.dart:5-81] [REF: lib/features/llm_summary/domain/hover_token.dart:1-11] |

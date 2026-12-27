@@ -2,7 +2,7 @@
 
 ## Purpose
 
-speech.cpp を macOS（Metal）と Windows（Vulkan）向けの共有ライブラリとしてビルドし、成果物を確かめ、デスクトップのアプリに同梱する方法を定める。デスクトップの Irodori-TTS v5 はこのライブラリで動く。
+speech.cpp を macOS（Metal）と Windows（Vulkan）向けの共有ライブラリとしてビルドし、成果物を確かめ、デスクトップのアプリに同梱する方法を定める。デスクトップの Irodori-TTS はこのライブラリで動く。
 
 ## Requirements
 

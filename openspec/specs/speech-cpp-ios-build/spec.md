@@ -1,6 +1,6 @@
 ## Purpose
 
-speech.cpp を iOS 向けの xcframework としてビルドし、成果物を検証する方法と、iPad 実機で Irodori-TTS v4.1 Small MF の合成がアプリのメモリ上限内で成り立つかを、再実行できるテストで計測・判定する方法を定める。
+speech.cpp を iOS 向けの xcframework としてビルドし、成果物を検証する方法と、iPad 実機で Irodori-TTS v5 Small PDD 4step の合成がアプリのメモリ上限内で成り立つかを、再実行できるテストで計測・判定する方法を定める。
 
 ## Requirements
 

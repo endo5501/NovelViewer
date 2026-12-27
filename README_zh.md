@@ -23,6 +23,45 @@
 
 ![编辑界面](images/view2.png)
 
+### 语音朗读引擎
+
+共有两个引擎，在"设置 > 语音朗读"中选择，并在同一界面下载模型。
+
+| 引擎 | 适用环境 | 特点 |
+|---|---|---|
+| Irodori-TTS（v5 Small PDD 4step，约 1.8 GB） | 带 GPU 的 PC 和 Mac、iPad / iPhone | 以参考音频的音色朗读，可用每句的备注指定说话方式 |
+| Piper | 所有环境，包括没有 GPU 的 PC | 仅用 CPU 也很快，不支持参考音频 |
+
+macOS 和 Windows 默认使用 Irodori-TTS，iPad / iPhone 默认使用 Piper。在没有 GPU 的 PC 上，Irodori-TTS 生成较慢，请选择 Piper。两者都用于朗读日语。
+
+#### 已移除的功能
+
+以下功能已移除：
+
+- Qwen3-TTS，以及它的模型大小和朗读语言设置。原先选择 Qwen3-TTS 的用户会切换到上述默认引擎
+- Irodori-TTS 的其他模型（v3 / v4 / v4.1 Small MF / v5 Small），以及模型选择、引导强度和推理步数设置。原先使用其他 Irodori-TTS 模型的用户需要重新下载模型
+
+已生成的音频、参考音频、词典和备注仍可照常使用。
+
+#### 删除旧模型
+
+以前版本下载的模型不会自动删除。它们已不再使用，可以删除 `models` 文件夹中的以下文件夹：
+
+| 文件夹 | 原用途 |
+|---|---|
+| `0.6b/` | Qwen3-TTS |
+| `1.7b/` | Qwen3-TTS |
+| `Irodori-TTS-600M-v3-VoiceDesign-GGUF/` | Irodori-TTS v3 |
+| `Irodori-TTS-v4-Small-GGUF/` | Irodori-TTS v4 |
+| `Irodori-TTS-v4.1-Small-MF-GGUF/` | Irodori-TTS v4.1 Small MF (iOS) |
+| `Irodori-TTS-v5-Small-GGUF/` | Irodori-TTS v5 Small |
+
+`models` 文件夹的位置：
+
+- Windows：与 `novel_viewer.exe` 同一文件夹（安装程序版本为 `%LOCALAPPDATA%\Programs\NovelViewer\models\`）
+- macOS：`~/Library/Containers/com.endo5501.novelViewer/Data/Documents/models/`
+- iPad / iPhone："文件"App 中的"我的 iPad"/"我的 iPhone"> NovelViewer > `models`
+
 ### LLM（Ollama）设置
 
 1. 下载 Ollama
@@ -78,15 +117,19 @@ npm i -g @openai/codex
 fvm flutter run -d macos
 
 # macOS Release 构建
-scripts/build_tts_macos.sh
 scripts/build_lame_macos.sh
+scripts/build_piper_macos.sh
+# Irodori-TTS 使用的 speech.cpp
+scripts/build_speech_macos.sh
 # 嵌入 commit 哈希，使故障报告能够指明构建来源
 #（直接运行 fvm flutter build macos 也可以，但报告会显示 "commit unknown"）
 scripts/build_app.sh macos
 
 # Windows Release 构建
-scripts/build_tts_windows.bat
 scripts/build_lame_windows.bat
+scripts/build_piper_windows.bat
+# Irodori-TTS 使用的 speech.cpp（需要 Vulkan SDK）
+scripts/build_speech_windows.bat
 # 与 macOS 相同，嵌入 commit 哈希
 scripts\build_app.bat windows
 ```
@@ -190,5 +233,5 @@ Piper 模型按已在内置推理引擎上验证过的修订版固定分发。�
 - **设置持久化**：SharedPreferences
 - **HTTP 通信**：http 包
 - **HTML 解析**：html 包
-- **语音合成**：qwen3-tts.cpp
+- **语音合成**：speech.cpp (Irodori-TTS) / piper-plus
 - **MP3 输出**：lame

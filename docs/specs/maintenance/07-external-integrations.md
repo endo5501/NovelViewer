@@ -20,16 +20,16 @@
 | INV-0147 | `model_download_utils` | 🟢 VERIFIED HTTPストリームを一時ファイルへ保存し、成功後に目的パスへrenameする共通ダウンロード処理である。[REF: lib/features/tts/data/model_download_utils.dart:10-22] [REF: lib/features/tts/data/model_download_utils.dart:49] | 🟢 VERIFIED |
 | INV-0148 | `piper_model_download_service` | 🟢 VERIFIED 固定リビジョンのHugging FaceモデルとGitHub ReleaseのOpenJTalk辞書を取得する。[REF: lib/features/tts/data/piper_model_download_service.dart:22-28] [REF: lib/features/tts/data/piper_model_download_service.dart:60-97] | 🟢 VERIFIED |
 | INV-0149 | `piper_native_bindings` | 🟢 VERIFIED Piper共有ライブラリの初期化、合成、音声取得、パラメータ設定、エラー取得をFFIへ公開する。[REF: lib/features/tts/data/piper_native_bindings.dart:31-92] | 🟢 VERIFIED |
-| INV-0165 | `tts_model_download_service` | 🟢 VERIFIED Qwen3-TTS本体とtokenizerをHugging Faceから取得し、完了マーカーで整合性を判定する。[REF: lib/features/tts/data/tts_model_download_service.dart:14-23] [REF: lib/features/tts/data/tts_model_download_service.dart:59-100] | 🟢 VERIFIED |
-| INV-0167 | `tts_native_bindings` | 🟢 VERIFIED Qwen3-TTS共有ライブラリのライフサイクル、合成、音声・埋め込み、abort操作をFFIへ公開する。[REF: lib/features/tts/data/tts_native_bindings.dart:123-137] [REF: lib/features/tts/data/tts_native_bindings.dart:139-229] | 🟢 VERIFIED |
+| — | `irodori_model_download_service` | 🟢 VERIFIED Irodori-TTSのGGUF 1本をHugging Faceから取得し、サイズとSHA-256で整合性を判定する。[REF: lib/features/tts/data/irodori_model_download_service.dart:70-241] | 🟢 VERIFIED |
+| — | `speech_cpp_native_bindings` | 🟢 VERIFIED speech.cppのC APIのmodel、request、合成、中断をFFIへ公開する。[REF: lib/features/tts/data/speech_cpp_native_bindings.dart:121-266] | 🟢 VERIFIED |
 | INV-0185 | `piper_model_download_providers` | 🟢 VERIFIED Piperモデル・辞書の存在確認、進捗、完了、分類済みエラーをRiverpod状態として管理する。[REF: lib/features/tts/providers/piper_model_download_providers.dart:35-59] [REF: lib/features/tts/providers/piper_model_download_providers.dart:62-109] | 🟢 VERIFIED |
-| INV-0191 | `tts_model_download_providers` | 🟢 VERIFIED Qwen3-TTSモデルの移行・存在確認・ダウンロード状態をRiverpodで管理する。[REF: lib/features/tts/providers/tts_model_download_providers.dart:43-70] [REF: lib/features/tts/providers/tts_model_download_providers.dart:73-105] | 🟢 VERIFIED |
+| — | `irodori_model_download_providers` | 🟢 VERIFIED Irodori-TTSモデルの存在確認・ダウンロード状態・旧形式の資産をRiverpodで管理する。[REF: lib/features/tts/providers/irodori_model_download_providers.dart:1-187] | 🟢 VERIFIED |
 
 ### Deep-dive candidates (refer to them by ID)
 
 - **D-071**: `generic_web_site` — 任意Webページに対する文字コード判定と本文密度ヒューリスティックの誤抽出分析（複雑）。[REF: lib/features/text_download/data/sites/generic_web_site.dart:84-100] [REF: lib/features/text_download/data/sites/generic_web_site.dart:132-176]
 - **D-072**: `novel_site` — 専用アダプタ優先順位とfallbackの回帰条件（業務上重要）。[REF: lib/features/text_download/data/sites/novel_site.dart:76-99]
-- **D-073**: `tts_native_bindings` — C ABIの所有権、abort handle、埋め込みメモリ解放規約（複雑）。[REF: lib/features/tts/data/tts_native_bindings.dart:6-22] [REF: lib/features/tts/data/tts_native_bindings.dart:79-121]
+- **D-073**: `speech_cpp_native_bindings` — C ABIの所有権、中断フラグ、合成結果のメモリ解放規約（複雑）。[REF: lib/features/tts/data/speech_cpp_native_bindings.dart:121-266]
 
 ## 外部HTTP依存
 
@@ -39,12 +39,11 @@
 | Ollama | 🟢 VERIFIED `GET /api/tags`、`POST /api/generate`を使用する。[REF: lib/features/llm_summary/data/ollama_client.dart:18-23] [REF: lib/features/llm_summary/data/ollama_client.dart:41-47] | 🟢 VERIFIED JSON生成では `Content-Type: application/json`、非streamingを指定する。[REF: lib/features/llm_summary/data/ollama_client.dart:43-47] [REF: lib/features/llm_summary/data/ollama_client.dart:65-73] | 🟢 VERIFIED 非200を本文付き例外、構造不正を `LlmResponseFormatException` とする。[REF: lib/features/llm_summary/data/ollama_client.dart:74-94] | 🟢 VERIFIED |
 | OpenAI互換API | 🟢 VERIFIED `<baseUrl>/chat/completions`へmodelとuser messageをPOSTする。[REF: lib/features/llm_summary/data/openai_compatible_client.dart:29-38] | 🟢 VERIFIED API keyが空でない場合のみBearer認証を付与する。[REF: lib/features/llm_summary/data/openai_compatible_client.dart:22-27] | 🟢 VERIFIED 非200は本文付き例外、choices/message/contentの不正は形式例外にする。[REF: lib/features/llm_summary/data/openai_compatible_client.dart:45-68] | 🟢 VERIFIED |
 | Web小説・一般Web | 🟢 VERIFIED 青空文庫、ハーメルン、カクヨム、なろうを専用解析し、残るHTTP(S)をgeneric adapterが扱う。[REF: lib/features/text_download/data/sites/novel_site.dart:1-6] [REF: lib/features/text_download/data/sites/generic_web_site.dart:60-64] | 🟢 VERIFIED 青空文庫はHTTP入力をHTTPSへ昇格するが、generic adapterはHTTPしか提供しない旧サイトを考慮してschemeを維持する。[REF: lib/features/text_download/data/sites/aozora_site.dart:26-33] [REF: lib/features/text_download/data/sites/generic_web_site.dart:75-82] | 🟢 VERIFIED generic adapterは抽出本文が200文字未満なら本文なしとして返す。[REF: lib/features/text_download/data/sites/generic_web_site.dart:26-29] [REF: lib/features/text_download/data/sites/generic_web_site.dart:95-106] | 🟢 VERIFIED |
-| Hugging Face | 🟢 VERIFIED Piperはcommit hash固定、Qwen3-TTSは`main`参照のURLからモデルを取得する。[REF: lib/features/tts/data/piper_model_download_service.dart:22-23] [REF: lib/features/tts/data/tts_model_download_service.dart:14-15] | 🟢 VERIFIED 共通処理はHTTP 200のみ成功とする。[REF: lib/features/tts/data/model_download_utils.dart:17-22] | 🟢 VERIFIED 完了前はmarkerを除去し、全ファイル成功後にmarkerを書く。[REF: lib/features/tts/data/tts_model_download_service.dart:83-100] | 🟢 VERIFIED |
+| Hugging Face | 🟢 VERIFIED PiperもIrodori-TTSもcommit hashで固定したURLからモデルを取得する。[REF: lib/features/tts/data/piper_model_download_service.dart:22-23] [REF: lib/features/tts/data/irodori_model.dart:4-36] | 🟢 VERIFIED 共通処理はHTTP 200のみ成功とする。[REF: lib/features/tts/data/model_download_utils.dart:17-22] | 🟢 VERIFIED Irodori-TTSはサイズとSHA-256を照合してから最終の名前にする。Piperは完了前にmarkerを除去し、全ファイル成功後にmarkerを書く。[REF: lib/features/tts/data/irodori_model_download_service.dart:70-241] | 🟢 VERIFIED |
 | GitHub Release（OpenJTalk） | 🟢 VERIFIED `r9y9/open_jtalk` v1.11.1の辞書tar.gzを取得し展開する。[REF: lib/features/tts/data/piper_model_download_service.dart:27-28] [REF: lib/features/tts/data/piper_model_download_service.dart:100-136] | 🟡 INFERRED URLに認証情報はなく公開assetとして取得する。[REF: lib/features/tts/data/piper_model_download_service.dart:27-28] | 🟢 VERIFIED 展開プロセスが失敗するとstderrを含む例外にする。[REF: lib/features/tts/data/piper_model_download_service.dart:121-128] | 🟢 VERIFIED |
 
 ### Deep-dive candidates (refer to them by ID)
 
-- **D-074**: Qwen3-TTS配布URL — `main`参照による再現性と互換性リスク（運用上重要）。[REF: lib/features/tts/data/tts_model_download_service.dart:14-15]
 - **D-075**: LLM HTTP clients — timeout、再試行、キャンセルの上位層責務を含む障害時挙動（高複雑度）。[REF: lib/features/llm_summary/data/ollama_client.dart:65-80] [REF: lib/features/llm_summary/data/openai_compatible_client.dart:20-51]
 
 ## ネイティブライブラリ境界
@@ -53,21 +52,21 @@
 graph LR
   Flutter[Flutter / Dart] --> LameFFI[LameEncBindings]
   Flutter --> PiperFFI[PiperNativeBindings]
-  Flutter --> QwenFFI[TtsNativeBindings]
+  Flutter --> SpeechFFI[SpeechCppNativeBindings]
   LameFFI --> LameLib[lame_enc shared library]
   PiperFFI --> PiperLib[piper shared library]
-  QwenFFI --> QwenLib[qwen3_tts_ffi shared library]
+  SpeechFFI --> SpeechLib[speech_cpp shared library]
 ```
 
 | 境界 | プラットフォーム名 | 公開操作 | 状態 |
 |---|---|---|---|
 | LAME | 🟢 VERIFIED Windowsは`lame_enc_ffi.dll`、macOSは`liblame_enc_ffi.dylib`を選択する。[REF: lib/features/tts/data/lame_enc_bindings.dart:36-41] | 🟢 VERIFIED init、encode、flush、close。[REF: lib/features/tts/data/lame_enc_bindings.dart:52-61] | 🟢 VERIFIED |
 | Piper | 🟢 VERIFIED 実行OSに応じた共有ライブラリ名を選び、未対応OSを拒否する。[REF: lib/features/tts/data/piper_native_bindings.dart:41-45] | 🟢 VERIFIED init、loaded判定、free、synthesize、音声取得、各種float設定、error取得。[REF: lib/features/tts/data/piper_native_bindings.dart:47-92] | 🟢 VERIFIED |
-| Qwen3-TTS | 🟢 VERIFIED Windowsは`qwen3_tts_ffi.dll`、macOSは`libqwen3_tts_ffi.dylib`を選択し、他OSを拒否する。[REF: lib/features/tts/data/tts_native_bindings.dart:126-137] | 🟢 VERIFIED 通常・voice・embedding合成、speaker embedding保存/読込/解放、abort/resetを束縛する。[REF: lib/features/tts/data/tts_native_bindings.dart:167-229] | 🟢 VERIFIED |
+| speech.cpp（Irodori-TTS） | 🟢 VERIFIED Windowsは`speech_cpp.dll`、macOSは`libspeech_cpp.dylib`、iOSは`speech_cpp.framework`を選択し、他OSを拒否する。[REF: lib/features/tts/data/speech_cpp_native_bindings.dart:167-186] | 🟢 VERIFIED modelのload/解放、request、合成、中断、error取得を束縛する。[REF: lib/features/tts/data/speech_cpp_native_bindings.dart:121-266] | 🟢 VERIFIED |
 
 ### Deep-dive candidates (refer to them by ID)
 
-- **D-076**: 3共有ライブラリのABI互換性 — Dart typedefとネイティブheaderの機械的突合（高複雑度）。[REF: lib/features/tts/data/tts_native_bindings.dart:8-121]
+- **D-076**: 3共有ライブラリのABI互換性 — Dart typedefとネイティブheaderの機械的突合（高複雑度）。[REF: lib/features/tts/data/speech_cpp_native_bindings.dart:1-120]
 
 ## 代表シーケンス
 
