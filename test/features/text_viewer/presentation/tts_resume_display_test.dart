@@ -44,8 +44,16 @@ void main() {
   int? highlighted() => h.container.read(ttsHighlightRangeProvider)?.start;
 
   Future<void> play(WidgetTester tester) async {
+    // The button shows only once the state of the audio has been read from the
+    // database, and it is read again after a stop. A busy machine takes longer
+    // over that than settling does.
+    final button = find.byIcon(Icons.play_arrow);
+    for (var i = 0; i < 1000 && button.evaluate().isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await tester.pump();
+    }
     final before = h.players.length;
-    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.tap(button);
     await waitUntil(() => h.players.length > before && h.player.isPlaying);
     await settle(tester);
   }
