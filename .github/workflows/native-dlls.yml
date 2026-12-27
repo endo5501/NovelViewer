@@ -1,0 +1,24 @@
+name: Native DLL Cache
+
+# Keeps the Piper and speech.cpp DLLs in the cache of the default branch, the
+# only one every tag's release run can read. A restore also counts as a use,
+# which keeps the cache from expiring. The release builds what is missing, so
+# a failure here only makes the next release slower.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cache:
+    runs-on: windows-latest
+
+    steps:
+      # The action fetches a submodule only when it has to build it.
+      - uses: actions/checkout@v5
+
+      - name: Prepare Piper and speech.cpp DLLs
+        uses: ./.github/actions/windows-tts-dlls

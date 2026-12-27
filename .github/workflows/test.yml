@@ -5,51 +5,83 @@ on:
     branches: [main]
   pull_request:
 
-concurrency:
-  group: test-${{ github.ref }}
-  cancel-in-progress: true
+permissions:
+  contents: read
 
+# Only a pull request's older run is cancelled. A run on main is what a release
+# waits for (scripts/wait_for_test_run.sh), so each commit has its own group:
+# in a shared one, a later push would replace a run that is still queued.
+concurrency:
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Windows-only: several tests guard on Platform.isWindows and would silently
+# skip on ubuntu, turning a partial run green. This also matches the
+# release.yml build environment. Native DLLs (TTS/LAME/Piper) are intentionally
+# NOT built here: the FFI integration tests self-skip when their .dll is absent
+# (existsSync guard), so unit tests need neither the Vulkan SDK nor the native
+# build steps.
 jobs:
-  test:
-    # Windows-only: several tests guard on Platform.isWindows and would
-    # silently skip on ubuntu, turning a partial run green. This also
-    # matches the release.yml build environment. Native DLLs (TTS/LAME/
-    # Piper) are intentionally NOT built here: the FFI integration tests
-    # self-skip when their .dll is absent (existsSync guard), so unit
-    # tests need neither the Vulkan SDK nor the native build steps.
+  analyze:
     runs-on: windows-latest
 
     steps:
-      # Submodules are needed even though no native build runs here:
-      # irodori_model_spec_asset_test compares the bundled model contract with
-      # the engine's copy under third_party/audio.cpp, and a shipped contract
-      # that has drifted from the engine silently narrows the request options
-      # the engine will accept. audio.cpp is ~95 MiB and has no nested
-      # submodules, so this costs far less than the Flutter SDK download the
-      # next step already pays for.
       - uses: actions/checkout@v5
-        with:
-          submodules: recursive
 
-      # windows-2025-vs2026 20261207.335 dropped unzip (Git for Windows stopped
-      # shipping it; actions/runner-images#15504), and subosito/flutter-action's
-      # setup.sh needs it to extract the SDK on a cache miss. Remove once
-      # subosito/flutter-action#409 (tar.exe fallback) ships in v2.
-      - name: Install unzip
-        shell: pwsh
-        run: choco install unzip -y --no-progress
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
+      - uses: ./.github/actions/setup-flutter-windows
 
       - name: Run analyzer
         run: flutter analyze
 
+  shard:
+    name: test (${{ matrix.shard }})
+    runs-on: windows-latest
+    strategy:
+      # One run shows every failure, not only the first shard's.
+      fail-fast: false
+      matrix:
+        # SHARD_TOTAL below must be the number of entries here.
+        shard: [0, 1, 2, 3]
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # irodori_model_spec_asset_test compares the bundled model contract with
+      # the engine's copy under third_party/audio.cpp, and a shipped contract
+      # that has drifted from the engine silently narrows the request options
+      # the engine will accept. No other test reads a submodule.
+      - name: Fetch the audio.cpp submodule
+        run: git submodule update --init --depth 1 third_party/audio.cpp
+
+      - uses: ./.github/actions/setup-flutter-windows
+
+      # bash, not cmd: a shard's file list is longer than cmd's 8191-character
+      # limit. The list is taken into a variable first so that a failure of the
+      # script fails the step.
       - name: Run tests
-        run: flutter test
+        shell: bash
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: 4
+        run: |
+          set -euo pipefail
+          list="$(bash scripts/list_test_shard.sh "$SHARD_INDEX" "$SHARD_TOTAL")"
+          mapfile -t files <<<"$list"
+          echo "Shard $SHARD_INDEX of $SHARD_TOTAL: ${#files[@]} files"
+          flutter test "${files[@]}"
+
+  # The one result to look at. Runs even when a job above failed or was
+  # cancelled, since a skipped job would otherwise count as passed.
+  test:
+    if: always()
+    needs: [analyze, shard]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check that every job passed
+        env:
+          ANALYZE: ${{ needs.analyze.result }}
+          SHARDS: ${{ needs.shard.result }}
+        run: |
+          echo "analyze: $ANALYZE, tests: $SHARDS"
+          [ "$ANALYZE" = success ] && [ "$SHARDS" = success ]

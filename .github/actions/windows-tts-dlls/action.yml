@@ -1,0 +1,95 @@
+name: Prepare the Piper and speech.cpp DLLs
+description: >-
+  Puts piper_plus.dll, onnxruntime.dll and speech_cpp.dll into the Windows
+  runner directory, from the cache when their sources and build scripts have
+  not changed, and by building them otherwise.
+
+# Keys match exactly or not at all (no restore-keys): a near match would ship
+# an old DLL. To rebuild everything, raise the revision (r1) in the key step.
+#
+# A cache saved by a tag run cannot be read by another tag's run, so
+# native-dlls.yml calls this on main to keep one there for the releases.
+runs:
+  using: composite
+  steps:
+    - name: Resolve cache keys
+      id: key
+      shell: bash
+      env:
+        PIPER_SCRIPTS: ${{ hashFiles('scripts/build_piper_windows.bat', 'scripts/fetch_onnxruntime_windows.ps1') }}
+        SPEECH_SCRIPTS: ${{ hashFiles('scripts/build_speech_windows.bat') }}
+      run: |
+        set -euo pipefail
+        prefix="r1-${ImageOS:?}"
+        piper="$(git rev-parse HEAD:third_party/piper-plus)"
+        speech="$(git rev-parse HEAD:third_party/speech.cpp)"
+        echo "piper=piper-dll-$prefix-$piper-${PIPER_SCRIPTS:?}" >> "$GITHUB_OUTPUT"
+        echo "speech=speech-dll-$prefix-$speech-${SPEECH_SCRIPTS:?}" >> "$GITHUB_OUTPUT"
+
+    # The ONNX Runtime LICENSE is shipped with the DLL, so it is cached with it.
+    - name: Restore Piper DLLs
+      id: piper
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ steps.key.outputs.piper }}
+        path: |
+          build/windows/x64/runner/Release/piper_plus.dll
+          build/windows/x64/runner/Release/onnxruntime.dll
+          third_party/piper-plus/build/onnxruntime/onnxruntime-win-*/LICENSE
+
+    - name: Build Piper TTS DLL
+      if: steps.piper.outputs.cache-hit != 'true'
+      shell: cmd
+      run: |
+        git submodule update --init --recursive --depth 1 third_party/piper-plus || exit /b 1
+        call scripts\build_piper_windows.bat || exit /b 1
+
+    - name: Verify Piper DLLs exist
+      shell: pwsh
+      run: |
+        $runner = "build/windows/x64/runner/Release"
+        if (!(Test-Path "$runner/piper_plus.dll")) { throw "piper_plus.dll not found in $runner" }
+        if (!(Test-Path "$runner/onnxruntime.dll")) { throw "onnxruntime.dll not found in $runner" }
+        if (!(Test-Path "third_party/piper-plus/build/onnxruntime/onnxruntime-win-*/LICENSE")) { throw "ONNX Runtime LICENSE not found" }
+
+    - name: Save Piper DLLs
+      if: steps.piper.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.key.outputs.piper }}
+        path: |
+          build/windows/x64/runner/Release/piper_plus.dll
+          build/windows/x64/runner/Release/onnxruntime.dll
+          third_party/piper-plus/build/onnxruntime/onnxruntime-win-*/LICENSE
+
+    - name: Restore speech.cpp DLL
+      id: speech
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ steps.key.outputs.speech }}
+        path: build/windows/x64/runner/Release/speech_cpp.dll
+
+    - name: Install Vulkan SDK
+      if: steps.speech.outputs.cache-hit != 'true' && env.VULKAN_SDK == ''
+      shell: pwsh
+      run: scripts/install_vulkan_sdk_windows.ps1
+
+    - name: Build speech.cpp DLL (Irodori-TTS v5)
+      if: steps.speech.outputs.cache-hit != 'true'
+      shell: cmd
+      run: |
+        git submodule update --init --recursive --depth 1 third_party/speech.cpp || exit /b 1
+        call scripts\build_speech_windows.bat || exit /b 1
+
+    - name: Verify speech.cpp DLL exists
+      shell: pwsh
+      run: |
+        $runner = "build/windows/x64/runner/Release"
+        if (!(Test-Path "$runner/speech_cpp.dll")) { throw "speech_cpp.dll not found in $runner" }
+
+    - name: Save speech.cpp DLL
+      if: steps.speech.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.key.outputs.speech }}
+        path: build/windows/x64/runner/Release/speech_cpp.dll
