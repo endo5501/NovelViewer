@@ -42,6 +42,7 @@ Release のビルドは、約 17 分（Qwen3-TTS 5.3 分、audio.cpp 11.6 分）
 - `tts-model-download`: 共通のモデルの置き場所だけを残す
 - `tts-settings`、`settings-dialog-composition`: 設定画面の構成
 - `platform-capabilities`: Qwen3-TTS と Irodori-TTS の顔ぶれを取り除く
+- `tts-audio-export`: サンプルレートの違う音声が混ざった話を、元の速さで書き出す
 - `voice-reference-library`、`piper-tts-model-download`: 廃止したエンジンへの言及
 - `speech-cpp-desktop-build`、`speech-cpp-ios-build`、`speech-cpp-native-bindings`: 同居の確認、計測するモデル、小数のオプション
 - `macos-native-library-embedding`、`ci-tts-dll-build`、`github-actions-release`、`windows-installer`: ビルドと配布物

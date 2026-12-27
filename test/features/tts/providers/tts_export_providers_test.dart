@@ -105,7 +105,6 @@ void main() {
       repository: repository = _FakeRepository(segments),
       episodeId: 1,
       episodeFileName: '0001_第1.5話.txt',
-      sampleRate: 24000,
       exporter: exporter,
     );
 
@@ -204,7 +203,6 @@ Mp3Exporter _writing(List<int> bytes, {void Function()? onCall}) =>
     ({
       required wavSegments,
       required outputPath,
-      required sampleRate,
       required bitrate,
       required onProgress,
     }) async {
@@ -215,7 +213,6 @@ Mp3Exporter _writing(List<int> bytes, {void Function()? onCall}) =>
 Future<void> _failing({
   required List<Uint8List> wavSegments,
   required String outputPath,
-  required int sampleRate,
   required int bitrate,
   required void Function(int current, int total) onProgress,
 }) async => throw StateError('encoder failed');

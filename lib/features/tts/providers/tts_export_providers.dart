@@ -70,7 +70,6 @@ typedef Mp3Exporter =
     Future<void> Function({
       required List<Uint8List> wavSegments,
       required String outputPath,
-      required int sampleRate,
       required int bitrate,
       required void Function(int current, int total) onProgress,
     });
@@ -85,7 +84,6 @@ Future<bool> exportEpisodeToMp3({
   required TtsAudioRepository repository,
   required int episodeId,
   required String episodeFileName,
-  required int sampleRate,
   Mp3Exporter exporter = exportToMp3WithProgress,
 }) async {
   // Checked before the dialog: saveFile replaces the chosen file as soon as
@@ -123,7 +121,6 @@ Future<bool> exportEpisodeToMp3({
       () => exporter(
         wavSegments: wavSegments,
         outputPath: savePath,
-        sampleRate: sampleRate,
         bitrate: 128,
         onProgress: (current, total) {
           progressNotifier.set(

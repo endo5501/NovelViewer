@@ -1,11 +1,13 @@
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
 import 'lame_enc_bindings.dart';
+import 'pcm_upsampler.dart';
 
 const _wavHeaderSize = 44;
 const _encodeChunkSize = 1152; // MP3 frame size
@@ -17,6 +19,23 @@ Uint8List extractPcmFromWav(Uint8List wavBytes) {
     return Uint8List(0);
   }
   return wavBytes.sublist(_wavHeaderSize);
+}
+
+/// The sample rate in a WAV's 44-byte header.
+int _wavSampleRate(Uint8List wav) =>
+    ByteData.sublistView(wav).getUint32(24, Endian.little);
+
+/// The PCM of [wav] at [sampleRate], which is no lower than its own rate.
+Uint8List _pcmAt(int sampleRate, Uint8List wav) {
+  final pcm = extractPcmFromWav(wav);
+  final from = _wavSampleRate(wav);
+  if (from == sampleRate) return pcm;
+  final raised = upsamplePcm16(
+    pcm.buffer.asInt16List(pcm.offsetInBytes, pcm.lengthInBytes ~/ 2),
+    from: from,
+    to: sampleRate,
+  );
+  return Uint8List.sublistView(raised);
 }
 
 /// Encodes PCM chunks from a [Uint8List] into [mp3Builder] using LAME FFI.
@@ -66,10 +85,14 @@ void _encodePcmChunks(
 /// Encodes multiple WAV segments directly to MP3 without concatenating
 /// all PCM data into a single buffer. Processes segments one by one
 /// for better memory efficiency.
+///
+/// An MP3 has one sample rate, but an episode can hold segments of several:
+/// one begun with another engine, or with one since retired, and finished with
+/// the engine in use. The highest of them is used, and the rest are raised to
+/// it, so that every segment keeps its speed and pitch.
 Future<void> encodeSegmentsToMp3({
   required List<Uint8List> wavSegments,
   required String outputPath,
-  required int sampleRate,
   required int bitrate,
   LameEncBindings? bindings,
   void Function(int current, int total)? onSegmentProgress,
@@ -78,6 +101,7 @@ Future<void> encodeSegmentsToMp3({
 
   bindings ??= LameEncBindings.open();
 
+  final sampleRate = wavSegments.map(_wavSampleRate).reduce(math.max);
   final initResult = bindings.init(sampleRate, 1, bitrate);
   if (initResult != 0) {
     throw Exception('Failed to initialize LAME encoder');
@@ -91,7 +115,7 @@ Future<void> encodeSegmentsToMp3({
     try {
       final totalSegments = wavSegments.length;
       for (var i = 0; i < totalSegments; i++) {
-        final pcmData = extractPcmFromWav(wavSegments[i]);
+        final pcmData = _pcmAt(sampleRate, wavSegments[i]);
         _encodePcmChunks(pcmData, pcmPtr, mp3Buf, mp3Builder, bindings);
         onSegmentProgress?.call(i + 1, totalSegments);
       }
@@ -139,7 +163,6 @@ class _ExportError extends _ExportMessage {
 Future<void> exportToMp3WithProgress({
   required List<Uint8List> wavSegments,
   required String outputPath,
-  required int sampleRate,
   required int bitrate,
   required void Function(int current, int total) onProgress,
 }) async {
@@ -152,7 +175,6 @@ Future<void> exportToMp3WithProgress({
     sendPort: receivePort.sendPort,
     wavSegments: wavSegments,
     outputPath: outputPath,
-    sampleRate: sampleRate,
     bitrate: bitrate,
   ), onExit: exitPort.sendPort);
 
@@ -187,7 +209,6 @@ void _exportWorker(
     SendPort sendPort,
     List<Uint8List> wavSegments,
     String outputPath,
-    int sampleRate,
     int bitrate,
   })
   params,
@@ -196,7 +217,6 @@ void _exportWorker(
     await encodeSegmentsToMp3(
       wavSegments: params.wavSegments,
       outputPath: params.outputPath,
-      sampleRate: params.sampleRate,
       bitrate: params.bitrate,
       onSegmentProgress: (current, total) {
         params.sendPort.send(_ExportProgress(current, total));

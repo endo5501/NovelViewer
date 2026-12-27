@@ -200,7 +200,6 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
           repository: repo,
           episodeId: episode.id,
           episodeFileName: fileName,
-          sampleRate: episode.sampleRate,
         );
       });
 

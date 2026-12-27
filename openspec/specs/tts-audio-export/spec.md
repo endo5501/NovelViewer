@@ -1,6 +1,6 @@
 ## Purpose
 
-生成済みTTS音声を1つのMP3ファイルへエクスポートする機能。FilePickerで保存先を選択し、DBの全セグメントWAVをPCM連結してLAME FFIで128kbps/24kHz/モノラルにエンコードし、Isolate内で実行する。LAME DLLのビルドスクリプトとCI統合、macOSサンドボックス権限設定も含む。
+生成済みTTS音声を1つのMP3ファイルへエクスポートする機能。FilePickerで保存先を選択し、DBの全セグメントWAVをPCM連結してLAME FFIで128kbps/モノラルにエンコードし、Isolate内で実行する。LAME DLLのビルドスクリプトとCI統合、macOSサンドボックス権限設定も含む。
 
 ## Requirements
 
