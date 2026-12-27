@@ -24,10 +24,10 @@
 
 ## 4. ビルドと配布物
 
-- [ ] 4.1 Qwen3-TTS と audio.cpp のビルド・検証・ベンチマークのスクリプトとそのテストを取り除き、リポジトリの中に参照が残っていないことを検索で確認する
+- [x] 4.1 Qwen3-TTS と audio.cpp のビルド・検証・ベンチマークのスクリプトとそのテストを取り除き、リポジトリの中に参照が残っていないことを検索で確認する
 - [ ] 4.2 `third_party/qwen3-tts.cpp` と `third_party/audio.cpp` を `.gitmodules` と Git の管理から外す。作業ディレクトリは、中身を示して読者の了承を得てから消す。新しい clone で `git submodule update --init --recursive` が成功することを確認する
 - [ ] 4.3 macOS の dylib の期待する集合を 4 件に直し、ビルドしたアプリに対して `scripts/test/verify_macos_bundle.sh` が通ることを確認する
-- [ ] 4.4 `windows_installer_files_test.dart` に、`[InstallDelete]` が決めた 3 つだけを対象とし、`models\` などの利用者のデータに触れないことのテストを先に書く。`novel_viewer.iss` を直し、テストが通ることを確認する
+- [x] 4.4 `windows_installer_files_test.dart` に、`[InstallDelete]` が決めた 3 つだけを対象とし、`models\` などの利用者のデータに触れないことのテストを先に書く。`novel_viewer.iss` を直し、テストが通ることを確認する
 - [ ] 4.5 `release.yml` から Qwen3-TTS と audio.cpp のステップを取り除き、`test.yml` のサブモジュールの取得をやめる。`speed-up-ci` が入っていれば、キャッシュを使えたときに Vulkan SDK の導入を省く。`workflow_dispatch` の実行が成功し、配布物に廃止したファイルが無いことを確認する
 
 ## 5. ドキュメント

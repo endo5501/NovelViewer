@@ -19,11 +19,9 @@ BUNDLE_FRAMEWORKS="$APP/Contents/Frameworks"
 # The libraries this project embeds, one per native engine plus ONNX Runtime.
 # Adding an engine means adding its dylib here as well — that is deliberate:
 # this list is the assertion, not the source of truth the build reads from.
-EXPECTED_DYLIBS="libaudiocpp_ffi.dylib
-liblame_enc_ffi.dylib
+EXPECTED_DYLIBS="liblame_enc_ffi.dylib
 libonnxruntime.dylib
 libpiper_plus.dylib
-libqwen3_tts_ffi.dylib
 libspeech_cpp.dylib"
 
 pass=0

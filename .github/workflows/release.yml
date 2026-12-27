@@ -31,15 +31,7 @@ jobs:
         shell: bash
         run: scripts/verify_release_version.sh "${{ github.ref_name }}"
 
-      - name: Install Vulkan SDK
-        shell: pwsh
-        run: scripts/install_vulkan_sdk_windows.ps1
-
       - uses: ./.github/actions/setup-flutter-windows
-
-      - name: Build TTS DLL
-        shell: cmd
-        run: scripts\build_tts_windows.bat
 
       - name: Build LAME MP3 encoder DLL
         shell: cmd
@@ -58,17 +50,6 @@ jobs:
             test/features/tts/data/mp3_reference_converter_test.dart \
             test/features/tts/data/tts_audio_export_service_test.dart \
             test/features/tts_drive_transfer/data/segment_mp3_codec_native_test.dart
-
-      - name: Build Irodori TTS DLL
-        shell: cmd
-        run: scripts\build_irodori_windows.bat
-
-      - name: Verify Irodori DLL and model spec exist
-        shell: pwsh
-        run: |
-          $runner = "build/windows/x64/runner/Release"
-          if (!(Test-Path "$runner/audiocpp_ffi.dll")) { throw "audiocpp_ffi.dll not found in $runner" }
-          if (!(Test-Path "$runner/model_specs/irodori_tts.json")) { throw "model_specs/irodori_tts.json not found in $runner" }
 
       - name: Prepare Piper and speech.cpp DLLs
         uses: ./.github/actions/windows-tts-dlls

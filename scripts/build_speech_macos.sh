@@ -2,15 +2,14 @@
 set -euo pipefail
 
 # Build speech.cpp for macOS (Metal) as macos/Frameworks/libspeech_cpp.dylib.
-# Irodori-TTS v5 runs on it on the desktop (openspec change
-# irodori-v5-speech-cpp, design D3; spec speech-cpp-desktop-build).
+# Irodori-TTS runs on it (openspec change irodori-v5-speech-cpp, design D3;
+# spec speech-cpp-desktop-build).
 #
 # The options follow upstream's release workflow for macOS: Metal (on by
 # default on Apple) with the shader source compiled in, since the app ships no
 # default.metallib, and GGML_NATIVE=OFF, which would otherwise tune the build
 # to this Mac's CPU. ggml is linked statically and only the C API is exported,
-# so it does not clash with the ggml of audio.cpp and qwen3-tts.cpp in the
-# same process.
+# so its symbols cannot clash with another library's in the same process.
 #
 # The library is renamed from libspeech to libspeech_cpp, as on iOS, so it is
 # not confused with other libraries. The build directory is build/speech-macos/,

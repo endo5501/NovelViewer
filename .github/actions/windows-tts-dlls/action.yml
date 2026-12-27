@@ -70,11 +70,11 @@ runs:
         path: build/windows/x64/runner/Release/speech_cpp.dll
 
     - name: Install Vulkan SDK
-      if: steps.speech.outputs.cache-hit != 'true' && env.VULKAN_SDK == ''
+      if: steps.speech.outputs.cache-hit != 'true'
       shell: pwsh
       run: scripts/install_vulkan_sdk_windows.ps1
 
-    - name: Build speech.cpp DLL (Irodori-TTS v5)
+    - name: Build speech.cpp DLL (Irodori-TTS)
       if: steps.speech.outputs.cache-hit != 'true'
       shell: cmd
       run: |

@@ -125,9 +125,9 @@ else
   ng "all ${#C_API_SYMBOLS[@]} C API functions are exported (missing:$missing)"
 fi
 
-# Statically linked ggml must stay hidden: audio.cpp and qwen3-tts.cpp bring
-# their own into the same process. The linker's Mach-O header symbol is the
-# one tolerated exception.
+# Statically linked ggml must stay hidden, so it cannot clash with another
+# library's in the same process. The linker's Mach-O header symbol is the one
+# tolerated exception.
 extra="$(printf '%s\n' "$exported" | grep -vE '^(_speech_|__mh_dylib_header$)' | grep -v '^$' | head -20 || true)"
 check_empty "exports nothing but the C API" "$extra"
 

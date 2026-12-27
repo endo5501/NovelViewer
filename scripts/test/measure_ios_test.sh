@@ -60,7 +60,7 @@ run() {
 
 # --- a measurement run -------------------------------------------------------
 setup_project
-run integration_test/speech_cpp_ios_test.dart -d UDID-1 --dart-define=SPEECH_CPP_VARIANT=q4_k
+run integration_test/speech_cpp_ios_test.dart -d UDID-1 --dart-define=NAME=value
 status=$?
 [ "$status" -eq 0 ] && ok "a run succeeds" || ng "a run succeeds (exit $status)"
 
@@ -90,7 +90,7 @@ drive
 --target=integration_test/speech_cpp_ios_test.dart
 -d
 UDID-1
---dart-define=SPEECH_CPP_VARIANT=q4_k"
+--dart-define=NAME=value"
 if [ "$(cat "$WORK/args" 2>/dev/null)" = "$expected" ]; then
   ok "runs a profile drive that keeps the app, with the remaining arguments"
 else
