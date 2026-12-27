@@ -250,6 +250,22 @@ void main() {
       expect(service.isModelDownloaded(modelsDir()), isFalse);
     });
 
+    test('cancel while the hash is checked discards the file', () async {
+      late IrodoriModelDownloadService service;
+      service = serviceWith(
+        hashFile: (path) async {
+          service.cancel();
+          return sha256.convert(File(path).readAsBytesSync()).toString();
+        },
+      );
+
+      await expectLater(
+        service.downloadModel(modelsDir()),
+        throwsA(isA<IrodoriDownloadCancelledException>()),
+      );
+      expect(modelDirectory().listSync(), isEmpty);
+    });
+
     test('reports progress under the file name', () async {
       final seen = <String>[];
 

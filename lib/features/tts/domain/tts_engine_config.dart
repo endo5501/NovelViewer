@@ -79,9 +79,10 @@ sealed class TtsEngineConfig {
   /// Fallback reference WAV path for synthesis-time voice cloning, used when
   /// a segment/episode specifies no override of its own.
   ///
-  /// Piper has no voice cloning, so this is always `null` for it. Centralised here so every call site that resolves
-  /// a fallback ref WAV (edit controller, streaming controller) uses the
-  /// same rule instead of repeating the switch.
+  /// Piper has no voice cloning, so this is always `null` for it. Centralised
+  /// here so every call site that resolves a fallback ref WAV (edit
+  /// controller, streaming controller) uses the same rule instead of
+  /// repeating the switch.
   String? get synthesisFallbackRefWavPath => switch (this) {
     IrodoriEngineConfig(:final refWavPath) => refWavPath,
     PiperEngineConfig() => null,

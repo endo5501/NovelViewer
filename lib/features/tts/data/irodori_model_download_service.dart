@@ -19,9 +19,8 @@ class IrodoriDownloadCancelledException implements Exception {
 }
 
 /// Thrown when a downloaded Irodori GGUF's final size does not match the
-/// pinned size. The mismatching file is deleted before this is
-/// thrown, so a corrupt-but-complete transfer can never read as "downloaded"
-/// via [IrodoriModelDownloadService.isModelDownloaded].
+/// pinned size. The mismatching file is deleted before this is thrown, so a
+/// corrupt-but-complete transfer can never read as "downloaded" via [IrodoriModelDownloadService.isModelDownloaded].
 class IrodoriDownloadSizeMismatchException implements Exception {
   const IrodoriDownloadSizeMismatchException(
     this.relativePath,
@@ -176,6 +175,11 @@ class IrodoriModelDownloadService {
     // every readiness check would stall the settings screen and each start of
     // playback. The final name is what records that it passed.
     final actualSha256 = await _hashFile(stagedPath);
+    // Hashing takes seconds, and the user can still cancel meanwhile.
+    if (_cancelled) {
+      staged.deleteSync();
+      throw const IrodoriDownloadCancelledException();
+    }
     if (actualSha256 != _expectedSha256) {
       staged.deleteSync();
       throw IrodoriDownloadHashMismatchException(
@@ -210,8 +214,8 @@ class IrodoriModelDownloadService {
   /// Deletes the legacy safetensors directories.
   ///
   /// Only ever called from an explicit user action: 2.9 GB is not recoverable,
-  /// and the files may still be in use elsewhere, so
-  /// a completed GGUF download must not trigger this on its own.
+  /// and the files may still be in use elsewhere, so a completed GGUF download
+  /// must not trigger this on its own.
   Future<void> deleteLegacyAssets(String modelsDir) async {
     for (final name in legacyDirNames) {
       final dir = Directory(p.join(modelsDir, name));
