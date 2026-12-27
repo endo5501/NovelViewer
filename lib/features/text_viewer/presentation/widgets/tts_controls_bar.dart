@@ -480,8 +480,8 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
           const SizedBox(width: 8),
           _playButton(),
           const SizedBox(width: 8),
-          // Absent, not disabled, where MP3 export is unsupported (iOS: the
-          // LAME encoder has no iOS build), so the encoder is never loaded.
+          // Absent, not disabled, where MP3 export is unsupported (iOS, for
+          // which exporting is not designed).
           if (ref.watch(ttsAudioExportSupportedProvider)) ...[
             _exportButtonOrProgress(),
             const SizedBox(width: 8),

@@ -295,6 +295,15 @@ void main() {
         );
       });
 
+      test('a selection with an unaccepted extension is spoken without a '
+          'reference, and is kept', () async {
+        await prefs.setString('tts_ref_wav_path', 'narrator.ogg');
+        final config = resolve(containerOn(isIOS: false));
+
+        expect(config.refWavPath, isNull);
+        expect(prefs.getString('tts_ref_wav_path'), 'narrator.ogg');
+      });
+
       test('each engine names the reference extensions it accepts', () async {
         expect(resolve(containerOn(isIOS: true)).acceptedReferenceExtensions, {
           '.wav',

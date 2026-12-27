@@ -34,8 +34,8 @@ final defaultTtsEngineProvider = Provider<TtsEngineType>(
       : TtsEngineType.piper,
 );
 
-/// Whether synthesized audio can be exported to MP3 here. The LAME encoder
-/// has no iOS build, so the export button is withheld there.
+/// Whether synthesized audio can be exported to MP3 here. Exporting is not
+/// designed for iOS, so the export button is withheld there.
 final ttsAudioExportSupportedProvider = Provider<bool>(
   (ref) => ref.watch(platformCapabilitiesProvider).ttsAudioExport,
 );

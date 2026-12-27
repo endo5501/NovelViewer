@@ -32,7 +32,6 @@ C_API_SYMBOLS=(
   speech_option_from_name
   speech_request_free
   speech_request_new
-  speech_request_set_float
   speech_request_set_int
   speech_request_set_progress
   speech_request_set_string
