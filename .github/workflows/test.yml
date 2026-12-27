@@ -55,20 +55,12 @@ jobs:
 
       - uses: ./.github/actions/setup-flutter-windows
 
-      # bash, not cmd: a shard's file list is longer than cmd's 8191-character
-      # limit. The list is taken into a variable first so that a failure of the
-      # script fails the step.
       - name: Run tests
         shell: bash
         env:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_TOTAL: 4
-        run: |
-          set -euo pipefail
-          list="$(bash scripts/list_test_shard.sh "$SHARD_INDEX" "$SHARD_TOTAL")"
-          mapfile -t files <<<"$list"
-          echo "Shard $SHARD_INDEX of $SHARD_TOTAL: ${#files[@]} files"
-          flutter test "${files[@]}"
+        run: bash scripts/run_test_shard.sh "$SHARD_INDEX" "$SHARD_TOTAL"
 
   # The one result to look at. Runs even when a job above failed or was
   # cancelled, since a skipped job would otherwise count as passed.
