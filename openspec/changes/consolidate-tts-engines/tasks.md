@@ -31,6 +31,8 @@
 - [x] 4.4 `windows_installer_files_test.dart` に、`[InstallDelete]` が決めた 3 つだけを対象とし、`models\` などの利用者のデータに触れないことのテストを先に書く。`novel_viewer.iss` を直し、テストが通ることを確認する
 - [x] 4.5 `release.yml` から Qwen3-TTS と audio.cpp のステップを取り除き、`test.yml` のサブモジュールの取得をやめる。`speed-up-ci` が入っていれば、キャッシュを使えたときに Vulkan SDK の導入を省く。`workflow_dispatch` の実行が成功し、配布物に廃止したファイルが無いことを確認する
 
+- [x] 4.6 `Embed Native Libraries` フェーズが、`macos/Frameworks/` から無くなった dylib をアプリから取り除くことのテストを先に書いて直し、差分ビルドしたアプリに対して `scripts/test/verify_macos_bundle.sh` が通ることを確認する（検証で見つかったため追加）
+
 ## 5. ドキュメント
 
 - [x] 5.1 README（日・英・中）を直す。残るエンジン、GPU が無い場合の Piper の案内、廃止した機能、古いモデルの消し方（design D3 の表）を書き、3 言語の内容が揃っていることを確認する

@@ -58,6 +58,8 @@
 
 `TtsSynthesisResult`、`TtsEngineException`、`modelsDirectoryPathProvider` を独立したファイルに移し、テストが通ることを確かめてから、Qwen3-TTS を消す。続けて audio.cpp、最後に variant の順に進める。段階ごとにテストが通る状態でコミットし、問題が出たときに原因の段階を絞れるようにする。
 
+実際には、audio.cpp と variant は 1 つのコミットで消した。variant のテーブルが実行系（audio.cpp か speech.cpp か）を決めていたためである。段階ごとのコミットになったのは、共有部品の移動、Qwen3-TTS の削除、この 2 つの削除の 3 つである。
+
 ### D5. 中断フラグは 1 つにする
 
 `TtsAbortFamily` ごとのハンドルを、アプリが確保するフラグ 1 つにまとめる。Piper は今までどおりフラグを読まない。ワーカーが終わる前に解放しない規則は変えない。
@@ -67,6 +69,8 @@
 インストーラの `[InstallDelete]` に、`qwen3_tts_ffi.dll`、`audiocpp_ffi.dll`、`model_specs\` を名前で列挙する。ワイルドカードは使わない。ZIP 版は上書きで古い DLL が残ることがあるが、読み込まれないので害は無い。
 
 macOS では、`macos/Frameworks/` にある dylib がすべてアプリに同梱される。`libqwen3_tts_ffi.dylib` と `libaudiocpp_ffi.dylib` は Git で管理しているので、リポジトリから削除する。`scripts/test/verify_macos_bundle.sh` が期待する集合を 4 件に直し、残っていれば検出できるようにする。
+
+差分ビルドでは前回のアプリが残るので、`macos/Frameworks/` から消した dylib もアプリに残り続ける。`Embed Native Libraries` フェーズは、コピーの前にアプリの中の dylib をすべて消す。
 
 ### D7. LAME は残す
 

@@ -349,7 +349,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "DYLIB_DST=\"${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}\"\nmkdir -p \"$DYLIB_DST\"\n\n# macos/Frameworks/ is the single source of truth for what gets embedded.\n# Listing names here as well would just reintroduce the drift this replaced.\n#\n# shellPath is /bin/sh, which has no nullglob: when the directory holds no\n# .dylib the pattern stays literal, so the -f test is what stops the loop\n# from acting on the pattern itself.\nfor DYLIB_SRC in \"${SRCROOT}\"/Frameworks/*.dylib; do\n  [ -f \"$DYLIB_SRC\" ] || continue\n  DYLIB_NAME=$(basename \"$DYLIB_SRC\")\n  cp \"$DYLIB_SRC\" \"$DYLIB_DST/\"\n  codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" \"$DYLIB_DST/${DYLIB_NAME}\" || true\ndone\n";
+			shellScript = "DYLIB_DST=\"${BUILT_PRODUCTS_DIR}/${FRAMEWORKS_FOLDER_PATH}\"\nmkdir -p \"$DYLIB_DST\"\n\n# macos/Frameworks/ is the single source of truth for what gets embedded.\n# Listing names here as well would just reintroduce the drift this replaced.\n#\n# Start from none: an incremental build keeps the app of the build before it,\n# and with it any dylib that has since left macos/Frameworks/.\nrm -f \"$DYLIB_DST\"/*.dylib\n\n# shellPath is /bin/sh, which has no nullglob: when the directory holds no\n# .dylib the pattern stays literal, so the -f test is what stops the loop\n# from acting on the pattern itself.\nfor DYLIB_SRC in \"${SRCROOT}\"/Frameworks/*.dylib; do\n  [ -f \"$DYLIB_SRC\" ] || continue\n  DYLIB_NAME=$(basename \"$DYLIB_SRC\")\n  cp \"$DYLIB_SRC\" \"$DYLIB_DST/\"\n  codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" \"$DYLIB_DST/${DYLIB_NAME}\" || true\ndone\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
