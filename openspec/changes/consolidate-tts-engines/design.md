@@ -66,7 +66,7 @@
 
 インストーラの `[InstallDelete]` に、`qwen3_tts_ffi.dll`、`audiocpp_ffi.dll`、`model_specs\` を名前で列挙する。ワイルドカードは使わない。ZIP 版は上書きで古い DLL が残ることがあるが、読み込まれないので害は無い。
 
-macOS では、開発者の `macos/Frameworks/` に古い dylib が残っていると、アプリに同梱される。`scripts/test/verify_macos_bundle.sh` が期待する集合を 4 件に直し、残っていれば検出できるようにする。
+macOS では、`macos/Frameworks/` にある dylib がすべてアプリに同梱される。`libqwen3_tts_ffi.dylib` と `libaudiocpp_ffi.dylib` は Git で管理しているので、リポジトリから削除する。`scripts/test/verify_macos_bundle.sh` が期待する集合を 4 件に直し、残っていれば検出できるようにする。
 
 ### D7. LAME は残す
 
