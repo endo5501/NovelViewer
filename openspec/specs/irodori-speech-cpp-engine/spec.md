@@ -4,28 +4,6 @@ speech.cpp を実行系とする Irodori-TTS エンジン（v5 Small PDD 4step�
 
 ## Requirements
 
-### Requirement: worker は variant の実行系に応じてエンジンを選ぶ
-
-Irodori のモデルを読み込むとき、worker isolate は、選択中の variant の実行系に対応するエンジンを開かなければならない (MUST)。実行系が speech.cpp の variant では speech.cpp のエンジンを、audio.cpp の variant ではこれまでの audio.cpp のエンジンを開く。エンジンの種類（`irodori`）とプラットフォームの判定から実行系を推測してはならない (MUST NOT)。
-
-ガイダンスの設定（2 つのスケールと step 数）を受け付けない variant（`v4.1-mf` と `v5-pdd4`）では、speech.cpp のエンジンはそれらを使ってはならない (MUST NOT)。MF と PDD はこれらを受け付けず、speech.cpp に渡すとリクエストが拒否されるためである。これらの値が渡されても、合成は失敗してはならない (MUST NOT)。
-
-#### Scenario: MF variant は speech.cpp のエンジンで読み込まれる
-- **WHEN** 実行系が speech.cpp の variant を指定してモデルを読み込む
-- **THEN** speech.cpp のエンジンがその variant の GGUF を読み込み、audio.cpp のライブラリは開かれない
-
-#### Scenario: audio.cpp の variant はこれまでどおり読み込まれる
-- **WHEN** variant `v3` または `v4` を指定してモデルを読み込む
-- **THEN** audio.cpp のエンジンが読み込まれる
-
-#### Scenario: ガイダンスの値は MF の合成に影響しない
-- **WHEN** `v4.1-mf` の speech.cpp のエンジンに、ガイダンスのスケールと step 数を付けて合成を依頼する
-- **THEN** speech.cpp のリクエストにそれらのオプションは設定されず、合成は成功する
-
-#### Scenario: ガイダンスの値は PDD の合成に影響しない
-- **WHEN** `v5-pdd4` の speech.cpp のエンジンに、参照音声とキャプションを指定し、ガイダンスのスケールと step 数を付けて合成を依頼する
-- **THEN** speech.cpp のリクエストに `steps`、`cfg_scale_speaker`、`cfg_scale_instructions` は設定されず、合成は成功する
-
 ### Requirement: 参照音声を voice として登録し、モデルを読み込んでいる間は再利用する
 
 参照音声が指定された合成では、エンジンはそのファイルを speech.cpp の voice として登録し、その voice で合成しなければならない (MUST)。同じモデルを読み込んでいる間に同じファイルがもう一度指定されたときは、登録し直さずに、登録済みの voice を使わなければならない (MUST)。モデルを読み込み直したときは、前のモデルで登録した voice を使ってはならない (MUST NOT)。
@@ -128,42 +106,49 @@ speech.cpp のエンジンの中断には、worker isolate を起動するとき
 - **WHEN** MP3 として読めない `.mp3` ファイルを参照音声に指定して合成する
 - **THEN** 合成は変換の詳細を含むエラーで終わり、音声は返らず、voice `none` での合成も行われない
 
-### Requirement: v5 にはガイダンスのうち効果のあるものだけを渡す
+### Requirement: Irodori-TTS は v5 Small PDD 4step だけを speech.cpp で動かす
 
-ガイダンスの設定を受け付ける speech.cpp の variant（`v5`）では、エンジンは step 数を `steps` として常に渡さなければならない (MUST)。speaker の scale は参照音声があるときだけ `cfg_scale_speaker` として、caption の scale はキャプションがあるときだけ `cfg_scale_instructions` として渡さなければならない (MUST)。speech.cpp は、効果の無いオプションを含むリクエストを拒否するためである。
+Irodori-TTS は、すべてのプラットフォームで、v5 Small PDD 4step のモデルを speech.cpp で動かさなければならない (MUST)。読者にモデルを選ばせてはならない (MUST NOT)。以前の版で別のモデルを選んだ設定が残っていても、このモデルを使わなければならない (MUST)。
 
-#### Scenario: v5 は参照音声とキャプションがあればすべてのガイダンスを渡す
-- **WHEN** `v5` で、参照音声とキャプションを指定し、speaker の scale 6.0、caption の scale 4.0、step 数 32 で合成する
-- **THEN** speech.cpp のリクエストに `cfg_scale_speaker` 6.0、`cfg_scale_instructions` 4.0、`steps` 32 が設定され、合成は成功する
+#### Scenario: どのプラットフォームでも同じモデルを使う
+- **WHEN** macOS、Windows、iOS のそれぞれで Irodori-TTS のモデルを読み込む
+- **THEN** どれでも speech.cpp が v5 Small PDD 4step の GGUF を読み込む
 
-#### Scenario: v5 で参照音声が無ければ speaker の scale を渡さない
-- **WHEN** `v5` で、参照音声もキャプションも指定せずに、speaker の scale 6.0 で合成する
-- **THEN** speech.cpp のリクエストに `cfg_scale_speaker` と `cfg_scale_instructions` は設定されず、`steps` だけが設定され、合成は成功する
+#### Scenario: 以前に別のモデルを選んでいた
+- **WHEN** `irodori_model_variant` に `v3`、`v4`、`v4.1-mf`、`v5` のどれかが保存された状態で Irodori-TTS を使う
+- **THEN** v5 Small PDD 4step が使われ、エラーにはならない
 
-### Requirement: エンジンは本文をそのまま speech.cpp に渡す
+#### Scenario: 以前のモデルしか無い
+- **WHEN** v5 Small PDD 4step のモデルが無く、以前のモデルだけがある状態で読み上げを始める
+- **THEN** 読み上げは始まらず、設定画面でモデルをダウンロードするよう案内される
 
-speech.cpp のエンジンは、受け取った本文の文字を置き換えずに speech.cpp に渡さなければならない (MUST)。v5 では、本文の `[...]` と `<...>` はタグとして効く。原文のタグの括弧を外すのは、読み上げのテキストを作るところ（spec `tts-dictionary`）であり、エンジンではない。編集画面で書いたタグを v5 に効かせるためである。
+### Requirement: ガイダンスと step 数を speech.cpp に渡さない
 
-#### Scenario: v5 にタグを含む本文を渡す
-- **WHEN** `v5` で「[pause]今日は<whisper>いい天気</whisper>です。」を合成する
-- **THEN** speech.cpp に渡す本文は「[pause]今日は<whisper>いい天気</whisper>です。」である
+Irodori-TTS のエンジンは、`steps`、`cfg_scale_speaker`、`cfg_scale_instructions` をリクエストに設定してはならない (MUST NOT)。PDD はこれらを学習に織り込んでおり、speech.cpp はこれらを含むリクエストを拒否するためである。
 
-#### Scenario: 全角の括弧もそのまま渡す
-- **WHEN** `v5` で「［注］＜重要＞」を合成する
-- **THEN** speech.cpp に渡す本文は「［注］＜重要＞」である
+#### Scenario: 参照音声とキャプションを付けて合成する
+- **WHEN** 参照音声とキャプションを指定して合成する
+- **THEN** speech.cpp のリクエストに `steps`、`cfg_scale_speaker`、`cfg_scale_instructions` は設定されず、合成は成功する
 
-### Requirement: variant が定めるコーデックデコーダで音声にする
+### Requirement: 蒸留版のコーデックデコーダで音声にする
 
-variant がコーデックデコーダを定めているとき、speech.cpp のエンジンはその名前を `codec_decoder` オプションとして毎回の合成リクエストに設定しなければならない (MUST)。`v5-pdd4` は `w768-48k` を定める。定めていない variant では `codec_decoder` を設定してはならない (MUST NOT)。デコーダはモデルの性質として、モデルロード時にエンジンへ与えなければならない (MUST)。読者がデコーダを選ぶ設定は設けない。
+Irodori-TTS のエンジンは、毎回の合成リクエストの `codec_decoder` に `w768-48k` を設定しなければならない (MUST)。元のデコーダと音質が同等で、生成が速いためである。読者がデコーダを選ぶ設定は設けない。
 
-#### Scenario: v5-pdd4 は w768-48k で音声にする
-- **WHEN** `v5-pdd4` でモデルを読み込み、合成する
+#### Scenario: デコーダを指定して合成する
+- **WHEN** Irodori-TTS で合成する
 - **THEN** speech.cpp のリクエストの `codec_decoder` に `w768-48k` が設定され、合成は成功する
 
 #### Scenario: 長い文を分けて合成しても同じデコーダを使う
-- **WHEN** `v5-pdd4` で、読点で分けて合成される長い文を合成する
+- **WHEN** 読点で分けて合成される長い文を合成する
 - **THEN** 分けたどの部分のリクエストにも `codec_decoder` に `w768-48k` が設定される
 
-#### Scenario: デコーダを定めない variant には設定しない
-- **WHEN** `v5` または `v4.1-mf` でモデルを読み込み、合成する
-- **THEN** speech.cpp のリクエストに `codec_decoder` は設定されない
+### Requirement: エンジンは本文を置き換えずに speech.cpp へ渡す
+speech.cpp のエンジンは、受け取った本文の文字を置き換えずに speech.cpp に渡さなければならない (MUST)。Irodori-TTS v5 Small PDD 4step では、本文の `[...]` と `<...>` はタグとして効く。原文のタグの括弧を外すのは、読み上げのテキストを作るところ（spec `tts-dictionary`）であり、エンジンではない。編集画面で書いたタグをモデルに効かせるためである。
+
+#### Scenario: タグを含む本文を渡す
+- **WHEN** 「[pause]今日は<whisper>いい天気</whisper>です。」を合成する
+- **THEN** speech.cpp に渡す本文は「[pause]今日は<whisper>いい天気</whisper>です。」である
+
+#### Scenario: 全角の括弧もそのまま渡す
+- **WHEN** 「［注］＜重要＞」を合成する
+- **THEN** speech.cpp に渡す本文は「［注］＜重要＞」である

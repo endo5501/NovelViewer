@@ -36,7 +36,7 @@ speech.cpp を macOS（Metal）と Windows（Vulkan）向けの共有ライブ�
 
 ### Requirement: 成果物は 1 つのライブラリで、C API だけを公開する
 
-macOS の dylib と Windows の DLL は、ggml を静的にリンクした 1 つのファイルでなければならない (MUST)。実行時に依存してよいのは、OS のシステムライブラリと、Windows では GPU ドライバが提供する Vulkan ローダ（`vulkan-1.dll`）だけである (MUST)。外部に公開するシンボルは `speech_` で始まる C API だけでなければならない (MUST)。同じプロセスに入る audio.cpp と qwen3-tts.cpp の ggml と、シンボルがぶつからないようにするためである。
+macOS の dylib と Windows の DLL は、ggml を静的にリンクした 1 つのファイルでなければならない (MUST)。実行時に依存してよいのは、OS のシステムライブラリと、Windows では GPU ドライバが提供する Vulkan ローダ（`vulkan-1.dll`）だけである (MUST)。外部に公開するシンボルは `speech_` で始まる C API だけでなければならない (MUST)。同じプロセスに入るほかのライブラリと、シンボルがぶつからないようにするためである。
 
 #### Scenario: macOS の依存
 - **WHEN** `macos/Frameworks/libspeech_cpp.dylib` を `otool -L` で確認する
@@ -62,18 +62,10 @@ macOS の dylib と Windows の DLL は、ggml を静的にリンクした 1 つ
 - **WHEN** `macos/Frameworks/libspeech_cpp.dylib` が無い状態で検証スクリプトを実行する
 - **THEN** dylib が無いことと、ビルドスクリプトを実行するよう促すメッセージが表示され、非ゼロで終了する
 
-### Requirement: デスクトップで 3 つの ggml が同居しても合成が成り立つ
+### Requirement: デスクトップで Irodori-TTS と Piper を切り替えても合成が成り立つ
 
-デスクトップのアプリは、audio.cpp の variant、speech.cpp の variant、Qwen3-TTS を、アプリを再起動せずに切り替えて合成できなければならない (MUST)。macOS（Metal）と Windows（Vulkan）の両方で確かめなければならない (MUST)。
+デスクトップのアプリは、Irodori-TTS と Piper を、アプリを再起動せずに切り替えて合成できなければならない (MUST)。macOS（Metal）と Windows（Vulkan）の両方で確かめなければならない (MUST)。
 
-#### Scenario: variant を行き来する
-- **WHEN** 1 回の起動の中で、`v3` で 1 文、`v5` で 1 文、もう一度 `v3` で 1 文を読み上げる
+#### Scenario: エンジンを行き来する
+- **WHEN** 1 回の起動の中で、Irodori-TTS で 1 文、Piper で 1 文、もう一度 Irodori-TTS で 1 文を読み上げる
 - **THEN** 3 回とも、無音でも雑音でもない音声が返り、アプリは強制終了しない
-
-#### Scenario: 別のエンジンを挟む
-- **WHEN** `v5` で読み上げた後に Qwen3-TTS で読み上げ、また `v5` に戻す
-- **THEN** どの読み上げも音声が返り、アプリは強制終了しない
-
-#### Scenario: speech.cpp の variant どうしを行き来する
-- **WHEN** 1 回の起動の中で、`v5` で 1 文、`v5-pdd4` で 1 文、`v3` で 1 文、もう一度 `v5-pdd4` で 1 文を読み上げる
-- **THEN** どの読み上げも無音でも雑音でもない音声が返り、アプリは強制終了しない

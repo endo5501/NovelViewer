@@ -2,6 +2,7 @@
 
 Stream-download Piper TTS model files (`.onnx` + `.onnx.json`) from HuggingFace and OpenJTalk dictionary (extracted in-process, so it also works on iOS) into `models/piper/` alongside the library, with directory auto-creation, dictionary skip-if-present, and a Riverpod download-state machine (idle / downloading / completed / error).
 ## Requirements
+
 ### Requirement: Download piper-plus model files from HuggingFace
 The system SHALL download piper-plus model files from HuggingFace using HTTPS streaming. The initial supported model SHALL be `ja_JP-tsukuyomi-chan-medium` requiring two files: the ONNX model file (`.onnx`) and its JSON config file (`.onnx.json`). The download SHALL use HTTP streaming to write directly to disk without loading the entire file into memory.
 
@@ -68,7 +69,7 @@ The piper models directory SHALL be located at `models/piper/` relative to the N
 - **THEN** the OpenJTalk dictionary directory is `~/Documents/models/piper/open_jtalk_dic/`
 
 ### Requirement: Piper model download state management
-The system SHALL manage piper model download state using a Riverpod provider with states: idle, downloading (with currentFile and progress), completed (with modelsDir), and error (with message). The state management SHALL follow the same pattern as the existing qwen3-tts model download.
+The system SHALL manage piper model download state using a Riverpod provider with states: idle, downloading (with currentFile and progress), completed (with modelsDir), and error (with message). The state management SHALL follow the same pattern as the Irodori-TTS model download.
 
 #### Scenario: Initial state is idle
 - **WHEN** the app starts and no download is in progress

@@ -2,6 +2,7 @@
 
 TTS edit dialog for per-segment audio editing, playback, regeneration, and management within the text viewer.
 ## Requirements
+
 ### Requirement: TTS edit dialog access
 The system SHALL provide a button in the TTS controls area (bottom-right of the text viewer panel) to open the TTS edit dialog. The button SHALL only be visible when a TTS model directory is configured and an episode file is selected.
 
@@ -59,9 +60,9 @@ The system SHALL allow editing the text field of each segment. Editing the text 
 - **THEN** the text is updated in DB and the segment remains "未生成"
 
 ### Requirement: Per-segment reference audio selection
-Each segment SHALL have a reference audio selector defaulting to the global reference audio from settings, when the engine in use synthesizes from a reference voice (Qwen3-TTS and Irodori-TTS). The user SHALL be able to change the reference audio for individual segments. The available options SHALL include "設定値" (use global setting), all audio files from the voices directory, and "なし" (no reference audio). If a previously selected reference audio file no longer exists on disk, the selector SHALL display "無し" and treat the segment as having no reference audio.
+Each segment SHALL have a reference audio selector defaulting to the global reference audio from settings, when the engine in use synthesizes from a reference voice (Irodori-TTS). The user SHALL be able to change the reference audio for individual segments. The available options SHALL include "設定値" (use global setting), all audio files from the voices directory, and "なし" (no reference audio). If a previously selected reference audio file no longer exists on disk, the selector SHALL display "無し" and treat the segment as having no reference audio.
 
-When the engine in use does not use a reference voice (Piper), the selector SHALL NOT be displayed in any row, because a choice there would have no effect on the audio. A per-segment value already stored SHALL be kept unchanged in the database, so it applies again if the reader switches back to an engine that uses it. This also keeps the reference voice library, which iOS does not offer, out of the iOS edit dialog.
+When the engine in use does not use a reference voice (Piper), the selector SHALL NOT be displayed in any row, because a choice there would have no effect on the audio. A per-segment value already stored SHALL be kept unchanged in the database, so it applies again if the reader switches back to an engine that uses it.
 
 #### Scenario: Default reference audio from settings
 - **WHEN** the edit dialog opens with an engine that uses a reference voice, and a segment has no per-segment ref_wav_path set
@@ -280,25 +281,6 @@ The system SHALL compute and store a SHA-256 hash of the episode text in the `tt
 #### Scenario: Hash matches streaming controller computation
 - **WHEN** the edit screen creates an episode for text "テスト文章。" and the viewer screen later calls `TtsStreamingController.start()` with the same text
 - **THEN** the text hashes match and the streaming controller reuses the existing episode and its segments without deletion
-
-### Requirement: Episode sample rate reflects active engine
-
-The system SHALL set the `tts_episodes.sample_rate` column to the sample rate of the currently active TTS engine when creating an episode from the edit screen. The edit dialog SHALL resolve the active engine configuration via `TtsEngineConfig.resolveFromRef` and pass `config.sampleRate` to `loadSegments()`. The system SHALL NOT hard-code the sample rate. For the Qwen3 engine the value SHALL be 24000, and for the Piper engine the value SHALL be 22050.
-
-#### Scenario: Episode created while Piper engine is active
-
-- **WHEN** the active TTS engine is Piper (22050 Hz) and the edit screen creates an episode (via any segment operation that triggers episode creation)
-- **THEN** the episode's `sample_rate` column is 22050
-
-#### Scenario: Episode created while Qwen3 engine is active
-
-- **WHEN** the active TTS engine is Qwen3 (24000 Hz) and the edit screen creates an episode
-- **THEN** the episode's `sample_rate` column is 24000
-
-#### Scenario: Controller stores the sample rate passed to loadSegments
-
-- **WHEN** `loadSegments()` is called with a given sample rate and a segment operation subsequently creates the episode
-- **THEN** the created episode's `sample_rate` column equals the value passed to `loadSegments()`
 
 ### Requirement: 辞書管理ダイアログへのアクセス
 システムは TTS 編集ダイアログの上部に「辞書」ボタンを追加しなければならない (MUST)。ボタンをクリックすると `TtsDictionaryDialog` が開き、現在の小説フォルダに紐付いた辞書エントリの一覧・追加・編集・削除ができなければならない。
@@ -745,3 +727,21 @@ The system SHALL set the `tts_episodes.sample_rate` column to the sample rate of
 #### Scenario: 以前の版で一部のみのまま残った話
 - **WHEN** すべての文に音声があるのに状態が `partial` の話で「全生成」を実行する
 - **THEN** 音声は生成されず、エピソードの状態は `completed` となる
+
+### Requirement: Episode sample rate follows the engine in use
+The system SHALL set the `tts_episodes.sample_rate` column to the sample rate of the currently active TTS engine when creating an episode from the edit screen. The edit dialog SHALL resolve the active engine configuration via `TtsEngineConfig.resolveFromRef` and pass `config.sampleRate` to `loadSegments()`. The system SHALL NOT hard-code the sample rate. For the Irodori-TTS engine the value SHALL be 48000, and for the Piper engine the value SHALL be 22050.
+
+#### Scenario: Episode created while Piper engine is active
+
+- **WHEN** the active TTS engine is Piper (22050 Hz) and the edit screen creates an episode (via any segment operation that triggers episode creation)
+- **THEN** the episode's `sample_rate` column is 22050
+
+#### Scenario: Episode created while Irodori-TTS engine is active
+
+- **WHEN** the active TTS engine is Irodori-TTS (48000 Hz) and the edit screen creates an episode
+- **THEN** the episode's `sample_rate` column is 48000
+
+#### Scenario: Controller stores the sample rate passed to loadSegments
+
+- **WHEN** `loadSegments()` is called with a given sample rate and a segment operation subsequently creates the episode
+- **THEN** the created episode's `sample_rate` column equals the value passed to `loadSegments()`

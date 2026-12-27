@@ -47,9 +47,7 @@ The system SHALL express which optional features the running platform supports a
 
 A feature the model names SHALL be derived on its own terms rather than from a shared platform expression, so that one feature becoming available everywhere does not carry the others with it. LLM summary is such a feature: its work is done by a server the reader runs themselves, reached over plain HTTP, and nothing in that path is platform-specific. Dart's `HttpClient` opens its own sockets rather than going through the system's URL loading layer, so the transport policy that restricts plaintext HTTP does not apply to it. What iOS does restrict is reaching a host on the local network, which needs the reader's permission, and that restriction bears on where a server may be rather than on whether the feature exists.
 
-Speech synthesis is described per engine, because the engines do not share a platform answer. Each engine runs on a native library built per platform. Piper is built and verified for iOS (`piper-ios-build`). Qwen3-TTS has no iOS library. Irodori-TTS runs on iOS through speech.cpp (`speech-cpp-ios-build`), whose v4.1 Small MF model fits in an iPad's app memory; audio.cpp's models do not. The model SHALL therefore report Piper and Irodori-TTS as supported everywhere, and Qwen3-TTS as supported everywhere except iOS. Text-to-speech as a whole SHALL be reported as supported exactly when at least one engine is, so it is derived from the engines rather than stated separately.
-
-Because the Irodori-TTS variants offered differ by platform, the model SHALL also name the platform's Irodori lineup: iOS on iOS, desktop elsewhere. `irodori-model-variant` decides each lineup's variants.
+Speech synthesis is described per engine, because the engines do not share a platform answer. Each engine runs on a native library built per platform. Piper is built and verified for iOS (`piper-ios-build`). Irodori-TTS runs on speech.cpp, which is built for the desktop (`speech-cpp-desktop-build`) and for iOS (`speech-cpp-ios-build`). The model SHALL therefore report Piper and Irodori-TTS as supported everywhere. Text-to-speech as a whole SHALL be reported as supported exactly when at least one engine is, so it is derived from the engines rather than stated separately.
 
 Three parts of the voice reference library depend on the platform, and each SHALL be a feature of its own, reported as unsupported on iOS and supported elsewhere:
 - **Voice recording** needs a microphone permission and a recording path that are verified only on the desktop.
@@ -68,13 +66,12 @@ The model SHALL also name how the reader signs in for progress sync, because the
 
 #### Scenario: Desktop platforms support every optional feature
 - **WHEN** the capability model is derived for a desktop platform
-- **THEN** text-to-speech with all three engines, audio export, in-app update, LLM summary, voice recording, dropping voice files and opening the voices folder are all reported as supported
-- **AND** the Irodori lineup is the desktop lineup
+- **THEN** text-to-speech with both engines, audio export, in-app update, LLM summary, voice recording, dropping voice files and opening the voices folder are all reported as supported
 
 #### Scenario: iOS supports speech with Piper and Irodori-TTS
 - **WHEN** the capability model is derived for iOS
-- **THEN** text-to-speech, the Piper engine and the Irodori-TTS engine are reported as supported, and the Irodori lineup is the iOS lineup
-- **AND** the Qwen3-TTS engine, audio export, in-app update, voice recording, dropping voice files and opening the voices folder are reported as unsupported
+- **THEN** text-to-speech, the Piper engine and the Irodori-TTS engine are reported as supported
+- **AND** audio export, in-app update, voice recording, dropping voice files and opening the voices folder are reported as unsupported
 - **AND** LLM summary is reported as supported
 
 #### Scenario: Text-to-speech follows the engines
@@ -95,7 +92,7 @@ The model SHALL also name how the reader signs in for progress sync, because the
 
 #### Scenario: The on-device LLM answer does not carry the other features
 - **WHEN** the capability model is derived for macOS
-- **THEN** the on-device LLM is reported as supported, and text-to-speech, the engines, the Irodori lineup, audio export, in-app update, LLM summary and the voice library features keep the answers they have on other desktop platforms
+- **THEN** the on-device LLM is reported as supported, and text-to-speech, the engines, audio export, in-app update, LLM summary and the voice library features keep the answers they have on other desktop platforms
 
 #### Scenario: The model is evaluated without touching the platform
 - **WHEN** the derivation function is called from a unit test with an explicit platform flag

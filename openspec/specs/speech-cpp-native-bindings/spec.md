@@ -97,15 +97,3 @@ speech.cpp の関数が失敗を示す状態を返したとき、バインディ
 #### Scenario: 読めないファイルの登録
 - **WHEN** WAVE でも voice ファイルでもないファイルを登録する
 - **THEN** 状態の名前と speech.cpp の詳細を含むエラーになる
-
-### Requirement: 小数のオプションを設定できる
-
-バインディングは、リクエストの小数のオプション（`cfg_scale_speaker` など）を、名前と値で設定できなければならない (MUST)。名前は、ほかのオプションと同じく speech.cpp が実行時に返す識別子に変換して渡す。値が有限でないとき、または speech.cpp が範囲外として拒否したときは、オプションの名前と speech.cpp の詳細を含むエラーにしなければならない (MUST)。
-
-#### Scenario: 小数のオプションの設定
-- **WHEN** v5 のリクエストに `cfg_scale_speaker` 6.0 を設定する
-- **THEN** speech.cpp が `cfg_scale_speaker` に対して返した識別子で、6.0 がリクエストに設定される
-
-#### Scenario: 拒否された値
-- **WHEN** speech.cpp が範囲外として拒否する値を小数のオプションに設定する
-- **THEN** オプションの名前と speech.cpp の詳細を含むエラーになる

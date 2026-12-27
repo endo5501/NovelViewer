@@ -2,12 +2,13 @@
 
 Settings dialog composition rules: split the monolithic dialog into a thin shell hosting a TabBar and per-section ConsumerStatefulWidgets that own their own controllers/state. Cross-section communication goes through Riverpod providers, the shell stays ≤200 LOC, and Piper labels come from AppLocalizations.
 ## Requirements
+
 ### Requirement: Settings dialog is composed of section ConsumerStatefulWidgets
 The settings dialog SHALL be implemented as a thin shell widget hosting `TabBar`/`TabBarView`, plus a set of dedicated section widgets — one per coherent settings group. The shell SHALL NOT directly own controllers, focus nodes, or transient state belonging to any section. Each section SHALL be a `ConsumerStatefulWidget` (or `ConsumerWidget` if no local mutable state is needed) that owns the controllers, focus nodes, and ephemeral UI state for that section's inputs.
 
 #### Scenario: Sections are independent widgets
 - **WHEN** the settings dialog widget tree is inspected
-- **THEN** sections (`GeneralSettingsSection`, `LlmSettingsSection`, `Qwen3SettingsSection`, `PiperSettingsSection`, `VoiceReferenceSection`) are present as separate `ConsumerStatefulWidget` (or `ConsumerWidget`) instances rather than inline build helpers on the shell
+- **THEN** sections (`GeneralSettingsSection`, `LlmSettingsSection`, `IrodoriSettingsSection`, `PiperSettingsSection`, `VoiceReferenceSection`) are present as separate `ConsumerStatefulWidget` (or `ConsumerWidget`) instances rather than inline build helpers on the shell
 
 #### Scenario: Shell does not own section state
 - **WHEN** the shell `_SettingsDialogState` (or equivalent) is inspected
@@ -107,21 +108,6 @@ The Piper settings section SHALL render every user-visible label (`TTSエンジ�
 - **WHEN** `AboutAndUpdateSection` が使用する ARB キーを `app_ja.arb`、`app_en.arb`、`app_zh.arb` で検索する
 - **THEN** いずれの ARB ファイルにも非空の翻訳が存在する
 
-### Requirement: Irodori 設定セクション
-設定ダイアログの TTS 設定は `IrodoriSettingsSection` を独立した `ConsumerStatefulWidget` (ローカル可変状態が不要なら `ConsumerWidget`) として含まなければならない (SHALL)。シェル (`settings_dialog.dart`) は当該セクション固有のコントローラ・状態を保持してはならない (MUST NOT)。セクションは Irodori モデルダウンロード UI (進捗 / ダウンロード済み表示 / 再試行)、`speaker_guidance_scale` / `caption_guidance_scale` スライダー、`num_inference_steps` 入力を含まなければならない (SHALL)。すべてのユーザ可視ラベルは `AppLocalizations.of(context)!.<key>` で取得し、対応する ARB キーを `app_ja.arb` / `app_en.arb` / `app_zh.arb` のすべてに追加しなければならない (MUST)。
-
-#### Scenario: セクションが独立ウィジェットとして存在
-- **WHEN** Irodori エンジン選択中に設定ダイアログのウィジェットツリーを検査する
-- **THEN** `IrodoriSettingsSection` がシェルのインラインビルドヘルパーではなく独立ウィジェットとして存在する
-
-#### Scenario: パラメータスライダーの表示
-- **WHEN** Irodori 設定セクションが表示される
-- **THEN** speaker_guidance_scale / caption_guidance_scale スライダーと num_inference_steps 入力が表示され、変更が永続化される
-
-#### Scenario: 3言語すべてに翻訳が存在
-- **WHEN** `IrodoriSettingsSection` が使用する ARB キーを `app_ja.arb` / `app_en.arb` / `app_zh.arb` で検索する
-- **THEN** いずれの ARB ファイルにも非空の翻訳が存在する
-
 ### Requirement: 設定ダイアログに同期セクションを追加
 同期が使えるビルドでは、設定ダイアログは同期のセクションをタブ一覧に含めなければならない（SHALL）。同期が使えないビルドでは、そのタブを含めてはならない（SHALL NOT）。当該セクションは `ConsumerStatefulWidget` または `ConsumerWidget` として実装し、シェル（`settings_dialog.dart`）は当該セクション固有の状態（ログインの進行状況、同期の実行状態など）を保持してはならない（MUST NOT）。表示項目は `progress-sync-account` に従う。
 
@@ -136,3 +122,18 @@ The Piper settings section SHALL render every user-visible label (`TTSエンジ�
 #### Scenario: シェルが状態を保持しない
 - **WHEN** `lib/features/settings/presentation/settings_dialog.dart` を確認する
 - **THEN** 同期のログインや実行状態に関する state は当該シェルに定義されていない
+
+### Requirement: Irodori-TTS の設定セクションはモデルのダウンロードを扱う
+設定ダイアログの TTS 設定は `IrodoriSettingsSection` を独立した `ConsumerStatefulWidget` (ローカル可変状態が不要なら `ConsumerWidget`) として含まなければならない (SHALL)。シェル (`settings_dialog.dart`) は当該セクション固有のコントローラ・状態を保持してはならない (MUST NOT)。セクションは Irodori モデルダウンロード UI (進捗 / ダウンロード済み表示 / 再試行) を含まなければならない (SHALL)。すべてのユーザ可視ラベルは `AppLocalizations.of(context)!.<key>` で取得し、対応する ARB キーを `app_ja.arb` / `app_en.arb` / `app_zh.arb` のすべてに追加しなければならない (MUST)。
+
+#### Scenario: セクションが独立ウィジェットとして存在
+- **WHEN** Irodori エンジン選択中に設定ダイアログのウィジェットツリーを検査する
+- **THEN** `IrodoriSettingsSection` がシェルのインラインビルドヘルパーではなく独立ウィジェットとして存在する
+
+#### Scenario: モデルの選択とガイダンスの設定を出さない
+- **WHEN** Irodori 設定セクションが表示される
+- **THEN** モデルを選ぶ欄、ガイダンスのスケール、step 数の設定は表示されない
+
+#### Scenario: 3言語すべてに翻訳が存在
+- **WHEN** `IrodoriSettingsSection` が使用する ARB キーを `app_ja.arb` / `app_en.arb` / `app_zh.arb` で検索する
+- **THEN** いずれの ARB ファイルにも非空の翻訳が存在する
