@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
-import 'tts_engine.dart';
+import 'tts_synthesis_result.dart';
 
 // Bindings for the part of speech.cpp's C API (include/speech.h, API 3.3) that
 // the on-device measurement needs. Handles are opaque, so every one is a

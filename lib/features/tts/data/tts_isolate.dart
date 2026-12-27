@@ -16,6 +16,7 @@ import 'mp3_reference_converter.dart';
 import 'piper_tts_engine.dart';
 import 'speech_cpp_irodori_engine.dart';
 import 'tts_engine.dart';
+import 'tts_synthesis_result.dart';
 import 'tts_engine_type.dart';
 import 'tts_language.dart';
 import 'tts_native_bindings.dart';

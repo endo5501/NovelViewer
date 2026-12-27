@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_model_download_providers.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 
 void main() {
   late SharedPreferences prefs;

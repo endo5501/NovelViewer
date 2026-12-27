@@ -6,7 +6,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
 import 'package:path/path.dart' as p;
-import 'package:novel_viewer/features/tts/data/tts_engine.dart';
+import 'package:novel_viewer/features/tts/data/tts_synthesis_result.dart';
 
 // speech_status values from speech.h.
 const _ok = 0;

@@ -1,4 +1,4 @@
-import 'tts_engine.dart';
+import 'tts_synthesis_result.dart';
 
 /// What the TTS worker asks of an Irodori-TTS engine once its model is loaded,
 /// whichever runtime it runs on: audio.cpp on the desktop, speech.cpp on iOS.

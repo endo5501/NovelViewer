@@ -5,7 +5,7 @@ import 'package:novel_viewer/features/settings/providers/settings_providers.dart
 import 'package:novel_viewer/features/tts/data/irodori_model_download_service.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
-import 'package:novel_viewer/features/tts/providers/tts_model_download_providers.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 
 sealed class IrodoriModelDownloadState {
   const IrodoriModelDownloadState();

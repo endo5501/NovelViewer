@@ -8,7 +8,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/audiocpp_native_bindings.dart';
 import 'package:novel_viewer/features/tts/data/irodori_tts_engine.dart';
-import 'package:novel_viewer/features/tts/data/tts_engine.dart';
+import 'package:novel_viewer/features/tts/data/tts_synthesis_result.dart';
 
 typedef _MockSynthesize =
     int Function(

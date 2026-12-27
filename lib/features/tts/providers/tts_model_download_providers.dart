@@ -1,17 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
-import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/tts/data/tts_model_download_service.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
-
-final modelsDirectoryPathProvider = Provider<String?>((ref) {
-  final libraryPath = ref.watch(libraryPathProvider);
-  if (libraryPath == null) return null;
-  return p.join(p.dirname(libraryPath), 'models');
-});
 
 sealed class TtsModelDownloadState {
   const TtsModelDownloadState();

@@ -11,7 +11,7 @@ import 'package:novel_viewer/features/tts/data/tts_model_size.dart';
 import 'package:novel_viewer/features/tts/data/voice_reference_service.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
-import 'package:novel_viewer/features/tts/providers/tts_model_download_providers.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 
 final voiceReferenceServiceProvider = Provider<VoiceReferenceService?>((ref) {
   final libraryPath = ref.watch(libraryPathProvider);

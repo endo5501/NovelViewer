@@ -6,21 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:ffi/ffi.dart';
 
 import 'tts_native_bindings.dart';
-
-class TtsSynthesisResult {
-  const TtsSynthesisResult({required this.audio, required this.sampleRate});
-
-  final Float32List audio;
-  final int sampleRate;
-}
-
-class TtsEngineException implements Exception {
-  const TtsEngineException(this.message);
-  final String message;
-
-  @override
-  String toString() => 'TtsEngineException: $message';
-}
+import 'tts_synthesis_result.dart';
 
 class TtsEngine {
   TtsEngine(this._bindings);

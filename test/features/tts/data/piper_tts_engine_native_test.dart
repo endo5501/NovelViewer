@@ -5,7 +5,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/piper_native_bindings.dart';
 import 'package:novel_viewer/features/tts/data/piper_tts_engine.dart';
-import 'package:novel_viewer/features/tts/data/tts_engine.dart';
+import 'package:novel_viewer/features/tts/data/tts_synthesis_result.dart';
 
 // Runs PiperTtsEngine against the built libpiper_plus.dylib and a real model,
 // pinning upstream behavior the engine works around (language detection of

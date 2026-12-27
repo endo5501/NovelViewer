@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 import 'piper_native_bindings.dart';
-import 'tts_engine.dart';
+import 'tts_synthesis_result.dart';
 
 class PiperTtsEngine {
   PiperTtsEngine(this._bindings);

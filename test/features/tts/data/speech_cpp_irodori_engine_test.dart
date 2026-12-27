@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/mp3_decoder.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_irodori_engine.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
-import 'package:novel_viewer/features/tts/data/tts_engine.dart';
+import 'package:novel_viewer/features/tts/data/tts_synthesis_result.dart';
 
 /// One synthesis request the fake model received.
 class _Request {

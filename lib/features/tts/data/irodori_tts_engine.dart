@@ -6,6 +6,7 @@ import 'package:ffi/ffi.dart';
 import 'audiocpp_native_bindings.dart';
 import 'irodori_synthesis_engine.dart';
 import 'tts_engine.dart';
+import 'tts_synthesis_result.dart';
 
 /// Dart wrapper around the `audiocpp_ffi` native library, exposing the
 /// Irodori-TTS-600M-v3-VoiceDesign engine (voice cloning x caption).

@@ -8,7 +8,7 @@ import 'irodori_sentence_splitter.dart';
 import 'mp3_decoder.dart';
 import 'irodori_synthesis_engine.dart';
 import 'speech_cpp_native_bindings.dart';
-import 'tts_engine.dart';
+import 'tts_synthesis_result.dart';
 
 /// Thrown when a synthesis stops because an abort was asked for, so that a
 /// caller can tell it apart from a failure.

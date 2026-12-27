@@ -2,8 +2,8 @@
 
 ## 1. 共有部品を移す
 
-- [ ] 1.1 `TtsSynthesisResult` と `TtsEngineException` を `tts_engine.dart` から独立したファイルに移し、`fvm flutter analyze` とエンジンのテストが通ることを確認する
-- [ ] 1.2 `modelsDirectoryPathProvider` を独立したファイルに移し、Piper と Irodori-TTS のダウンロードのテストが通ることを確認する
+- [x] 1.1 `TtsSynthesisResult` と `TtsEngineException` を `tts_engine.dart` から独立したファイルに移し、`fvm flutter analyze` とエンジンのテストが通ることを確認する
+- [x] 1.2 `modelsDirectoryPathProvider` を独立したファイルに移し、Piper と Irodori-TTS のダウンロードのテストが通ることを確認する
 
 ## 2. Qwen3-TTS を取り除く
 

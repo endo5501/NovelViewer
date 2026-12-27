@@ -48,7 +48,7 @@ import 'package:novel_viewer/features/text_download/data/novel_library_service.d
 import 'package:novel_viewer/features/tts/data/model_download_utils.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
 import 'package:novel_viewer/features/tts/data/wav_writer.dart';
-import 'package:novel_viewer/features/tts/providers/tts_model_download_providers.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
