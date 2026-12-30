@@ -381,6 +381,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileBrowser_downloadTooltip => 'Download novel';
 
   @override
+  String get fileBrowser_novelMenuTooltip => 'Actions for this novel';
+
+  @override
   String get fileBrowser_newFolderTitle => 'New folder';
 
   @override

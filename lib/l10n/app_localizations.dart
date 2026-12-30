@@ -763,6 +763,12 @@ abstract class AppLocalizations {
   /// **'小説ダウンロード'**
   String get fileBrowser_downloadTooltip;
 
+  /// No description provided for @fileBrowser_novelMenuTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'この小説の操作'**
+  String get fileBrowser_novelMenuTooltip;
+
   /// No description provided for @fileBrowser_newFolderTitle.
   ///
   /// In ja, this message translates to:

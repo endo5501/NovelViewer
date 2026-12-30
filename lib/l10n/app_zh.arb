@@ -120,6 +120,7 @@
   "fileBrowser_renameFolderMenuItem": "重命名文件夹",
   "fileBrowser_newFolderTooltip": "新建文件夹",
   "fileBrowser_downloadTooltip": "下载小说",
+  "fileBrowser_novelMenuTooltip": "此小说的操作",
   "fileBrowser_newFolderTitle": "新建文件夹",
   "fileBrowser_folderNameLabel": "文件夹名称",
   "fileBrowser_createButton": "创建",

@@ -217,35 +217,49 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
     );
   }
 
-  /// Whether a new organizational folder may be created in [currentDir].
+  /// Where [currentDir] stands relative to the registered novels.
   ///
-  /// Only where we positively know it is neither a novel folder nor inside
-  /// one. Everything else that puts content into the library — the move
-  /// destination dialog, the download destination list — already refuses the
-  /// inside of a novel folder, and nothing in the application can move an
-  /// episode into a subfolder afterwards, so a folder created there could
-  /// only ever sit empty.
-  ///
-  /// The novel list still loading counts as "don't know": the registered-name
-  /// set is empty then, and an empty set makes every folder look unregistered.
-  bool _canCreateFolderIn(String currentDir) {
+  /// `known` is false while that cannot be told: the novel list still loading
+  /// leaves the registered-name set empty, and an empty set makes every folder
+  /// look unregistered. `novel` is the nearest registered novel folder at or
+  /// above [currentDir], or null when there is none.
+  ({bool known, DirectoryEntry? novel}) _novelAt(String currentDir) {
     final libraryPath = ref.watch(libraryPathProvider);
     final novels = ref.watch(allNovelsProvider).value;
-    if (libraryPath == null || novels == null) return false;
-    return resolveNovelFolderPath(libraryPath, currentDir, {
-          for (final novel in novels) novel.folderName,
-        }) ==
-        null;
+    if (libraryPath == null || novels == null) {
+      return (known: false, novel: null);
+    }
+    final titles = {for (final novel in novels) novel.folderName: novel.title};
+    final path = resolveNovelFolderPath(
+      libraryPath,
+      currentDir,
+      titles.keys.toSet(),
+    );
+    if (path == null) return (known: true, novel: null);
+    final name = p.basename(path);
+    return (
+      known: true,
+      novel: DirectoryEntry(name: name, path: path, displayName: titles[name]),
+    );
   }
 
   Widget _buildToolbar(BuildContext context, String? currentDir) {
     var hasParent = false;
     var canCreateFolder = false;
+    DirectoryEntry? novel;
     if (currentDir != null) {
       final libraryPath = ref.watch(libraryPathProvider);
       hasParent =
           getParentDirectory(currentDir, libraryPath: libraryPath) != null;
-      canCreateFolder = _canCreateFolderIn(currentDir);
+      final location = _novelAt(currentDir);
+      novel = location.novel;
+      // Only where we positively know it is neither a novel folder nor inside
+      // one. Everything else that puts content into the library — the move
+      // destination dialog, the download destination list — already refuses
+      // the inside of a novel folder, and nothing in the application can move
+      // an episode into a subfolder afterwards, so a folder created there
+      // could only ever sit empty.
+      canCreateFolder = location.known && novel == null;
     }
     return Padding(
       padding: const EdgeInsets.all(8.0),
@@ -290,8 +304,36 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
             onPressed: () => startNovelUpdateCheck(context, ref),
             tooltip: AppLocalizations.of(context)!.updateCheck_title,
           ),
+          // The folder tile's own menu, for the novel already open here:
+          // reaching the tile means going up a level, which closes the open
+          // episode. The Builder gives the menu the button's position.
+          if (currentDir != null)
+            Builder(
+              builder: (buttonContext) => IconButton(
+                key: const Key('file_browser_novel_menu_button'),
+                icon: const Icon(Icons.more_horiz),
+                onPressed: novel == null
+                    ? null
+                    : () => _showNovelMenuBelow(buttonContext, novel!),
+                tooltip: AppLocalizations.of(
+                  context,
+                )!.fileBrowser_novelMenuTooltip,
+              ),
+            ),
         ],
       ),
+    );
+  }
+
+  void _showNovelMenuBelow(BuildContext buttonContext, DirectoryEntry novel) {
+    final button = buttonContext.findRenderObject()! as RenderBox;
+    _showContextMenu(
+      // The panel's context, not the button's: the chosen operation outlives
+      // the menu and must not depend on the toolbar keeping this button.
+      context,
+      button.localToGlobal(button.size.bottomLeft(Offset.zero)),
+      novel,
+      true,
     );
   }
 

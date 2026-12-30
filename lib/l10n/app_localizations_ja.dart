@@ -374,6 +374,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fileBrowser_downloadTooltip => '小説ダウンロード';
 
   @override
+  String get fileBrowser_novelMenuTooltip => 'この小説の操作';
+
+  @override
   String get fileBrowser_newFolderTitle => '新規フォルダ';
 
   @override
