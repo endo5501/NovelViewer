@@ -356,6 +356,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fileBrowser_refreshMenuItem => '更新';
 
   @override
+  String get fileBrowser_openSourceMenuItem => 'ダウンロード元を開く';
+
+  @override
+  String get fileBrowser_openSourceFailed => 'ダウンロード元を開けませんでした';
+
+  @override
   String get fileBrowser_renameMenuItem => 'タイトル変更';
 
   @override

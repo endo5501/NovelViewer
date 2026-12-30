@@ -217,6 +217,8 @@
   "fileBrowser_goToParentFolder": "親フォルダへ",
   "fileBrowser_noFilesFound": "テキストファイルが見つかりません",
   "fileBrowser_refreshMenuItem": "更新",
+  "fileBrowser_openSourceMenuItem": "ダウンロード元を開く",
+  "fileBrowser_openSourceFailed": "ダウンロード元を開けませんでした",
   "fileBrowser_renameMenuItem": "タイトル変更",
   "fileBrowser_deleteMenuItem": "削除",
   "fileBrowser_moveMenuItem": "移動",

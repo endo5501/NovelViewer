@@ -5,9 +5,11 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/shared/gestures/pointer_kinds.dart';
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novel_viewer/features/file_browser/data/file_system_service.dart';
+import 'package:novel_viewer/features/file_browser/domain/download_source.dart';
 import 'package:novel_viewer/features/file_browser/domain/novel_folder_classifier.dart';
 import 'package:novel_viewer/features/file_browser/domain/move_destination.dart';
 import 'package:novel_viewer/features/file_browser/domain/reading_progress_badge.dart';
@@ -34,6 +36,9 @@ import 'package:novel_viewer/features/tts_bulk_generation/presentation/bulk_gene
 import 'package:novel_viewer/features/tts_drive_transfer/presentation/tts_drive_transfer_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
 import 'package:novel_viewer/shared/database/folder_db_handles.dart';
+import 'package:novel_viewer/shared/providers/external_browser_provider.dart';
+
+final _log = Logger('file_browser');
 
 /// Returns the parent directory of [currentDir], or null if navigation up is
 /// not allowed.
@@ -567,11 +572,29 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
     bool isNovel,
   ) {
     final l10n = AppLocalizations.of(context)!;
+    final source = isNovel ? _downloadSourceOf(dir.name) : null;
     final items = <PopupMenuEntry<String>>[
       if (isNovel)
         PopupMenuItem<String>(
           value: 'refresh',
           child: Text(l10n.fileBrowser_refreshMenuItem),
+        ),
+      if (source != null)
+        PopupMenuItem<String>(
+          value: 'openSource',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.fileBrowser_openSourceMenuItem),
+              Text(
+                source.host,
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
         ),
       if (isNovel)
         PopupMenuItem<String>(
@@ -627,6 +650,8 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
       switch (value) {
         case 'refresh':
           _startRefresh(context, dir);
+        case 'openSource':
+          _openDownloadSource(context, source!);
         case 'renameTitle':
           _showRenameTitleDialog(context, dir);
         case 'renameFolder':
@@ -661,6 +686,43 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
           _showDeleteFolderConfirmation(context, dir);
       }
     });
+  }
+
+  /// The page the novel in [folderName] was downloaded from, if there is one
+  /// to open.
+  Uri? _downloadSourceOf(String folderName) {
+    for (final novel in ref.read(allNovelsProvider).value ?? const []) {
+      if (novel.folderName == folderName) return downloadSourceUri(novel);
+    }
+    return null;
+  }
+
+  Future<void> _openDownloadSource(BuildContext context, Uri source) async {
+    // Taken before the wait: the panel can go away meanwhile (the drawer
+    // closes), and a failure must still be shown.
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final l10n = AppLocalizations.of(context)!;
+    var opened = false;
+    try {
+      opened = await ref.read(openInBrowserProvider)(source);
+      if (!opened) _log.warning('No browser opened the download source');
+    } catch (e, stack) {
+      _log.warning('Failed to open the download source', e, stack);
+    }
+    if (opened || !navigator.mounted) return;
+    // Not a snack bar: the panel lives in a drawer, which would cover it.
+    await showDialog<void>(
+      context: navigator.context,
+      builder: (dialogContext) => AlertDialog(
+        content: Text(l10n.fileBrowser_openSourceFailed),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.common_closeButton),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showMoveDialog(BuildContext context, DirectoryEntry dir) async {

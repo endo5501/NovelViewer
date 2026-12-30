@@ -114,6 +114,8 @@
   "fileBrowser_goToParentFolder": "返回上级文件夹",
   "fileBrowser_noFilesFound": "未找到文本文件",
   "fileBrowser_refreshMenuItem": "刷新",
+  "fileBrowser_openSourceMenuItem": "打开下载来源",
+  "fileBrowser_openSourceFailed": "无法打开下载来源",
   "fileBrowser_renameMenuItem": "重命名",
   "fileBrowser_deleteMenuItem": "删除",
   "fileBrowser_moveMenuItem": "移动",
