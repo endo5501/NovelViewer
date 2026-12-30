@@ -14,7 +14,15 @@ import 'package:novel_viewer/features/novel_metadata_db/domain/novel_metadata.da
 import 'package:novel_viewer/features/novel_metadata_db/providers/novel_metadata_providers.dart';
 import 'package:novel_viewer/features/novel_reference/presentation/reference_sources_dialog.dart';
 import 'package:novel_viewer/features/novel_reference/providers/novel_reference_providers.dart';
+import 'package:novel_viewer/features/novel_refresh/presentation/refresh_progress_dialog.dart';
+import 'package:novel_viewer/features/text_download/providers/text_download_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
+import 'package:novel_viewer/features/tts_bulk_generation/data/bulk_generator.dart';
+import 'package:novel_viewer/features/tts_bulk_generation/domain/bulk_episode.dart';
+import 'package:novel_viewer/features/tts_bulk_generation/presentation/bulk_generation_screen.dart';
+import 'package:novel_viewer/features/tts_bulk_generation/providers/bulk_generation_providers.dart';
+import 'package:novel_viewer/features/tts_drive_transfer/data/tts_drive_transfer_service.dart';
+import 'package:novel_viewer/features/tts_drive_transfer/presentation/tts_drive_transfer_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
 import 'package:path/path.dart' as p;
 
@@ -58,6 +66,35 @@ class _FakeFileSystemService extends FileSystemService {
   ) async => ['/library/完結済み'];
 }
 
+class _RecordingDownloadNotifier extends DownloadNotifier {
+  final refreshed = <({String name, String parent})>[];
+
+  @override
+  DownloadState build() => const DownloadState();
+
+  @override
+  Future<void> refreshNovel(
+    String folderName, {
+    required String parentPath,
+  }) async => refreshed.add((name: folderName, parent: parentPath));
+}
+
+class _EmptyBulkGenerator extends Fake implements BulkGenerator {
+  @override
+  BulkStartBlock? get startBlock => null;
+
+  @override
+  Future<List<BulkEpisode>> loadEpisodes() async => [];
+
+  @override
+  Future<String?> currentEpisode() async => null;
+}
+
+class _EmptyDriveTransfers extends Fake implements TtsDriveNovelTransfers {
+  @override
+  Future<Map<int, EpisodeTransferRow>> loadStatuses() async => {};
+}
+
 class _RecordingNovelDeleteService extends Fake implements NovelDeleteService {
   final deleted = <({String name, String path})>[];
   bool fail = false;
@@ -72,10 +109,16 @@ class _RecordingNovelDeleteService extends Fake implements NovelDeleteService {
 void main() {
   late _FakeFileSystemService fs;
   late _RecordingNovelDeleteService deleteService;
+  late _RecordingDownloadNotifier downloads;
+  late List<String> bulkOpened;
+  late List<String> driveOpened;
 
   setUp(() {
     fs = _FakeFileSystemService();
     deleteService = _RecordingNovelDeleteService();
+    downloads = _RecordingDownloadNotifier();
+    bulkOpened = [];
+    driveOpened = [];
   });
 
   Future<ProviderContainer> pumpPanel(
@@ -120,6 +163,20 @@ void main() {
           llmSummarySupportedProvider.overrideWithValue(llm),
           ttsSupportedProvider.overrideWithValue(tts),
           ttsDriveAccessProvider.overrideWithValue(drive),
+          downloadProvider.overrideWith(() => downloads),
+          bulkGeneratorFactoryProvider.overrideWithValue(({
+            required folderPath,
+          }) {
+            bulkOpened.add(folderPath);
+            return _EmptyBulkGenerator();
+          }),
+          ttsDriveServiceFactoryProvider.overrideWithValue(({
+            required folderPath,
+            required title,
+          }) async {
+            driveOpened.add(folderPath);
+            return _EmptyDriveTransfers();
+          }),
         ],
         child: const LocalizedMaterialApp(
           home: Scaffold(body: FileBrowserPanel()),
@@ -332,6 +389,51 @@ void main() {
         container.read(selectedFileProvider)?.path,
         '/library/narou_n1234ab/$_episode',
       );
+    });
+
+    for (final (item, view, opened) in [
+      ('読み上げ音声の一括生成', BulkGenerationView, () => bulkOpened),
+      ('読み上げ音声の受け渡し', TtsDriveTransferView, () => driveOpened),
+    ]) {
+      testWidgets('$itemの画面をその小説で開き、戻っても変わらない', (tester) async {
+        final container = await pumpPanel(
+          tester,
+          currentDirectory: '/library/narou_n1234ab',
+        );
+        openEpisode(container, '/library/narou_n1234ab');
+
+        await openMenu(tester);
+        await choose(tester, item);
+        expect(find.byType(view), findsOneWidget);
+        expect(opened(), ['/library/narou_n1234ab']);
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(view), findsNothing);
+        expect(
+          container.read(currentDirectoryProvider),
+          '/library/narou_n1234ab',
+        );
+        expect(
+          container.read(selectedFileProvider)?.path,
+          '/library/narou_n1234ab/$_episode',
+        );
+      });
+    }
+
+    testWidgets('更新は、整理フォルダの中の元の位置に対して始まる', (tester) async {
+      await pumpPanel(tester, currentDirectory: '/library/完結済み/narou_n1234ab');
+
+      await openMenu(tester);
+      // The progress dialog animates for as long as the refresh runs.
+      await tester.tap(find.widgetWithText(PopupMenuItem<String>, '更新'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(downloads.refreshed, [
+        (name: 'narou_n1234ab', parent: '/library/完結済み'),
+      ]);
+      expect(find.byType(RefreshProgressDialog), findsOneWidget);
     });
 
     testWidgets('移動すると両方が移動先に追従する', (tester) async {
