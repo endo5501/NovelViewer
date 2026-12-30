@@ -127,6 +127,20 @@ void main() {
     expect(dbFile().existsSync(), isTrue);
   });
 
+  test('a broken record of another episode does not matter', () async {
+    await saveEpisodes();
+    final db = await openDatabase(dbFile().path);
+    await db.update(
+      'episode_cache',
+      {'downloaded_at': 'broken'},
+      where: 'episode_index = 1',
+    );
+    await db.close();
+    open(novelDir, '2_第2話.txt');
+
+    expect(await resolve(), Uri.parse('$work/episodes/2'));
+  });
+
   test('turning to another episode does not read the database', () async {
     final records = <LogRecord>[];
     final sub = Logger.root.onRecord.listen(records.add);
