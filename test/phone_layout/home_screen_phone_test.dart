@@ -12,6 +12,8 @@ import 'package:novel_viewer/features/reading_progress/providers/reading_progres
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/text_viewer/providers/text_viewer_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:novel_viewer/features/novel_metadata_db/domain/novel_metadata.dart';
+import 'package:novel_viewer/features/novel_metadata_db/providers/novel_metadata_providers.dart';
 
 import '../helpers/phone_display.dart';
 
@@ -35,6 +37,7 @@ void main() {
     WidgetTester tester, {
     bool withFile = false,
     String title = 'NovelViewer',
+    String? browsing,
   }) async {
     usePhoneDisplay(tester);
     await tester.pumpWidget(
@@ -46,6 +49,28 @@ void main() {
             (ref) => Completer<void>().future,
           ),
           selectedFileProgressTitleProvider.overrideWithValue(title),
+          if (browsing != null) ...[
+            currentDirectoryProvider.overrideWith(
+              () => CurrentDirectoryNotifier(browsing),
+            ),
+            directoryContentsProvider.overrideWith(
+              (ref) async =>
+                  const DirectoryContents(files: [episode], subdirectories: []),
+            ),
+            allNovelsProvider.overrideWith(
+              (ref) => [
+                NovelMetadata(
+                  siteType: 'narou',
+                  novelId: 'n1234',
+                  title: longTitle,
+                  url: 'https://ncode.syosetu.com/n1234/',
+                  folderName: 'n1234',
+                  episodeCount: 200,
+                  downloadedAt: DateTime(2024, 1, 1),
+                ),
+              ],
+            ),
+          ],
           if (withFile)
             fileContentProvider.overrideWith(
               (ref) async => List.filled(40, '　吾輩は猫である。名前はまだ無い。').join('\n'),
@@ -103,6 +128,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('left_column')), findsOneWidget);
+  });
+
+  testWidgets('the novel menu fits the file browser drawer', (tester) async {
+    await pumpHome(tester, browsing: '/library/n1234');
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('file_browser_novel_menu_button')));
+    await tester.pumpAndSettle();
+
+    final items = find.byType(PopupMenuItem<String>);
+    expect(items, findsWidgets);
+    final display = Offset.zero & kPhoneDisplaySize;
+    for (var i = 0; i < items.evaluate().length; i++) {
+      final rect = tester.getRect(items.at(i));
+      expect(display.contains(rect.topLeft), isTrue, reason: 'item $i');
+      expect(display.contains(rect.bottomRight), isTrue, reason: 'item $i');
+    }
   });
 
   testWidgets('the file browser drawer shows its tab labels whole', (

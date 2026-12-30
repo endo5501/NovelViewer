@@ -1,4 +1,5 @@
-import 'dart:io' show FileSystemException;
+import 'dart:async';
+import 'dart:io' show Directory, FileSystemException;
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +29,7 @@ import 'package:novel_viewer/features/file_browser/presentation/rename_title_dia
 import 'package:novel_viewer/features/file_browser/presentation/new_folder_dialog.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
+import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
 import 'package:novel_viewer/features/tts_bulk_generation/presentation/bulk_generation_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/presentation/tts_drive_transfer_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
@@ -217,35 +219,49 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
     );
   }
 
-  /// Whether a new organizational folder may be created in [currentDir].
+  /// Where [currentDir] stands relative to the registered novels.
   ///
-  /// Only where we positively know it is neither a novel folder nor inside
-  /// one. Everything else that puts content into the library — the move
-  /// destination dialog, the download destination list — already refuses the
-  /// inside of a novel folder, and nothing in the application can move an
-  /// episode into a subfolder afterwards, so a folder created there could
-  /// only ever sit empty.
-  ///
-  /// The novel list still loading counts as "don't know": the registered-name
-  /// set is empty then, and an empty set makes every folder look unregistered.
-  bool _canCreateFolderIn(String currentDir) {
+  /// `known` is false while that cannot be told: the novel list still loading
+  /// leaves the registered-name set empty, and an empty set makes every folder
+  /// look unregistered. `novel` is the nearest registered novel folder at or
+  /// above [currentDir], or null when there is none.
+  ({bool known, DirectoryEntry? novel}) _novelAt(String currentDir) {
     final libraryPath = ref.watch(libraryPathProvider);
     final novels = ref.watch(allNovelsProvider).value;
-    if (libraryPath == null || novels == null) return false;
-    return resolveNovelFolderPath(libraryPath, currentDir, {
-          for (final novel in novels) novel.folderName,
-        }) ==
-        null;
+    if (libraryPath == null || novels == null) {
+      return (known: false, novel: null);
+    }
+    final titles = {for (final novel in novels) novel.folderName: novel.title};
+    final path = resolveNovelFolderPath(
+      libraryPath,
+      currentDir,
+      titles.keys.toSet(),
+    );
+    if (path == null) return (known: true, novel: null);
+    final name = p.basename(path);
+    return (
+      known: true,
+      novel: DirectoryEntry(name: name, path: path, displayName: titles[name]),
+    );
   }
 
   Widget _buildToolbar(BuildContext context, String? currentDir) {
     var hasParent = false;
     var canCreateFolder = false;
+    DirectoryEntry? novel;
     if (currentDir != null) {
       final libraryPath = ref.watch(libraryPathProvider);
       hasParent =
           getParentDirectory(currentDir, libraryPath: libraryPath) != null;
-      canCreateFolder = _canCreateFolderIn(currentDir);
+      final location = _novelAt(currentDir);
+      novel = location.novel;
+      // Only where we positively know it is neither a novel folder nor inside
+      // one. Everything else that puts content into the library — the move
+      // destination dialog, the download destination list — already refuses
+      // the inside of a novel folder, and nothing in the application can move
+      // an episode into a subfolder afterwards, so a folder created there
+      // could only ever sit empty.
+      canCreateFolder = location.known && novel == null;
     }
     return Padding(
       padding: const EdgeInsets.all(8.0),
@@ -290,8 +306,36 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
             onPressed: () => startNovelUpdateCheck(context, ref),
             tooltip: AppLocalizations.of(context)!.updateCheck_title,
           ),
+          // The folder tile's own menu, for the novel already open here:
+          // reaching the tile means going up a level, which closes the open
+          // episode. The Builder gives the menu the button's position.
+          if (currentDir != null)
+            Builder(
+              builder: (buttonContext) => IconButton(
+                key: const Key('file_browser_novel_menu_button'),
+                icon: const Icon(Icons.more_horiz),
+                onPressed: novel == null
+                    ? null
+                    : () => _showNovelMenuBelow(buttonContext, novel!),
+                tooltip: AppLocalizations.of(
+                  context,
+                )!.fileBrowser_novelMenuTooltip,
+              ),
+            ),
         ],
       ),
+    );
+  }
+
+  void _showNovelMenuBelow(BuildContext buttonContext, DirectoryEntry novel) {
+    final button = buttonContext.findRenderObject()! as RenderBox;
+    _showContextMenu(
+      // The panel's context, not the button's: the chosen operation outlives
+      // the menu and must not depend on the toolbar keeping this button.
+      context,
+      button.localToGlobal(button.size.bottomLeft(Offset.zero)),
+      novel,
+      true,
     );
   }
 
@@ -310,16 +354,15 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
         invalidateEpisodeListings(ref.invalidate);
       } on DirectoryOpException catch (e) {
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_directoryOpMessage(context, e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_directoryOpMessage(l10n, e))));
       }
     });
   }
 
   /// Maps a [DirectoryOpException] to a localized, user-facing message.
-  String _directoryOpMessage(BuildContext context, DirectoryOpException e) {
-    final l10n = AppLocalizations.of(context)!;
+  String _directoryOpMessage(AppLocalizations l10n, DirectoryOpException e) {
     return switch (e.error) {
       DirectoryOpError.invalidName => l10n.fileBrowser_errorInvalidName,
       DirectoryOpError.nameCollision => l10n.fileBrowser_errorNameCollision,
@@ -652,41 +695,168 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
     if (destination == null) return;
     if (!context.mounted) return;
 
-    final currentDir = ref.read(currentDirectoryProvider);
-    try {
-      // Release per-folder DB handles BEFORE moving so an open SQLite file
-      // does not block the rename (Windows holds an exclusive lock). Awaiting
-      // the close is required: a bare ref.invalidate is fire-and-forget and
-      // would race the file operation.
-      await releaseFolderDbHandles(
-        dir.path,
-        read: ref.read,
-        invalidate: ref.invalidate,
-      );
-      final newPath = await service.moveDirectory(dir.path, destination);
-      if (!context.mounted) return;
-      // Keep the browser pointed at the moved content if it was open.
-      final followed = followedCurrentDirectory(
-        currentDir: currentDir,
-        sourcePath: dir.path,
-        newSourcePath: newPath,
-      );
-      if (followed != null) {
-        ref.read(currentDirectoryProvider.notifier).setDirectory(followed);
-      }
-      // The open episode follows too. Its path is what the app bar resolves
-      // the refresh target from, so a selection left at the old location would
+    final l10n = AppLocalizations.of(context)!;
+    await _outsideFolder(
+      context,
+      dir.path,
+      // Keep the browser pointed at the moved content if it was open. The
+      // open episode follows too. Its path is what the app bar resolves the
+      // refresh target from, so a selection left at the old location would
       // send the next update back there and duplicate the folder — the very
       // thing resolving the destination from the novel's physical parent
       // exists to prevent.
-      _followOpenEpisode(from: dir.path, to: newPath);
-      invalidateEpisodeListings(ref.invalidate);
-    } on DirectoryOpException catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(_directoryOpMessage(context, e))));
+      operation: (container) async {
+        // Release per-folder DB handles BEFORE moving so an open SQLite file
+        // does not block the rename (Windows holds an exclusive lock).
+        // Awaiting the close is required: a bare ref.invalidate is fire-and-
+        // forget and would race the file operation.
+        await releaseFolderDbHandles(
+          dir.path,
+          read: container.read,
+          invalidate: container.invalidate,
+        );
+        return service.moveDirectory(dir.path, destination);
+      },
+      failureMessage: (e) => e is DirectoryOpException
+          ? _directoryOpMessage(l10n, e)
+          : l10n.common_errorPrefix(e.toString()),
+    );
+  }
+
+  /// Runs [operation], which moves or deletes the folder at [path], with the
+  /// browser and the reader out of that folder, and then reopens what was
+  /// open at the location [operation] returns; null means the folder is gone.
+  ///
+  /// A failure is shown as [failureMessage] says, and what was open reopens
+  /// where it was, unless the folder no longer [survives].
+  ///
+  /// Nothing else is accepted meanwhile: the listing shows the parent folder,
+  /// and entering the novel from there would put its old path back in use.
+  Future<void> _outsideFolder(
+    BuildContext context,
+    String path, {
+    required Future<String?> Function(ProviderContainer container) operation,
+    required String Function(Object error) failureMessage,
+    bool Function()? survives,
+  }) async {
+    // Taken now, and not `ref`: the panel can go away before this is over (a
+    // drawer closes, the layout changes), and the rest must happen anyway.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final barrier = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierColor: Colors.black26,
+      builder: (_) => const PopScope(canPop: false, child: SizedBox.shrink()),
+    );
+    unawaited(navigator.push(barrier));
+
+    final (:leave, :reopenAt) = _departure(container, path);
+    String? location;
+    try {
+      await leave();
+      location = await operation(container);
+    } catch (e) {
+      if (survives?.call() ?? true) location = path;
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(failureMessage(e))));
+      }
+    } finally {
+      if (barrier.isActive) navigator.removeRoute(barrier);
+      if (location != null) reopenAt(location);
+      invalidateEpisodeListings(container.invalidate);
     }
+  }
+
+  /// How to take the browser and the reader out of the folder at [path], and
+  /// how to put them back.
+  ///
+  /// `leave` completes once nothing in the folder is in use. The listing and
+  /// the open episode watch the databases in their folder. Closing those
+  /// under them only makes them open the files again, at the old path: that
+  /// locks the folder on Windows, and creating the database also recreates a
+  /// folder that has just gone.
+  ///
+  /// `reopenAt` reopens what was open, given where the folder now is. It
+  /// leaves alone what has been opened in the meantime.
+  ({Future<void> Function() leave, void Function(String location) reopenAt})
+  _departure(ProviderContainer container, String path) {
+    bool holds(String? other) =>
+        other != null && (p.equals(path, other) || p.isWithin(path, other));
+
+    final directory = container.read(currentDirectoryProvider);
+    final episode = container.read(selectedFileProvider);
+    final leavesDirectory = holds(directory);
+    final leavesEpisode = holds(episode?.path);
+    final parent =
+        getParentDirectory(
+          path,
+          libraryPath: container.read(libraryPathProvider),
+        ) ??
+        p.dirname(path);
+    // Where leaving has put the browser so far: it can fail before it moves.
+    var leftAt = directory;
+
+    Future<void> leave() async {
+      if (!leavesDirectory && !leavesEpisode) return;
+      // The episode first: leaving the directory drops its handles, and the
+      // text viewer, which stops watching when it next builds, would open
+      // them again. Closing the episode also stops its playback, whose
+      // shutdown still writes to the audio database. Playback of an episode
+      // elsewhere goes on. Without a session nothing has been played.
+      if (leavesEpisode) {
+        container.read(selectedFileProvider.notifier).clear();
+        await WidgetsBinding.instance.endOfFrame;
+        if (container.read(ttsPlaybackSessionProvider.exists)) {
+          await container.read(ttsPlaybackSessionProvider).ended;
+        }
+      }
+      if (leavesDirectory) {
+        container.read(currentDirectoryProvider.notifier).setDirectory(parent);
+        leftAt = parent;
+      }
+      // The caller releases the handles of [path] itself.
+      for (final folder in {
+        if (leavesDirectory) directory!,
+        if (leavesEpisode) p.dirname(episode!.path),
+      }) {
+        if (p.equals(folder, path)) continue;
+        await releaseFolderDbHandles(
+          folder,
+          read: container.read,
+          invalidate: container.invalidate,
+        );
+      }
+    }
+
+    void reopenAt(String location) {
+      // Both or neither: an episode reopened beside a folder the reader has
+      // since entered would act on that folder's novel.
+      final undisturbed =
+          container.read(currentDirectoryProvider) == leftAt &&
+          container.read(selectedFileProvider)?.path ==
+              (leavesEpisode ? null : episode?.path);
+      if (!undisturbed) return;
+
+      String moved(String from) => followedCurrentDirectory(
+        currentDir: from,
+        sourcePath: path,
+        newSourcePath: location,
+      )!;
+      if (leavesDirectory) {
+        container
+            .read(currentDirectoryProvider.notifier)
+            .setDirectory(moved(directory!));
+      }
+      if (leavesEpisode) {
+        container
+            .read(selectedFileProvider.notifier)
+            .rebase(FileEntry(name: episode!.name, path: moved(episode.path)));
+      }
+    }
+
+    return (leave: leave, reopenAt: reopenAt);
   }
 
   void _showDeleteFolderConfirmation(BuildContext context, DirectoryEntry dir) {
@@ -725,9 +895,9 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
         invalidateEpisodeListings(ref.invalidate);
       } on DirectoryOpException catch (e) {
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_directoryOpMessage(context, e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_directoryOpMessage(l10n, e))));
       }
     });
   }
@@ -763,9 +933,9 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
         invalidateEpisodeListings(ref.invalidate);
       } on DirectoryOpException catch (e) {
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_directoryOpMessage(context, e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_directoryOpMessage(l10n, e))));
       }
     });
   }
@@ -854,50 +1024,25 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
         ],
       ),
     ).then((confirmed) async {
-      if (confirmed != true) return;
-      try {
-        // Drop any active watcher bound to the folder being deleted before the
-        // delete flow closes its per-folder DB handles. Otherwise the watcher
-        // would immediately re-materialize (and re-open) the handle right
-        // after it is closed, re-locking the file on Windows.
-        //
-        // Two watchers can point into the target folder:
-        //  - the file browser, when the current directory is inside it;
-        //  - the text viewer / TtsControlsBar, via the selected file, which
-        //    drives ttsAudioStateProvider -> ttsAudioDatabaseProvider.
-        final currentDir = ref.read(currentDirectoryProvider);
-        if (currentDir != null &&
-            (p.equals(currentDir, dir.path) ||
-                p.isWithin(dir.path, currentDir))) {
-          final libraryPath = ref.read(libraryPathProvider);
-          final parent =
-              getParentDirectory(dir.path, libraryPath: libraryPath) ??
-              p.dirname(dir.path);
-          ref.read(currentDirectoryProvider.notifier).setDirectory(parent);
-        }
-        final selectedFile = ref.read(selectedFileProvider);
-        if (selectedFile != null && p.isWithin(dir.path, selectedFile.path)) {
-          ref.read(selectedFileProvider.notifier).clear();
-        }
-        final deleteService = await ref.read(novelDeleteServiceProvider.future);
-        await deleteService.delete(dir.name, dir.path);
-        ref.invalidate(allNovelsProvider);
-        // The delete removed the novel's reference-source relations; anyone
-        // holding the old list must not go on seeing them.
-        ref.invalidate(novelReferenceRelationsProvider);
-        invalidateEpisodeListings(ref.invalidate);
-      } catch (e) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(
-                context,
-              )!.fileBrowser_deleteFailed(e.toString()),
-            ),
-          ),
-        );
-      }
+      if (confirmed != true || !context.mounted) return;
+      final l10n = AppLocalizations.of(context)!;
+      await _outsideFolder(
+        context,
+        dir.path,
+        operation: (container) async {
+          final deleteService = await container.read(
+            novelDeleteServiceProvider.future,
+          );
+          await deleteService.delete(dir.name, dir.path);
+          container.invalidate(allNovelsProvider);
+          // The delete removed the novel's reference-source relations; anyone
+          // holding the old list must not go on seeing them.
+          container.invalidate(novelReferenceRelationsProvider);
+          return null;
+        },
+        failureMessage: (e) => l10n.fileBrowser_deleteFailed(e.toString()),
+        survives: () => Directory(dir.path).existsSync(),
+      );
     });
   }
 

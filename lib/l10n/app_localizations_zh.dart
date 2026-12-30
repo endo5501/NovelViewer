@@ -371,6 +371,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileBrowser_downloadTooltip => '下载小说';
 
   @override
+  String get fileBrowser_novelMenuTooltip => '此小说的操作';
+
+  @override
   String get fileBrowser_newFolderTitle => '新建文件夹';
 
   @override

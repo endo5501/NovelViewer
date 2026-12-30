@@ -120,6 +120,7 @@
   "fileBrowser_renameFolderMenuItem": "Rename folder",
   "fileBrowser_newFolderTooltip": "New folder",
   "fileBrowser_downloadTooltip": "Download novel",
+  "fileBrowser_novelMenuTooltip": "Actions for this novel",
   "fileBrowser_newFolderTitle": "New folder",
   "fileBrowser_folderNameLabel": "Folder name",
   "fileBrowser_createButton": "Create",

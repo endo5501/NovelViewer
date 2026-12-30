@@ -535,6 +535,10 @@ class TtsPlaybackSession with WidgetsBindingObserver {
     if (_stoppedAt?.path != path) _stoppedAt = null;
   }
 
+  /// Completes once the latest playback is over, its cleanup included. A
+  /// stopped playback still writes to its folder's database until then.
+  Future<void> get ended => _lastEnded;
+
   /// Ends playback before the app exits.
   ///
   /// The TTS engine uses Metal GPU resources via ggml. If the process exits
@@ -543,7 +547,7 @@ class TtsPlaybackSession with WidgetsBindingObserver {
   @override
   Future<AppExitResponse> didRequestAppExit() async {
     await stop();
-    await _lastEnded;
+    await ended;
     return AppExitResponse.exit;
   }
 
