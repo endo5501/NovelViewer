@@ -106,9 +106,9 @@ void main() {
 
     for (final key in const [
       'bookmark_button',
-      'new_collection_button',
       'search_button',
       'appbar_download_button',
+      'appbar_more_button',
     ]) {
       expect(find.byKey(Key(key)), findsOneWidget, reason: key);
     }
@@ -119,6 +119,15 @@ void main() {
     expect(tester.widget<Text>(title).overflow, TextOverflow.ellipsis);
     // A share of the bar the reader can see a few characters in, not a sliver.
     expect(tester.getSize(title).width, greaterThanOrEqualTo(64));
+
+    await tester.tap(find.byKey(const Key('appbar_more_button')));
+    await tester.pumpAndSettle();
+    for (final key in const [
+      'episode_source_button',
+      'new_collection_button',
+    ]) {
+      expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+    }
   });
 
   testWidgets('the file browser drawer fits', (tester) async {

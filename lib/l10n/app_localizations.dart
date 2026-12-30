@@ -1843,6 +1843,36 @@ abstract class AppLocalizations {
   /// **'◀ 前話「{name}」へ（もう一度）'**
   String episodeBoundary_prevPrompt(String name);
 
+  /// No description provided for @episodeSource_lastEpisode.
+  ///
+  /// In ja, this message translates to:
+  /// **'ダウンロード済みの最後の話です'**
+  String get episodeSource_lastEpisode;
+
+  /// No description provided for @episodeSource_open.
+  ///
+  /// In ja, this message translates to:
+  /// **'この話をサイトで開く'**
+  String get episodeSource_open;
+
+  /// No description provided for @homeScreen_moreTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'メニュー'**
+  String get homeScreen_moreTooltip;
+
+  /// No description provided for @episodeSource_openOnHost.
+  ///
+  /// In ja, this message translates to:
+  /// **'{host} で開く'**
+  String episodeSource_openOnHost(String host);
+
+  /// No description provided for @episodeSource_openFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'この話のページを開けませんでした'**
+  String get episodeSource_openFailed;
+
   /// No description provided for @update_badgeTooltip.
   ///
   /// In ja, this message translates to:

@@ -453,4 +453,104 @@ void main() {
       });
     });
   });
+
+  group('the end of the last episode', () {
+    bool hitEnd(EpisodeBoundaryPrompt prompt, {bool offerEnd = true}) =>
+        prompt.hitBoundary(
+          EpisodeBoundaryDirection.next,
+          hasAdjacent: false,
+          offerEnd: offerEnd,
+        );
+
+    test('going further reports the end without arming a hint', () {
+      final prompt = EpisodeBoundaryPrompt();
+      final listener = _Listener();
+      prompt.addListener(listener.call);
+
+      expect(hitEnd(prompt), isFalse);
+
+      expect(prompt.atEnd, isTrue);
+      expect(prompt.pending, isNull);
+      expect(listener.count, 1);
+      prompt.dispose();
+    });
+
+    test('nothing happens when there is nothing to offer', () {
+      final prompt = EpisodeBoundaryPrompt();
+      final listener = _Listener();
+      prompt.addListener(listener.call);
+
+      expect(hitEnd(prompt, offerEnd: false), isFalse);
+
+      expect(prompt.atEnd, isFalse);
+      expect(listener.count, 0);
+      prompt.dispose();
+    });
+
+    test('nothing happens before the first episode', () {
+      final prompt = EpisodeBoundaryPrompt();
+      prompt.hitBoundary(
+        EpisodeBoundaryDirection.previous,
+        hasAdjacent: false,
+        offerEnd: true,
+      );
+      expect(prompt.atEnd, isFalse);
+      prompt.dispose();
+    });
+
+    test('it stays however long the reader takes', () {
+      fakeAsync((clock) {
+        final prompt = EpisodeBoundaryPrompt();
+        hitEnd(prompt);
+        clock.elapse(const Duration(minutes: 10));
+        expect(prompt.atEnd, isTrue);
+        prompt.dispose();
+      });
+    });
+
+    test('more of the same input changes nothing', () {
+      final prompt = EpisodeBoundaryPrompt();
+      final listener = _Listener();
+      prompt.addListener(listener.call);
+      for (var i = 0; i < 5; i++) {
+        expect(hitEnd(prompt), isFalse);
+      }
+      expect(prompt.atEnd, isTrue);
+      expect(listener.count, 1);
+      prompt.dispose();
+    });
+
+    test('reset drops it and it can come back', () {
+      final prompt = EpisodeBoundaryPrompt();
+      final listener = _Listener();
+      hitEnd(prompt);
+      prompt.addListener(listener.call);
+
+      prompt.reset();
+      expect(prompt.atEnd, isFalse);
+      expect(listener.count, 1);
+
+      hitEnd(prompt);
+      expect(prompt.atEnd, isTrue);
+      prompt.dispose();
+    });
+
+    test('arming the previous-episode hint replaces it', () {
+      final prompt = EpisodeBoundaryPrompt();
+      hitEnd(prompt);
+      prompt.hitBoundary(EpisodeBoundaryDirection.previous, hasAdjacent: true);
+      expect(prompt.atEnd, isFalse);
+      expect(prompt.pending, EpisodeBoundaryDirection.previous);
+      prompt.dispose();
+    });
+
+    test('it does not replace a pending previous-episode hint', () {
+      final prompt = EpisodeBoundaryPrompt();
+      prompt.hitBoundary(EpisodeBoundaryDirection.previous, hasAdjacent: true);
+      hitEnd(prompt);
+      expect(prompt.atEnd, isFalse);
+      expect(prompt.pending, EpisodeBoundaryDirection.previous);
+      prompt.dispose();
+    });
+  });
 }

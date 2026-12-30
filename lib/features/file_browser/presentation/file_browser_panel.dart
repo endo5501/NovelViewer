@@ -36,6 +36,7 @@ import 'package:novel_viewer/features/tts_bulk_generation/presentation/bulk_gene
 import 'package:novel_viewer/features/tts_drive_transfer/presentation/tts_drive_transfer_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
 import 'package:novel_viewer/shared/database/folder_db_handles.dart';
+import 'package:novel_viewer/shared/presentation/open_page_in_browser.dart';
 import 'package:novel_viewer/shared/providers/external_browser_provider.dart';
 
 final _log = Logger('file_browser');
@@ -697,33 +698,16 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
     return null;
   }
 
-  Future<void> _openDownloadSource(BuildContext context, Uri source) async {
-    // Taken before the wait: the panel can go away meanwhile (the drawer
-    // closes), and a failure must still be shown.
-    final navigator = Navigator.of(context, rootNavigator: true);
-    final l10n = AppLocalizations.of(context)!;
-    var opened = false;
-    try {
-      opened = await ref.read(openInBrowserProvider)(source);
-      if (!opened) _log.warning('No browser opened the download source');
-    } catch (e, stack) {
-      _log.warning('Failed to open the download source', e, stack);
-    }
-    if (opened || !navigator.mounted) return;
-    // Not a snack bar: the panel lives in a drawer, which would cover it.
-    await showDialog<void>(
-      context: navigator.context,
-      builder: (dialogContext) => AlertDialog(
-        content: Text(l10n.fileBrowser_openSourceFailed),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(l10n.common_closeButton),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<void> _openDownloadSource(BuildContext context, Uri source) =>
+      openPageInBrowser(
+        Navigator.of(context, rootNavigator: true),
+        open: ref.read(openInBrowserProvider),
+        page: source,
+        failureMessage: AppLocalizations.of(
+          context,
+        )!.fileBrowser_openSourceFailed,
+        log: _log,
+      );
 
   Future<void> _showMoveDialog(BuildContext context, DirectoryEntry dir) async {
     final libraryPath = ref.read(libraryPathProvider);

@@ -36,26 +36,44 @@ class EpisodeBoundaryPrompt extends ChangeNotifier {
   final Duration confirmCooldown;
 
   EpisodeBoundaryDirection? _pending;
+  bool _atEnd = false;
   Timer? _timeoutTimer;
   Timer? _cooldownTimer;
 
   /// The armed direction, or null while idle.
   EpisodeBoundaryDirection? get pending => _pending;
 
+  /// Whether the reader has tried to go on past the end of the last episode
+  /// and there is something to offer them there. Unlike [pending] it confirms
+  /// nothing and never times out: it is there to be read and pressed. Never
+  /// true while a direction is pending.
+  bool get atEnd => _atEnd;
+
   bool get _inCooldown => _cooldownTimer?.isActive ?? false;
 
   /// Feeds one boundary input in [direction]. [hasAdjacent] says whether a
-  /// neighbouring file exists that way.
+  /// neighbouring file exists that way. [offerEnd] says whether to report
+  /// [atEnd] when there is none after this one.
   ///
   /// Returns true when the caller should navigate; the prompt is already
   /// disarmed by then.
   bool hitBoundary(
     EpisodeBoundaryDirection direction, {
     required bool hasAdjacent,
+    bool offerEnd = false,
   }) {
     // Nothing to move to: neither arm a hint nor disturb one already armed in
     // the other direction.
-    if (!hasAdjacent) return false;
+    if (!hasAdjacent) {
+      if (offerEnd &&
+          direction == EpisodeBoundaryDirection.next &&
+          _pending == null &&
+          !_atEnd) {
+        _atEnd = true;
+        notifyListeners();
+      }
+      return false;
+    }
 
     if (_pending == direction) {
       // Still inside the cooldown, so this is the same gesture that armed the
@@ -79,10 +97,10 @@ class EpisodeBoundaryPrompt extends ChangeNotifier {
     return false;
   }
 
-  /// Drops a pending hint. Called when the viewer moved inside the file, when
-  /// the file changed, or when the hint no longer applies.
+  /// Drops a pending hint and [atEnd]. Called when the viewer moved inside the
+  /// file, when the file changed, or when they no longer apply.
   void reset() {
-    if (_pending == null) {
+    if (_pending == null && !_atEnd) {
       // Still clear the cooldown so a later arm is not silently suppressed.
       _cooldownTimer?.cancel();
       _cooldownTimer = null;
@@ -96,6 +114,7 @@ class EpisodeBoundaryPrompt extends ChangeNotifier {
     _timeoutTimer?.cancel();
     _cooldownTimer?.cancel();
     _pending = direction;
+    _atEnd = false;
     _startCooldown();
     _timeoutTimer = Timer(promptTimeout, () {
       _disarm();
@@ -116,6 +135,7 @@ class EpisodeBoundaryPrompt extends ChangeNotifier {
     _cooldownTimer?.cancel();
     _cooldownTimer = null;
     _pending = null;
+    _atEnd = false;
   }
 
   @override

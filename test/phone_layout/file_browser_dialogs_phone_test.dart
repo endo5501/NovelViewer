@@ -587,6 +587,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('appbar_more_button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('new_collection_button')));
       await tester.pumpAndSettle();
       await tester.enterText(

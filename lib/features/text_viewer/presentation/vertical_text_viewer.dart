@@ -9,6 +9,7 @@ import 'package:novel_viewer/features/episode_navigation/domain/file_entry_start
 import 'package:novel_viewer/features/episode_navigation/providers/adjacent_files_provider.dart';
 import 'package:novel_viewer/features/episode_navigation/providers/episode_navigation_controller.dart';
 import 'package:novel_viewer/features/episode_navigation/providers/pending_file_entry_intent_provider.dart';
+import 'package:novel_viewer/features/episode_source_page/presentation/episode_end_panel.dart';
 import 'package:novel_viewer/features/llm_summary/domain/mark_matcher.dart';
 import 'package:novel_viewer/features/text_viewer/data/swipe_detection.dart';
 import 'package:novel_viewer/features/text_viewer/data/column_splitter.dart';
@@ -300,6 +301,7 @@ class VerticalTextViewer extends ConsumerStatefulWidget {
     this.onMarkTap,
     this.onHoverHideRequest,
     this.onCenterDoubleTap,
+    this.offersEpisodeEnd,
   }) : assert(columnSpacing >= 0);
 
   final List<TextSegment> segments;
@@ -345,6 +347,10 @@ class VerticalTextViewer extends ConsumerStatefulWidget {
   /// Reports a center double tap on the page being read. See
   /// `VerticalTextPage.onCenterDoubleTap`.
   final VoidCallback? onCenterDoubleTap;
+
+  /// Asked when the reader tries to go on past an episode with none after it:
+  /// whether to show them [EpisodeEndPanel].
+  final bool Function()? offersEpisodeEnd;
 
   @override
   ConsumerState<VerticalTextViewer> createState() => _VerticalTextViewerState();
@@ -559,219 +565,241 @@ class _VerticalTextViewerState extends ConsumerState<VerticalTextViewer>
             behavior: HitTestBehavior.opaque,
             onPointerDown: _handlePointerDown,
             onPointerSignal: _handlePointerSignal,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final oldHeavy = _cachedHeavy;
-                final result = _paginateLines(constraints);
-                final pages = result.pages;
-                final totalPages = pages.length;
-                _pageCount = totalPages;
-                final newRequest =
-                    widget.bodyOffset != null &&
-                    widget.bodyOffset != _lastBodyRequest;
-                if (newRequest) {
-                  _readingAnchor = widget.bodyOffset;
-                  _lastBodyRequest = widget.bodyOffset;
-                }
-                final explicitTarget =
-                    result.targetPage != null ||
-                    _jumpToLastPagePending ||
-                    _pendingTtsOffset != null;
-                if (explicitTarget) _readingAnchor = null;
-                if (!explicitTarget &&
-                    _readingAnchor != null &&
-                    (newRequest || !identical(oldHeavy, _cachedHeavy))) {
-                  _currentPage =
-                      _findPageForOffset(
-                        _readingAnchor!,
-                        result.charOffsetPerPage,
-                      ) ??
-                      0;
-                }
+            // Over the page rather than in its column: giving the panel room
+            // there would paginate the text again.
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final oldHeavy = _cachedHeavy;
+                    final result = _paginateLines(constraints);
+                    final pages = result.pages;
+                    final totalPages = pages.length;
+                    _pageCount = totalPages;
+                    final newRequest =
+                        widget.bodyOffset != null &&
+                        widget.bodyOffset != _lastBodyRequest;
+                    if (newRequest) {
+                      _readingAnchor = widget.bodyOffset;
+                      _lastBodyRequest = widget.bodyOffset;
+                    }
+                    final explicitTarget =
+                        result.targetPage != null ||
+                        _jumpToLastPagePending ||
+                        _pendingTtsOffset != null;
+                    if (explicitTarget) _readingAnchor = null;
+                    if (!explicitTarget &&
+                        _readingAnchor != null &&
+                        (newRequest || !identical(oldHeavy, _cachedHeavy))) {
+                      _currentPage =
+                          _findPageForOffset(
+                            _readingAnchor!,
+                            result.charOffsetPerPage,
+                          ) ??
+                          0;
+                    }
 
-                // Resolve every layout-derived side effect as a pure decision over
-                // an immutable snapshot, then apply them in one place
-                // (_applyViewerEffects). This keeps build() free of the scattered
-                // in-layout flag mutations and post-frame schedulers it used to
-                // orchestrate inline (F156).
-                final constraintsChanged = _lastConstraints != constraints;
-                final effects = resolveViewerEffects(
-                  ViewerEffectInputs(
-                    totalPages: totalPages,
-                    currentPage: _currentPage,
-                    targetPage: result.targetPage,
-                    scheduledTargetPage: _scheduledTargetPage,
-                    jumpToLastPagePending: _jumpToLastPagePending,
-                    pendingTtsOffset: _pendingTtsOffset,
-                    charOffsetPerPage: result.charOffsetPerPage,
-                    firstLinePerPage: result.firstLinePerPage,
-                    lastReportedLine: _lastReportedLine,
-                    constraintsChanged: constraintsChanged,
-                    isAnimating: _animationController.isAnimating,
-                  ),
-                );
-                _applyViewerEffects(effects);
-
-                _lastConstraints = constraints;
-
-                final safePage = totalPages == 0
-                    ? 0
-                    : _currentPage.clamp(0, totalPages - 1);
-
-                final currentSegments = totalPages > 0
-                    ? pages[safePage]
-                    : <TextSegment>[];
-                _currentPageSegments = currentSegments;
-
-                final pageTextOffset = result.charOffsetPerPage[safePage];
-                widget.onPageLaidOut?.call(
-                  pageTextOffset,
-                  result.charOffsetPerPage.elementAtOrNull(safePage + 1),
-                );
-                if (_bodyReportedPage != safePage ||
-                    newRequest ||
-                    !identical(oldHeavy, _cachedHeavy)) {
-                  _bodyReportedPage = safePage;
-                  final anchor = _readingAnchor ?? pageTextOffset;
-                  _readingAnchor = anchor;
-                  final generation = ++_bodyReportGeneration;
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (!mounted || generation != _bodyReportGeneration) return;
-                    widget.onBodyPositionChanged?.call(anchor);
-                  });
-                }
-                final lineBreakIndices =
-                    result.lineBreakIndicesPerPage[safePage];
-
-                // No Align and no Padding here: the page aligns its own text to
-                // the top right and applies its own margin, both inside its
-                // gesture detector, so its render box — and therefore its
-                // swipe hit area — stays as large as the space it is given.
-                final incomingPage = VerticalTextPage(
-                  segments: currentSegments,
-                  baseStyle: widget.baseStyle,
-                  query: widget.query,
-                  ttsHighlightStart: widget.ttsHighlightStart,
-                  ttsHighlightEnd: widget.ttsHighlightEnd,
-                  pageStartTextOffset: pageTextOffset,
-                  lineBreakEntryIndices: lineBreakIndices,
-                  onSelectionChanged: widget.onSelectionChanged,
-                  onContextMenu: widget.onContextMenu,
-                  onSwipe: _handleSwipe,
-                  columnSpacing: widget.columnSpacing,
-                  markedWords: widget.markedWords,
-                  onMarkEnter: widget.onMarkEnter,
-                  onMarkExit: widget.onMarkExit,
-                  onMarkTap: widget.onMarkTap,
-                  onHoverHideRequest: widget.onHoverHideRequest,
-                  // The incoming page only: the outgoing one is sliding away,
-                  // and a double tap meant for the text now in view must not
-                  // be split between the two.
-                  onCenterDoubleTap: widget.onCenterDoubleTap,
-                );
-
-                final Widget pageContent;
-                if (_outgoingSegments != null) {
-                  final slideOut = Tween<Offset>(
-                    begin: Offset.zero,
-                    end: Offset(_slideDirection.toDouble(), 0),
-                  ).animate(_curvedAnimation);
-                  final slideIn = Tween<Offset>(
-                    begin: Offset(-_slideDirection.toDouble(), 0),
-                    end: Offset.zero,
-                  ).animate(_curvedAnimation);
-                  pageContent = Stack(
-                    children: [
-                      SlideTransition(
-                        position: slideOut,
-                        child: VerticalTextPage(
-                          segments: _outgoingSegments!,
-                          baseStyle: widget.baseStyle,
-                          query: widget.query,
-                          columnSpacing: widget.columnSpacing,
-                          markedWords: widget.markedWords,
-                          // The incoming page starts fully off-screen, so for
-                          // the first part of the slide every pointer-down
-                          // over the content area lands here. Route swipes on
-                          // to the same handler, or a reader flipping quickly
-                          // loses the second swipe.
-                          onSwipe: _handleSwipe,
-                          // Symmetric wiring with the incoming page: if the
-                          // pointer briefly hovers the outgoing page during
-                          // the slide animation, callbacks still route to
-                          // the notifier so no orphan token leaks.
-                          onMarkEnter: widget.onMarkEnter,
-                          onMarkExit: widget.onMarkExit,
-                          // No onMarkTap: this page is on its way off screen.
-                          // Hover survives it because an enter is matched by
-                          // an exit, but a tap has nothing to undo it, so a
-                          // finger landing here mid-slide would leave a
-                          // summary open for a word the reader has left.
-                          onHoverHideRequest: widget.onHoverHideRequest,
-                        ),
+                    // Resolve every layout-derived side effect as a pure decision over
+                    // an immutable snapshot, then apply them in one place
+                    // (_applyViewerEffects). This keeps build() free of the scattered
+                    // in-layout flag mutations and post-frame schedulers it used to
+                    // orchestrate inline (F156).
+                    final constraintsChanged = _lastConstraints != constraints;
+                    final effects = resolveViewerEffects(
+                      ViewerEffectInputs(
+                        totalPages: totalPages,
+                        currentPage: _currentPage,
+                        targetPage: result.targetPage,
+                        scheduledTargetPage: _scheduledTargetPage,
+                        jumpToLastPagePending: _jumpToLastPagePending,
+                        pendingTtsOffset: _pendingTtsOffset,
+                        charOffsetPerPage: result.charOffsetPerPage,
+                        firstLinePerPage: result.firstLinePerPage,
+                        lastReportedLine: _lastReportedLine,
+                        constraintsChanged: constraintsChanged,
+                        isAnimating: _animationController.isAnimating,
                       ),
-                      SlideTransition(position: slideIn, child: incomingPage),
-                    ],
-                  );
-                } else {
-                  pageContent = incomingPage;
-                }
+                    );
+                    _applyViewerEffects(effects);
 
-                final hasBookmarkOnPage = result.bookmarkPages.contains(
-                  safePage,
-                );
+                    _lastConstraints = constraints;
 
-                return Column(
-                  children: [
-                    Expanded(
-                      child: Stack(
+                    final safePage = totalPages == 0
+                        ? 0
+                        : _currentPage.clamp(0, totalPages - 1);
+
+                    // A new font or window size can leave more to read after this
+                    // page. The end panel does not time out, so it goes here.
+                    if (_boundaryPrompt.atEnd && safePage < totalPages - 1) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _boundaryPrompt.reset();
+                      });
+                    }
+
+                    final currentSegments = totalPages > 0
+                        ? pages[safePage]
+                        : <TextSegment>[];
+                    _currentPageSegments = currentSegments;
+
+                    final pageTextOffset = result.charOffsetPerPage[safePage];
+                    widget.onPageLaidOut?.call(
+                      pageTextOffset,
+                      result.charOffsetPerPage.elementAtOrNull(safePage + 1),
+                    );
+                    if (_bodyReportedPage != safePage ||
+                        newRequest ||
+                        !identical(oldHeavy, _cachedHeavy)) {
+                      _bodyReportedPage = safePage;
+                      final anchor = _readingAnchor ?? pageTextOffset;
+                      _readingAnchor = anchor;
+                      final generation = ++_bodyReportGeneration;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted || generation != _bodyReportGeneration) {
+                          return;
+                        }
+                        widget.onBodyPositionChanged?.call(anchor);
+                      });
+                    }
+                    final lineBreakIndices =
+                        result.lineBreakIndicesPerPage[safePage];
+
+                    // No Align and no Padding here: the page aligns its own text to
+                    // the top right and applies its own margin, both inside its
+                    // gesture detector, so its render box — and therefore its
+                    // swipe hit area — stays as large as the space it is given.
+                    final incomingPage = VerticalTextPage(
+                      segments: currentSegments,
+                      baseStyle: widget.baseStyle,
+                      query: widget.query,
+                      ttsHighlightStart: widget.ttsHighlightStart,
+                      ttsHighlightEnd: widget.ttsHighlightEnd,
+                      pageStartTextOffset: pageTextOffset,
+                      lineBreakEntryIndices: lineBreakIndices,
+                      onSelectionChanged: widget.onSelectionChanged,
+                      onContextMenu: widget.onContextMenu,
+                      onSwipe: _handleSwipe,
+                      columnSpacing: widget.columnSpacing,
+                      markedWords: widget.markedWords,
+                      onMarkEnter: widget.onMarkEnter,
+                      onMarkExit: widget.onMarkExit,
+                      onMarkTap: widget.onMarkTap,
+                      onHoverHideRequest: widget.onHoverHideRequest,
+                      // The incoming page only: the outgoing one is sliding away,
+                      // and a double tap meant for the text now in view must not
+                      // be split between the two.
+                      onCenterDoubleTap: widget.onCenterDoubleTap,
+                    );
+
+                    final Widget pageContent;
+                    if (_outgoingSegments != null) {
+                      final slideOut = Tween<Offset>(
+                        begin: Offset.zero,
+                        end: Offset(_slideDirection.toDouble(), 0),
+                      ).animate(_curvedAnimation);
+                      final slideIn = Tween<Offset>(
+                        begin: Offset(-_slideDirection.toDouble(), 0),
+                        end: Offset.zero,
+                      ).animate(_curvedAnimation);
+                      pageContent = Stack(
                         children: [
-                          // No Padding here: the page applies the text margin
-                          // itself, inside its gesture detector, so that the
-                          // detector covers this area edge to edge. Inset from
-                          // out here it left a band along every edge in which
-                          // a pointer reached no gesture recognizer.
-                          ClipRect(child: pageContent),
-                          // A stack hit test stops at the frontmost child that
-                          // reports a hit, and a painted glyph reports one, so
-                          // this indicator has to be transparent to pointers
-                          // or it carves a dead spot out of the top-left
-                          // corner of the page beneath it.
-                          if (hasBookmarkOnPage)
-                            const Positioned(
-                              left: 4,
-                              top: 4,
-                              child: IgnorePointer(
-                                child: Icon(
-                                  Icons.bookmark,
-                                  color: Colors.orange,
-                                  size: 20,
-                                ),
-                              ),
+                          SlideTransition(
+                            position: slideOut,
+                            child: VerticalTextPage(
+                              segments: _outgoingSegments!,
+                              baseStyle: widget.baseStyle,
+                              query: widget.query,
+                              columnSpacing: widget.columnSpacing,
+                              markedWords: widget.markedWords,
+                              // The incoming page starts fully off-screen, so for
+                              // the first part of the slide every pointer-down
+                              // over the content area lands here. Route swipes on
+                              // to the same handler, or a reader flipping quickly
+                              // loses the second swipe.
+                              onSwipe: _handleSwipe,
+                              // Symmetric wiring with the incoming page: if the
+                              // pointer briefly hovers the outgoing page during
+                              // the slide animation, callbacks still route to
+                              // the notifier so no orphan token leaks.
+                              onMarkEnter: widget.onMarkEnter,
+                              onMarkExit: widget.onMarkExit,
+                              // No onMarkTap: this page is on its way off screen.
+                              // Hover survives it because an enter is matched by
+                              // an exit, but a tap has nothing to undo it, so a
+                              // finger landing here mid-slide would leave a
+                              // summary open for a word the reader has left.
+                              onHoverHideRequest: widget.onHoverHideRequest,
                             ),
-                        ],
-                      ),
-                    ),
-                    if (totalPages > 1 || _boundaryPrompt.pending != null)
-                      Padding(
-                        // Clear of the home indicator. The page above gives up
-                        // that height, so a display with a bottom inset fits a
-                        // little less text on each page.
-                        padding: EdgeInsets.only(
-                          bottom: 8 + MediaQuery.paddingOf(context).bottom,
-                        ),
-                        child: Text(
-                          _buildIndicatorText(
-                            context,
-                            safePage + 1,
-                            totalPages,
                           ),
-                          style: Theme.of(context).textTheme.bodySmall,
+                          SlideTransition(
+                            position: slideIn,
+                            child: incomingPage,
+                          ),
+                        ],
+                      );
+                    } else {
+                      pageContent = incomingPage;
+                    }
+
+                    final hasBookmarkOnPage = result.bookmarkPages.contains(
+                      safePage,
+                    );
+
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: Stack(
+                            children: [
+                              // No Padding here: the page applies the text margin
+                              // itself, inside its gesture detector, so that the
+                              // detector covers this area edge to edge. Inset from
+                              // out here it left a band along every edge in which
+                              // a pointer reached no gesture recognizer.
+                              ClipRect(child: pageContent),
+                              // A stack hit test stops at the frontmost child that
+                              // reports a hit, and a painted glyph reports one, so
+                              // this indicator has to be transparent to pointers
+                              // or it carves a dead spot out of the top-left
+                              // corner of the page beneath it.
+                              if (hasBookmarkOnPage)
+                                const Positioned(
+                                  left: 4,
+                                  top: 4,
+                                  child: IgnorePointer(
+                                    child: Icon(
+                                      Icons.bookmark,
+                                      color: Colors.orange,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
-                );
-              },
+                        if (totalPages > 1 || _boundaryPrompt.pending != null)
+                          Padding(
+                            // Clear of the home indicator. The page above gives up
+                            // that height, so a display with a bottom inset fits a
+                            // little less text on each page.
+                            padding: EdgeInsets.only(
+                              bottom: 8 + MediaQuery.paddingOf(context).bottom,
+                            ),
+                            child: Text(
+                              _buildIndicatorText(
+                                context,
+                                safePage + 1,
+                                totalPages,
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                if (_boundaryPrompt.atEnd)
+                  EpisodeEndPanel(onClose: _boundaryPrompt.reset),
+              ],
             ),
           ),
         ),
@@ -847,7 +875,11 @@ class _VerticalTextViewerState extends ConsumerState<VerticalTextViewer>
         ? adjacent.next != null
         : adjacent.prev != null;
 
-    if (!_boundaryPrompt.hitBoundary(direction, hasAdjacent: hasAdjacent)) {
+    if (!_boundaryPrompt.hitBoundary(
+      direction,
+      hasAdjacent: hasAdjacent,
+      offerEnd: widget.offersEpisodeEnd?.call() ?? false,
+    )) {
       return;
     }
     _confirmFileNavigation(

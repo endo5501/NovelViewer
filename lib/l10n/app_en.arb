@@ -428,6 +428,18 @@
       }
     }
   },
+  "episodeSource_lastEpisode": "This is the last downloaded episode",
+  "episodeSource_open": "Open this episode on its site",
+  "homeScreen_moreTooltip": "More",
+  "episodeSource_openOnHost": "Open on {host}",
+  "@episodeSource_openOnHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "episodeSource_openFailed": "Could not open the page of this episode",
   "update_badgeTooltip": "Update available",
   "update_dialogTitle": "A new version is available",
   "update_versionTransition": "{current} → {newVersion}",
