@@ -44,12 +44,14 @@ void main() {
   late SharedPreferences prefs;
   late List<String> opened;
   late bool browserAnswer;
+  late List<FileEntry> listed;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     opened = [];
     browserAnswer = true;
+    listed = const [_ep1, _ep2];
   });
 
   final longText = List.generate(200, (i) => 'これは${i + 1}行目の内容です。').join('\n');
@@ -65,7 +67,9 @@ void main() {
     String siteType = 'kakuyomu',
     Future<List<FileEntry>>? episodes,
     bool tts = false,
+    FileEntry? only,
   }) async {
+    if (only != null) listed = [only];
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
@@ -89,7 +93,7 @@ void main() {
           ],
         ),
         readingEpisodesProvider.overrideWith(
-          (ref) => episodes ?? Future.value(const [_ep1, _ep2]),
+          (ref) => episodes ?? Future.value(listed),
         ),
         fileContentProvider.overrideWith((ref) async {
           final name = ref.watch(selectedFileProvider)?.name;
@@ -340,6 +344,20 @@ void main() {
         await press(tester, back);
         expect(message, findsNothing);
         expect(find.textContaining('前話「1_第1話.txt」'), findsOneWidget);
+      });
+
+      testWidgets('it goes away when more episodes arrive', (tester) async {
+        final container = await pumpViewer(
+          tester,
+          mode,
+          file: _ep1,
+          only: _ep1,
+        );
+        await showPanel(tester);
+        listed = const [_ep1, _ep2];
+        container.invalidate(readingEpisodesProvider);
+        await tester.pumpAndSettle();
+        expect(message, findsNothing);
       });
 
       testWidgets('it is not shown before the last episode', (tester) async {
