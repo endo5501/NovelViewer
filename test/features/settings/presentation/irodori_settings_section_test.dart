@@ -295,9 +295,14 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.text(l10n.settings_modelDataDownload));
-        // Give the (fast, in-memory) download time to reach a terminal
-        // state before pumping settle.
-        await Future.delayed(const Duration(milliseconds: 300));
+        // The download writes a file and starts an isolate to hash it.
+        await pumpUntil(
+          tester,
+          () => find
+              .textContaining(l10n.settings_irodoriDownloaded)
+              .evaluate()
+              .isNotEmpty,
+        );
       });
       await tester.pumpAndSettle();
 
@@ -324,9 +329,13 @@ void main() {
 
         await tester.runAsync(() async {
           await tester.tap(find.text(l10n.settings_modelDataDownload));
-          // Give the download time to reach the Downloading state and start
-          // awaiting the (empty, still-open) response stream.
-          await Future.delayed(const Duration(milliseconds: 300));
+          // Until the download awaits the (empty, still-open) response stream.
+          await pumpUntil(
+            tester,
+            () =>
+                chunkController.hasListener &&
+                find.text(l10n.common_cancelButton).evaluate().isNotEmpty,
+          );
         });
         await tester.pumpAndSettle();
 
@@ -340,7 +349,13 @@ void main() {
         await tester.runAsync(() async {
           await tester.tap(find.text(l10n.common_cancelButton));
           chunkController.add(List.filled(10, 0));
-          await Future.delayed(const Duration(milliseconds: 300));
+          await pumpUntil(
+            tester,
+            () => find
+                .text(l10n.settings_modelDataDownload)
+                .evaluate()
+                .isNotEmpty,
+          );
           await chunkController.close();
         });
         await tester.pumpAndSettle();
@@ -359,7 +374,10 @@ void main() {
 
       await tester.runAsync(() async {
         await tester.tap(find.text(l10n.settings_modelDataDownload));
-        await Future.delayed(const Duration(milliseconds: 300));
+        await pumpUntil(
+          tester,
+          () => find.text(l10n.settings_retryButton).evaluate().isNotEmpty,
+        );
       });
       await tester.pumpAndSettle();
 
