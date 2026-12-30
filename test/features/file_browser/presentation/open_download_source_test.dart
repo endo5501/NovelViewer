@@ -98,15 +98,20 @@ void main() {
         ],
         child: LocalizedMaterialApp(
           home: Scaffold(
-            body: ValueListenableBuilder(
-              valueListenable: shown,
-              builder: (_, isShown, _) =>
-                  isShown ? const FileBrowserPanel() : const SizedBox(),
+            // Where the app hosts the panel. A drawer covers what the page
+            // shows at its bottom, so a message has to be seen past it.
+            drawer: Drawer(
+              child: ValueListenableBuilder(
+                valueListenable: shown,
+                builder: (_, isShown, _) =>
+                    isShown ? const FileBrowserPanel() : const SizedBox(),
+              ),
             ),
           ),
         ),
       ),
     );
+    tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
     await tester.pumpAndSettle();
     return ProviderScope.containerOf(
       tester.element(find.byType(FileBrowserPanel)),
@@ -205,9 +210,15 @@ void main() {
       expect(container.read(currentDirectoryProvider), '/library/$_folder');
       expect(container.read(selectedFileProvider)?.path, _episode.path);
       expect(
-        find.text(_failure),
+        find.text(_failure).hitTestable(),
         outcome == '開けた' ? findsNothing : findsOneWidget,
       );
+      if (outcome == '開けた') return;
+
+      await tester.tap(find.text('閉じる'));
+      await tester.pumpAndSettle();
+      expect(find.text(_failure), findsNothing);
+      expect(find.byType(FileBrowserPanel), findsOneWidget);
     });
   }
 
@@ -225,6 +236,6 @@ void main() {
     answer.complete(false);
     await tester.pumpAndSettle();
 
-    expect(find.text(_failure), findsOneWidget);
+    expect(find.text(_failure).hitTestable(), findsOneWidget);
   });
 }
