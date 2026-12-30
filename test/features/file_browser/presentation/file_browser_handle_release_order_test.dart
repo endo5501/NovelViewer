@@ -462,6 +462,44 @@ void main() {
       expect(container.read(currentDirectoryProvider), novelPath);
       expect(container.read(selectedFileProvider)?.path, '$novelPath/0001.txt');
     });
+
+    testWidgets('its database stays open while read-aloud shuts down', (
+      tester,
+    ) async {
+      final log = <String>[];
+      final playback = _EndingPlaybackSession();
+      await pumpBrowsing(tester, log: log, playback: playback);
+
+      await chooseFromMenu(tester, '移動');
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle();
+      expect(log, isNot(contains('close:audio')));
+
+      playback.finish();
+      await tester.pumpAndSettle(const Duration(milliseconds: 20));
+      expect(log, contains('fileop:move'));
+      await tester.pump(const Duration(milliseconds: 50));
+    });
+
+    testWidgets('a move does not wait for read-aloud of another novel', (
+      tester,
+    ) async {
+      final log = <String>[];
+      await pumpBrowsing(tester, log: log, playback: _EndingPlaybackSession());
+      ProviderScope.containerOf(tester.element(find.byType(FileBrowserPanel)))
+          .read(selectedFileProvider.notifier)
+          .selectFile(
+            const FileEntry(name: '0001.txt', path: '/library/他/0001.txt'),
+          );
+      await tester.pumpAndSettle();
+
+      await chooseFromMenu(tester, '移動');
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 20));
+
+      expect(log, contains('fileop:move'));
+      await tester.pump(const Duration(milliseconds: 50));
+    });
   });
 
   testWidgets('rename closes all per-folder handles before renameDirectory', (
