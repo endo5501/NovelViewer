@@ -55,6 +55,25 @@ sizes_even() {
 sizes_even
 check "shard sizes differ by at most one file" $?
 
+# The slowest files are dealt first, so no two of them share a shard.
+slow="$(sed -n '/^SLOW_FILES="/,/"$/p' "$SHARD" | sed 's/^SLOW_FILES="//; s/"$//')"
+slow_apart() {
+  local i f n total=0
+  [ -n "$slow" ] || return 1
+  for i in 0 1 2 3; do
+    n=0
+    while IFS= read -r f; do
+      ( cd "$SCRIPT_DIR/.." && bash "$SHARD" "$i" 4 ) | grep -qxF "$f" && n=$((n + 1))
+    done <<<"$slow"
+    [ "$n" -le 1 ] || return 1
+    total=$((total + n))
+  done
+  # A listed file that was renamed or removed is in no shard.
+  [ "$total" -eq "$(printf '%s\n' "$slow" | wc -l)" ]
+}
+slow_apart
+check "the slow files of this repository exist and are in different shards" $?
+
 same_twice() {
   local a b
   a="$( cd "$tmp" && bash "$SHARD" 1 4 )" || return 1

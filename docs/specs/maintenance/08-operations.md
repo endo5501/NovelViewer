@@ -20,7 +20,7 @@ NovelViewer は Flutter stable を使用するマルチプラットフォーム�
 
 | ID | 操作 | 前提・入力 | 結果 | 状態 |
 |---|---|---|---|---|
-| A-08-01 | 🟢 VERIFIED CI検証 | 🟢 VERIFIED main pushまたはPR、Windows latest | 🟢 VERIFIED `flutter analyze` と、ファイル単位で4ジョブに分けた `flutter test`、結果をまとめる `test` ジョブ | 🟢 VERIFIED [REF: .github/workflows/test.yml:3-79] [REF: scripts/list_test_shard.sh:1-32] |
+| A-08-01 | 🟢 VERIFIED CI検証 | 🟢 VERIFIED main pushまたはPR、Windows latest | 🟢 VERIFIED `flutter analyze` と、ファイル単位で4ジョブに分けた `flutter test`、結果をまとめる `test` ジョブ | 🟢 VERIFIED [REF: .github/workflows/test.yml:3-79] [REF: scripts/list_test_shard.sh:1-44] |
 | A-08-02 | 🟢 VERIFIED release前処理 | 🟢 VERIFIED cleanなmain、増加する `X.Y.Z`、重複しないtag | 🟢 VERIFIED build番号+1、commit、tag、main/tag push | 🟢 VERIFIED [REF: scripts/release.sh:13-26] [REF: scripts/release.sh:28-75] [REF: scripts/release.sh:76-92] |
 | A-08-03 | 🟢 VERIFIED tag/version検査 | 🟢 VERIFIED tagとpubspecのversion（build metadata除外） | 🟢 VERIFIED 不一致ならbuild前に終了 | 🟢 VERIFIED [REF: scripts/verify_release_version.sh:13-46] [REF: .github/workflows/release.yml:29-32] |
 | A-08-04 | 🟢 VERIFIED Windows package作成 | 🟢 VERIFIED Vulkan SDK、Flutter、CMake生成DLL、Inno Setup | 🟢 VERIFIED portable ZIPとinstaller EXE | 🟢 VERIFIED [REF: .github/workflows/release.yml:34-85] [REF: .github/workflows/release.yml:145-173] |
