@@ -1,0 +1,362 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:novel_viewer/features/file_browser/data/file_system_service.dart';
+import 'package:novel_viewer/features/file_browser/presentation/file_browser_panel.dart';
+import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
+import 'package:novel_viewer/features/llm_summary/providers/llm_summary_providers.dart';
+import 'package:novel_viewer/features/novel_delete/data/novel_delete_service.dart';
+import 'package:novel_viewer/features/novel_delete/providers/novel_delete_providers.dart';
+import 'package:novel_viewer/features/novel_metadata_db/domain/novel_metadata.dart';
+import 'package:novel_viewer/features/novel_metadata_db/providers/novel_metadata_providers.dart';
+import 'package:novel_viewer/features/novel_reference/presentation/reference_sources_dialog.dart';
+import 'package:novel_viewer/features/novel_reference/providers/novel_reference_providers.dart';
+import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
+import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
+import 'package:path/path.dart' as p;
+
+import '../../../helpers/localized_material_app.dart';
+
+const _title = '異世界転生物語';
+const _episode = '0001.txt';
+
+NovelMetadata _novel(String folderName) => NovelMetadata(
+  siteType: folderName.split('_').first,
+  novelId: folderName.split('_').last,
+  title: _title,
+  url: 'https://example.com/$folderName',
+  folderName: folderName,
+  episodeCount: 3,
+  downloadedAt: DateTime(2024, 1, 1),
+);
+
+/// Moves nothing on disk; answers where the folder would have gone.
+class _FakeFileSystemService extends FileSystemService {
+  final moved = <({String from, String to})>[];
+
+  @override
+  Future<String> moveDirectory(String srcPath, String destParentPath) async {
+    moved.add((from: srcPath, to: destParentPath));
+    return p.join(destParentPath, p.basename(srcPath));
+  }
+
+  @override
+  Future<List<String>> listOrganizationalFolderTree(
+    String libraryPath,
+    Set<String> novelFolderNames,
+  ) async => ['/library/完結済み'];
+}
+
+class _RecordingNovelDeleteService extends Fake implements NovelDeleteService {
+  final deleted = <({String name, String path})>[];
+
+  @override
+  Future<void> delete(String folderName, String folderPath) async =>
+      deleted.add((name: folderName, path: folderPath));
+}
+
+void main() {
+  late _FakeFileSystemService fs;
+  late _RecordingNovelDeleteService deleteService;
+
+  setUp(() {
+    fs = _FakeFileSystemService();
+    deleteService = _RecordingNovelDeleteService();
+  });
+
+  Future<ProviderContainer> pumpPanel(
+    WidgetTester tester, {
+    required String currentDirectory,
+    String folderName = 'narou_n1234ab',
+    Future<List<NovelMetadata>>? novels,
+    bool llm = true,
+    bool tts = true,
+    TtsDriveAccess drive = TtsDriveAccess.signedIn,
+  }) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        // A fresh scope per call, so one test can compare two locations.
+        key: UniqueKey(),
+        overrides: [
+          libraryPathProvider.overrideWithValue('/library'),
+          allNovelsProvider.overrideWith(
+            (ref) => novels ?? [_novel(folderName)],
+          ),
+          currentDirectoryProvider.overrideWith(
+            () => CurrentDirectoryNotifier(currentDirectory),
+          ),
+          directoryContentsProvider.overrideWith((ref) async {
+            final dir = ref.watch(currentDirectoryProvider)!;
+            return DirectoryContents(
+              files: [FileEntry(name: _episode, path: '$dir/$_episode')],
+              subdirectories: [
+                if (dir == '/library')
+                  DirectoryEntry(
+                    name: folderName,
+                    path: '/library/$folderName',
+                    displayName: _title,
+                  ),
+              ],
+            );
+          }),
+          fileSystemServiceProvider.overrideWithValue(fs),
+          novelDeleteServiceProvider.overrideWith((ref) async => deleteService),
+          novelReferenceRelationsProvider.overrideWith((ref) async => const []),
+          llmSummarySupportedProvider.overrideWithValue(llm),
+          ttsSupportedProvider.overrideWithValue(tts),
+          ttsDriveAccessProvider.overrideWithValue(drive),
+        ],
+        child: const LocalizedMaterialApp(
+          home: Scaffold(body: FileBrowserPanel()),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    return ProviderScope.containerOf(
+      tester.element(find.byType(FileBrowserPanel)),
+    );
+  }
+
+  Finder menuButton() =>
+      find.byKey(const Key('file_browser_novel_menu_button'));
+
+  bool isEnabled(WidgetTester tester) =>
+      tester.widget<IconButton>(menuButton()).onPressed != null;
+
+  Future<void> openMenu(WidgetTester tester) async {
+    await tester.tap(menuButton());
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> choose(WidgetTester tester, String item) async {
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, item));
+    await tester.pumpAndSettle();
+  }
+
+  List<String> menuEntries(WidgetTester tester) => [
+    for (final item in tester.widgetList<PopupMenuItem<String>>(
+      find.byType(PopupMenuItem<String>),
+    ))
+      (item.child! as Text).data!,
+  ];
+
+  void openEpisode(ProviderContainer container, String folder) => container
+      .read(selectedFileProvider.notifier)
+      .selectFile(FileEntry(name: _episode, path: '$folder/$_episode'));
+
+  group('有効・無効', () {
+    testWidgets('小説フォルダでは、話を開いていなくても有効である', (tester) async {
+      final container = await pumpPanel(
+        tester,
+        currentDirectory: '/library/narou_n1234ab',
+      );
+
+      expect(container.read(selectedFileProvider), isNull);
+      expect(isEnabled(tester), isTrue);
+    });
+
+    testWidgets('小説フォルダ内のサブフォルダでも有効である', (tester) async {
+      await pumpPanel(tester, currentDirectory: '/library/narou_n1234ab/第二部');
+
+      expect(isEnabled(tester), isTrue);
+    });
+
+    testWidgets('ライブラリルートでは表示されたまま無効である', (tester) async {
+      await pumpPanel(tester, currentDirectory: '/library');
+
+      expect(isEnabled(tester), isFalse);
+    });
+
+    testWidgets('整理フォルダでは表示されたまま無効である', (tester) async {
+      await pumpPanel(tester, currentDirectory: '/library/完結済み');
+
+      expect(isEnabled(tester), isFalse);
+    });
+
+    testWidgets('小説一覧の読み込み中は無効で、読み込み後に有効になる', (tester) async {
+      final novels = Completer<List<NovelMetadata>>();
+      await pumpPanel(
+        tester,
+        currentDirectory: '/library/narou_n1234ab',
+        novels: novels.future,
+      );
+      expect(isEnabled(tester), isFalse);
+
+      novels.complete([_novel('narou_n1234ab')]);
+      await tester.pumpAndSettle();
+
+      expect(isEnabled(tester), isTrue);
+    });
+  });
+
+  group('メニューの項目', () {
+    const all = [
+      '更新',
+      'タイトル変更',
+      '参照元の設定...',
+      '読み上げ音声の一括生成',
+      '読み上げ音声の受け渡し',
+      '移動',
+      '削除',
+    ];
+
+    /// The entries of the tile's long-press menu and of the toolbar's menu.
+    Future<(List<String>, List<String>)> bothMenus(
+      WidgetTester tester, {
+      String folderName = 'narou_n1234ab',
+      bool llm = true,
+      bool tts = true,
+      TtsDriveAccess drive = TtsDriveAccess.signedIn,
+    }) async {
+      Future<void> pumpAt(String dir) => pumpPanel(
+        tester,
+        currentDirectory: dir,
+        folderName: folderName,
+        llm: llm,
+        tts: tts,
+        drive: drive,
+      );
+      await pumpAt('/library');
+      await tester.longPress(find.text(_title));
+      await tester.pumpAndSettle();
+      final fromTile = menuEntries(tester);
+
+      await pumpAt('/library/$folderName');
+      await openMenu(tester);
+      return (fromTile, menuEntries(tester));
+    }
+
+    testWidgets('タイルのメニューと項目・並びが同じである', (tester) async {
+      final (fromTile, fromToolbar) = await bothMenus(tester);
+
+      expect(fromToolbar, all);
+      expect(fromToolbar, fromTile);
+    });
+
+    testWidgets('使えない機能の項目は出ない', (tester) async {
+      final (fromTile, fromToolbar) = await bothMenus(
+        tester,
+        llm: false,
+        tts: false,
+        drive: TtsDriveAccess.hidden,
+      );
+
+      expect(fromToolbar, ['更新', 'タイトル変更', '移動', '削除']);
+      expect(fromToolbar, fromTile);
+    });
+
+    testWidgets('Web のコレクションでは音声の受け渡しが出ない', (tester) async {
+      final (fromTile, fromToolbar) = await bothMenus(
+        tester,
+        folderName: 'web_my_list',
+      );
+
+      expect(fromToolbar, [...all]..remove('読み上げ音声の受け渡し'));
+      expect(fromToolbar, fromTile);
+    });
+
+    testWidgets('サブフォルダにいるときは親の小説が対象になる', (tester) async {
+      await pumpPanel(tester, currentDirectory: '/library/narou_n1234ab/第二部');
+
+      await openMenu(tester);
+      await choose(tester, '削除');
+      expect(find.textContaining(_title), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, '削除'));
+      await tester.pumpAndSettle();
+
+      expect(deleteService.deleted, [
+        (name: 'narou_n1234ab', path: '/library/narou_n1234ab'),
+      ]);
+    });
+  });
+
+  group('現在地と開いている話', () {
+    testWidgets('メニューを選ばずに閉じても変わらない', (tester) async {
+      final container = await pumpPanel(
+        tester,
+        currentDirectory: '/library/narou_n1234ab',
+      );
+      openEpisode(container, '/library/narou_n1234ab');
+
+      await openMenu(tester);
+      expect(find.byType(PopupMenuItem<String>), findsWidgets);
+      await tester.tapAt(const Offset(5, 590));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PopupMenuItem<String>), findsNothing);
+      expect(
+        container.read(currentDirectoryProvider),
+        '/library/narou_n1234ab',
+      );
+      expect(
+        container.read(selectedFileProvider)?.path,
+        '/library/narou_n1234ab/$_episode',
+      );
+    });
+
+    testWidgets('参照元の設定から戻っても変わらない', (tester) async {
+      final container = await pumpPanel(
+        tester,
+        currentDirectory: '/library/narou_n1234ab',
+      );
+      openEpisode(container, '/library/narou_n1234ab');
+
+      await openMenu(tester);
+      await choose(tester, '参照元の設定...');
+      expect(find.byType(ReferenceSourcesDialog), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'キャンセル'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ReferenceSourcesDialog), findsNothing);
+      expect(
+        container.read(currentDirectoryProvider),
+        '/library/narou_n1234ab',
+      );
+      expect(
+        container.read(selectedFileProvider)?.path,
+        '/library/narou_n1234ab/$_episode',
+      );
+    });
+
+    testWidgets('移動すると両方が移動先に追従する', (tester) async {
+      final container = await pumpPanel(
+        tester,
+        currentDirectory: '/library/narou_n1234ab',
+      );
+      openEpisode(container, '/library/narou_n1234ab');
+
+      await openMenu(tester);
+      await choose(tester, '移動');
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle();
+
+      expect(fs.moved, [(from: '/library/narou_n1234ab', to: '/library/完結済み')]);
+      final movedTo = p.join('/library/完結済み', 'narou_n1234ab');
+      expect(container.read(currentDirectoryProvider), movedTo);
+      expect(
+        container.read(selectedFileProvider)?.path,
+        p.join(movedTo, _episode),
+      );
+    });
+
+    testWidgets('削除すると親フォルダに戻り、話が閉じる', (tester) async {
+      final container = await pumpPanel(
+        tester,
+        currentDirectory: '/library/完結済み/narou_n1234ab',
+      );
+      openEpisode(container, '/library/完結済み/narou_n1234ab');
+
+      await openMenu(tester);
+      await choose(tester, '削除');
+      await tester.tap(find.widgetWithText(TextButton, '削除'));
+      await tester.pumpAndSettle();
+
+      expect(deleteService.deleted, hasLength(1));
+      expect(container.read(currentDirectoryProvider), '/library/完結済み');
+      expect(container.read(selectedFileProvider), isNull);
+    });
+  });
+}
