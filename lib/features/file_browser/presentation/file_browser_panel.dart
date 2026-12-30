@@ -795,22 +795,26 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
           libraryPath: container.read(libraryPathProvider),
         ) ??
         p.dirname(path);
+    // Where leaving has put the browser so far: it can fail before it moves.
+    var leftAt = directory;
+
     Future<void> leave() async {
       if (!leavesDirectory && !leavesEpisode) return;
-      // The episode first, and the text viewer stops watching when it next
-      // builds: leaving the directory drops its handles, which a viewer still
-      // watching would open again.
+      // The episode first: leaving the directory drops its handles, and the
+      // text viewer, which stops watching when it next builds, would open
+      // them again. Closing the episode also stops its playback, whose
+      // shutdown still writes to the audio database. Playback of an episode
+      // elsewhere goes on. Without a session nothing has been played.
       if (leavesEpisode) {
         container.read(selectedFileProvider.notifier).clear();
         await WidgetsBinding.instance.endOfFrame;
+        if (container.read(ttsPlaybackSessionProvider.exists)) {
+          await container.read(ttsPlaybackSessionProvider).ended;
+        }
       }
       if (leavesDirectory) {
         container.read(currentDirectoryProvider.notifier).setDirectory(parent);
-      }
-      // Closing the episode stops its playback, whose shutdown still writes to
-      // the audio database. Without a session nothing has been played.
-      if (container.read(ttsPlaybackSessionProvider.exists)) {
-        await container.read(ttsPlaybackSessionProvider).ended;
+        leftAt = parent;
       }
       // The caller releases the handles of [path] itself.
       for (final folder in {
@@ -830,8 +834,7 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
       // Both or neither: an episode reopened beside a folder the reader has
       // since entered would act on that folder's novel.
       final undisturbed =
-          container.read(currentDirectoryProvider) ==
-              (leavesDirectory ? parent : directory) &&
+          container.read(currentDirectoryProvider) == leftAt &&
           container.read(selectedFileProvider)?.path ==
               (leavesEpisode ? null : episode?.path);
       if (!undisturbed) return;
