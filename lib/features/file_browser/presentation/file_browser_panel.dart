@@ -698,10 +698,10 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
   }
 
   Future<void> _openDownloadSource(BuildContext context, Uri source) async {
-    // Taken before the wait: the panel can go away meanwhile (a drawer
+    // Taken before the wait: the panel can go away meanwhile (the drawer
     // closes), and a failure must still be shown.
-    final messenger = ScaffoldMessenger.of(context);
-    final message = AppLocalizations.of(context)!.fileBrowser_openSourceFailed;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final l10n = AppLocalizations.of(context)!;
     var opened = false;
     try {
       opened = await ref.read(openInBrowserProvider)(source);
@@ -709,8 +709,20 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
     } catch (e, stack) {
       _log.warning('Failed to open the download source', e, stack);
     }
-    if (opened || !messenger.mounted) return;
-    messenger.showSnackBar(SnackBar(content: Text(message)));
+    if (opened || !navigator.mounted) return;
+    // Not a snack bar: the panel lives in a drawer, which would cover it.
+    await showDialog<void>(
+      context: navigator.context,
+      builder: (dialogContext) => AlertDialog(
+        content: Text(l10n.fileBrowser_openSourceFailed),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.common_closeButton),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showMoveDialog(BuildContext context, DirectoryEntry dir) async {

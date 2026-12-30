@@ -75,7 +75,7 @@ The download source entry SHALL be shown only for a registered novel that is not
 - **THEN** the menu has no "ダウンロード元を開く" entry
 
 ### Requirement: Failure to open the download source is reported
-When the browser cannot be opened, the system SHALL show a message saying so, in the application's display language.
+When the browser cannot be opened, the system SHALL show a message saying so, in the application's display language. The message SHALL NOT be covered by the file browser.
 
 #### Scenario: Browser cannot be opened
 - **WHEN** the user chooses "ダウンロード元を開く" and the operating system fails to open the URL
