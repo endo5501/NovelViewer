@@ -61,3 +61,7 @@ Opening or dismissing the menu from the "…" button SHALL NOT change the file b
 #### Scenario: Deleting the novel being browsed
 - **WHEN** the user chooses delete from the toolbar menu and confirms while one of the novel's episodes is open
 - **THEN** the novel is deleted, the file browser shows the folder that contained it, and the episode is closed
+
+#### Scenario: Deleting the novel fails
+- **WHEN** deleting the novel being browsed fails and its folder still exists
+- **THEN** an error is shown, and the file browser still shows the novel with the episode open
