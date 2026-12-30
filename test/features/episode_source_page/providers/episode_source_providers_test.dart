@@ -130,11 +130,9 @@ void main() {
   test('a broken record of another episode does not matter', () async {
     await saveEpisodes();
     final db = await openDatabase(dbFile().path);
-    await db.update(
-      'episode_cache',
-      {'downloaded_at': 'broken'},
-      where: 'episode_index = 1',
-    );
+    await db.update('episode_cache', {
+      'downloaded_at': 'broken',
+    }, where: 'episode_index = 1');
     await db.close();
     open(novelDir, '2_第2話.txt');
 

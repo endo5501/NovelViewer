@@ -346,6 +346,26 @@ void main() {
         expect(find.textContaining('前話「1_第1話.txt」'), findsOneWidget);
       });
 
+      testWidgets('a larger font that leaves more to read drops it', (
+        tester,
+      ) async {
+        final container = await pumpViewer(tester, mode);
+        await showPanel(tester);
+        container.read(fontSizeProvider.notifier).previewFontSize(32);
+        await tester.pumpAndSettle();
+        if (vertical) {
+          final parts = pageNumber(tester)!.split(' / ');
+          expect(parts[0], isNot(parts[1]), reason: 'sanity: more pages now');
+        } else {
+          expect(
+            scroll(tester).pixels,
+            lessThan(scroll(tester).maxScrollExtent),
+            reason: 'sanity: more to scroll now',
+          );
+        }
+        expect(message, findsNothing);
+      });
+
       testWidgets('it goes away when more episodes arrive', (tester) async {
         final container = await pumpViewer(
           tester,
@@ -424,4 +444,37 @@ void main() {
       });
     });
   }
+
+  testWidgets('one wheel tick from the end to the top drops it', (
+    tester,
+  ) async {
+    // Slightly taller than the viewport, so no update lands in between.
+    var lines = 1;
+    late ProviderContainer container;
+    do {
+      container = await pumpViewer(
+        tester,
+        TextDisplayMode.horizontal,
+        text: List.filled(lines++, '行').join('\n'),
+      );
+    } while (scroll(tester).maxScrollExtent == 0);
+    expect(scroll(tester).maxScrollExtent, lessThan(100));
+    expect(container.read(selectedFileProvider), _ep2);
+
+    scroll(tester).jumpTo(scroll(tester).maxScrollExtent);
+    await tester.pumpAndSettle();
+    final center = tester.getCenter(find.byType(TextViewerPanel));
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: center, scrollDelta: const Offset(0, 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(message, findsOneWidget);
+
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: center, scrollDelta: const Offset(0, -100)),
+    );
+    await tester.pumpAndSettle();
+    expect(scroll(tester).pixels, 0);
+    expect(message, findsNothing);
+  });
 }
