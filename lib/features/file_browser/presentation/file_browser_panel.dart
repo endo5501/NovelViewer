@@ -28,6 +28,7 @@ import 'package:novel_viewer/features/file_browser/presentation/rename_title_dia
 import 'package:novel_viewer/features/file_browser/presentation/new_folder_dialog.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
+import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
 import 'package:novel_viewer/features/tts_bulk_generation/presentation/bulk_generation_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/presentation/tts_drive_transfer_screen.dart';
 import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
@@ -694,7 +695,11 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
     if (destination == null) return;
     if (!context.mounted) return;
 
-    final currentDir = ref.read(currentDirectoryProvider);
+    // Not `ref`: the panel may go away while the folder moves (its drawer can
+    // be closed), and what was open must be reopened all the same.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final reopenAt = await _leaveFolder(container, dir.path);
+    var location = dir.path;
     try {
       // Release per-folder DB handles BEFORE moving so an open SQLite file
       // does not block the rename (Windows holds an exclusive lock). Awaiting
@@ -702,33 +707,103 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
       // would race the file operation.
       await releaseFolderDbHandles(
         dir.path,
-        read: ref.read,
-        invalidate: ref.invalidate,
+        read: container.read,
+        invalidate: container.invalidate,
       );
-      final newPath = await service.moveDirectory(dir.path, destination);
-      if (!context.mounted) return;
-      // Keep the browser pointed at the moved content if it was open.
-      final followed = followedCurrentDirectory(
-        currentDir: currentDir,
-        sourcePath: dir.path,
-        newSourcePath: newPath,
-      );
-      if (followed != null) {
-        ref.read(currentDirectoryProvider.notifier).setDirectory(followed);
+      location = await service.moveDirectory(dir.path, destination);
+    } on DirectoryOpException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_directoryOpMessage(context, e))),
+        );
       }
-      // The open episode follows too. Its path is what the app bar resolves
-      // the refresh target from, so a selection left at the old location would
+    } finally {
+      // Keep the browser pointed at the moved content if it was open. The
+      // open episode follows too. Its path is what the app bar resolves the
+      // refresh target from, so a selection left at the old location would
       // send the next update back there and duplicate the folder — the very
       // thing resolving the destination from the novel's physical parent
       // exists to prevent.
-      _followOpenEpisode(from: dir.path, to: newPath);
-      invalidateEpisodeListings(ref.invalidate);
-    } on DirectoryOpException catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(_directoryOpMessage(context, e))));
+      reopenAt(location);
+      invalidateEpisodeListings(container.invalidate);
     }
+  }
+
+  /// Takes the browser and the reader out of the folder at [path], which is
+  /// about to be moved or deleted, and waits until nothing there is in use.
+  ///
+  /// The listing and the open episode watch the databases in their folder.
+  /// Closing those under them only makes them open the files again, at the old
+  /// path: that locks the folder on Windows, and creating the database also
+  /// recreates a folder that has just gone.
+  ///
+  /// The returned function reopens what was open, given where the folder now
+  /// is. It leaves alone what the reader has opened in the meantime.
+  Future<void Function(String location)> _leaveFolder(
+    ProviderContainer container,
+    String path,
+  ) async {
+    bool holds(String? other) =>
+        other != null && (p.equals(path, other) || p.isWithin(path, other));
+
+    final directory = container.read(currentDirectoryProvider);
+    final episode = container.read(selectedFileProvider);
+    final leavesDirectory = holds(directory);
+    final leavesEpisode = holds(episode?.path);
+    if (!leavesDirectory && !leavesEpisode) return (_) {};
+
+    final parent =
+        getParentDirectory(
+          path,
+          libraryPath: container.read(libraryPathProvider),
+        ) ??
+        p.dirname(path);
+    // The episode first, and the text viewer stops watching when it next
+    // builds: leaving the directory drops its handles, which a viewer still
+    // watching would open again.
+    if (leavesEpisode) {
+      container.read(selectedFileProvider.notifier).clear();
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (leavesDirectory) {
+      container.read(currentDirectoryProvider.notifier).setDirectory(parent);
+    }
+    // Closing the episode stops its playback, whose shutdown still writes to
+    // the audio database. Without a session nothing has been played.
+    if (container.read(ttsPlaybackSessionProvider.exists)) {
+      await container.read(ttsPlaybackSessionProvider).ended;
+    }
+    // The caller releases the handles of [path] itself.
+    for (final folder in {
+      if (leavesDirectory) directory!,
+      if (leavesEpisode) p.dirname(episode!.path),
+    }) {
+      if (p.equals(folder, path)) continue;
+      await releaseFolderDbHandles(
+        folder,
+        read: container.read,
+        invalidate: container.invalidate,
+      );
+    }
+
+    return (location) {
+      String moved(String from) => followedCurrentDirectory(
+        currentDir: from,
+        sourcePath: path,
+        newSourcePath: location,
+      )!;
+      if (leavesDirectory &&
+          container.read(currentDirectoryProvider) == parent) {
+        container
+            .read(currentDirectoryProvider.notifier)
+            .setDirectory(moved(directory!));
+      }
+      if (leavesEpisode && container.read(selectedFileProvider) == null) {
+        container
+            .read(selectedFileProvider.notifier)
+            .rebase(FileEntry(name: episode!.name, path: moved(episode.path)));
+      }
+    };
   }
 
   void _showDeleteFolderConfirmation(BuildContext context, DirectoryEntry dir) {
@@ -896,31 +971,15 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
         ],
       ),
     ).then((confirmed) async {
-      if (confirmed != true) return;
+      if (confirmed != true || !context.mounted) return;
       try {
-        // Drop any active watcher bound to the folder being deleted before the
-        // delete flow closes its per-folder DB handles. Otherwise the watcher
-        // would immediately re-materialize (and re-open) the handle right
-        // after it is closed, re-locking the file on Windows.
-        //
-        // Two watchers can point into the target folder:
-        //  - the file browser, when the current directory is inside it;
-        //  - the text viewer / TtsControlsBar, via the selected file, which
-        //    drives ttsAudioStateProvider -> ttsAudioDatabaseProvider.
-        final currentDir = ref.read(currentDirectoryProvider);
-        if (currentDir != null &&
-            (p.equals(currentDir, dir.path) ||
-                p.isWithin(dir.path, currentDir))) {
-          final libraryPath = ref.read(libraryPathProvider);
-          final parent =
-              getParentDirectory(dir.path, libraryPath: libraryPath) ??
-              p.dirname(dir.path);
-          ref.read(currentDirectoryProvider.notifier).setDirectory(parent);
-        }
-        final selectedFile = ref.read(selectedFileProvider);
-        if (selectedFile != null && p.isWithin(dir.path, selectedFile.path)) {
-          ref.read(selectedFileProvider.notifier).clear();
-        }
+        // Before the delete flow closes the per-folder DB handles, or the
+        // listing and the text viewer would open them again right after. There
+        // is nothing to reopen afterwards.
+        await _leaveFolder(
+          ProviderScope.containerOf(context, listen: false),
+          dir.path,
+        );
         final deleteService = await ref.read(novelDeleteServiceProvider.future);
         await deleteService.delete(dir.name, dir.path);
         ref.invalidate(allNovelsProvider);

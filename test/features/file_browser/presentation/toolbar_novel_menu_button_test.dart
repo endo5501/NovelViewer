@@ -40,10 +40,7 @@ class _FakeFileSystemService extends FileSystemService {
   @override
   Future<String> moveDirectory(String srcPath, String destParentPath) async {
     if (failMove) {
-      throw DirectoryOpException(
-        DirectoryOpError.nameCollision,
-        'forced',
-      );
+      throw DirectoryOpException(DirectoryOpError.nameCollision, 'forced');
     }
     moved.add((from: srcPath, to: destParentPath));
     return p.join(destParentPath, p.basename(srcPath));

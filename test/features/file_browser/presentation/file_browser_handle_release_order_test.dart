@@ -403,6 +403,8 @@ void main() {
         playback.finish();
         await tester.pumpAndSettle(const Duration(milliseconds: 20));
         expect(log, contains(fileOp));
+        // Let the pretend move run to its end.
+        await tester.pump(const Duration(milliseconds: 50));
       });
     }
   });

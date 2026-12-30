@@ -21,7 +21,7 @@
 ## 4. 開いている小説の移動・削除（実装中に判明した問題）
 
 - [x] 4.1 `file_browser_handle_release_order_test.dart` に、開いている小説の移動が終わるまで移動元の DB を開き直さないこと、サブフォルダの DB も先に閉じること、読み上げの終了を待つこと（移動・削除）のテストを書く。`toolbar_novel_menu_button_test.dart` に、移動に失敗したら現在地と話が元に戻ることのテストを書く。失敗を確認してコミットする
-- [ ] 4.2 移動と削除を、design.md の決定5の手順に改める。4.1 のテストと `test/features/file_browser` の既存テストが通ることを確認する
+- [x] 4.2 移動と削除を、design.md の決定5の手順に改める。4.1 のテストと `test/features/file_browser` の既存テストが通ることを確認する
 
 ## 5. 最終確認
 
