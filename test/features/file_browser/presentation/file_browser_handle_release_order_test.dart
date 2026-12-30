@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,15 +8,22 @@ import 'package:novel_viewer/features/episode_cache/data/episode_cache_database.
 import 'package:novel_viewer/features/file_browser/data/file_system_service.dart';
 import 'package:novel_viewer/features/file_browser/presentation/file_browser_panel.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
+import 'package:novel_viewer/features/novel_delete/data/novel_delete_service.dart';
+import 'package:novel_viewer/features/novel_delete/providers/novel_delete_providers.dart';
 import 'package:novel_viewer/features/novel_metadata_db/domain/novel_metadata.dart';
 import 'package:novel_viewer/features/novel_metadata_db/providers/novel_metadata_providers.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_dictionary_database.dart';
+import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
+import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
+import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
+import 'package:novel_viewer/shared/database/folder_db_key.dart';
 import 'package:novel_viewer/shared/database/per_folder_db_registry.dart';
 import 'package:novel_viewer/shared/database/per_folder_db_registry_provider.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' show Database;
 
 class _TestCurrentDirectoryNotifier extends CurrentDirectoryNotifier {
   final String? _initialValue;
@@ -47,6 +56,18 @@ class _FakeTtsAudioDatabase extends TtsAudioDatabase {
   }
 }
 
+/// Logs every use of the database, and fails it: only when it is touched
+/// matters here, not what it holds.
+class _OpenLoggingTtsAudioDatabase extends _FakeTtsAudioDatabase {
+  _OpenLoggingTtsAudioDatabase(super.log, this.folder);
+  final String folder;
+  @override
+  Future<Database> get database async {
+    log.add('open:$folder');
+    throw StateError('not a real database');
+  }
+}
+
 class _FakeTtsDictionaryDatabase extends TtsDictionaryDatabase {
   _FakeTtsDictionaryDatabase(this.log) : super('unused');
   final List<String> log;
@@ -65,6 +86,8 @@ class _RecordingFileSystemService extends FileSystemService {
   @override
   Future<String> moveDirectory(String srcPath, String destParentPath) async {
     log.add('fileop:move');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    log.add('fileop:moved');
     return p.join(destParentPath, p.basename(srcPath));
   }
 
@@ -87,6 +110,22 @@ class _RecordingFileSystemService extends FileSystemService {
     String libraryPath,
     Set<String> novelFolderNames,
   ) async => orgFolderTree;
+}
+
+class _LoggingNovelDeleteService extends Fake implements NovelDeleteService {
+  _LoggingNovelDeleteService(this.log);
+  final List<String> log;
+  @override
+  Future<void> delete(String folderName, String folderPath) async =>
+      log.add('fileop:delete');
+}
+
+/// A playback that has been stopped but is not over until [finish].
+class _EndingPlaybackSession extends Fake implements TtsPlaybackSession {
+  final _ended = Completer<void>();
+  void finish() => _ended.complete();
+  @override
+  Future<void> get ended => _ended.future;
 }
 
 /// A registry whose handles are the recording fakes, pre-opened for
@@ -210,6 +249,162 @@ void main() {
     await tester.pumpAndSettle();
 
     _expectClosesBeforeFileOp(log, 'fileop:move');
+  });
+
+  group('the novel being browsed, with its episode open', () {
+    const novelPath = '/library/narou_n1';
+
+    /// The panel inside [folder] with that folder's episode open. The listing
+    /// and the episode watch the folder's database, as they do in the app, so
+    /// releasing it under them would make them open it again: a lock on
+    /// Windows, and a folder recreated at the old path elsewhere.
+    Future<void> pumpBrowsing(
+      WidgetTester tester, {
+      required List<String> log,
+      String folder = novelPath,
+      TtsPlaybackSession? playback,
+    }) async {
+      final fs = _RecordingFileSystemService(log)
+        ..orgFolderTree = ['/library/完結済み'];
+      final registry = PerFolderDbRegistry(
+        audioFactory: (folder) => _OpenLoggingTtsAudioDatabase(log, folder),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentDirectoryProvider.overrideWith(
+              () => _TestCurrentDirectoryNotifier(folder),
+            ),
+            libraryPathProvider.overrideWithValue('/library'),
+            allNovelsProvider.overrideWith(
+              (ref) => [_novel('narou_n1', 'テスト小説')],
+            ),
+            fileSystemServiceProvider.overrideWithValue(fs),
+            novelDeleteServiceProvider.overrideWith(
+              (ref) async => _LoggingNovelDeleteService(log),
+            ),
+            if (playback != null)
+              ttsPlaybackSessionProvider.overrideWithValue(playback),
+            // As the real listing does for a folder with a tts_audio.db.
+            directoryContentsProvider.overrideWith((ref) async {
+              final dir = ref.watch(currentDirectoryProvider)!;
+              if (p.split(dir).contains('narou_n1')) {
+                final db = ref.watch(
+                  ttsAudioDatabaseProvider(folderDbKey(dir)),
+                );
+                try {
+                  await db.database;
+                } on StateError {
+                  // Listed without statuses.
+                }
+              }
+              return DirectoryContents(
+                files: [FileEntry(name: '0001.txt', path: '$dir/0001.txt')],
+                subdirectories: const [],
+              );
+            }),
+            perFolderDbRegistryProvider.overrideWithValue(registry),
+          ],
+          child: MaterialApp(
+            locale: const Locale('ja'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  const Expanded(child: FileBrowserPanel()),
+                  // As the text viewer does for the open episode.
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final selected = ref.watch(selectedFileProvider);
+                      if (selected != null) {
+                        ref.watch(ttsAudioStateProvider(selected.path));
+                      }
+                      if (playback != null) {
+                        ref.watch(ttsPlaybackSessionProvider);
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      ProviderScope.containerOf(tester.element(find.byType(FileBrowserPanel)))
+          .read(selectedFileProvider.notifier)
+          .selectFile(FileEntry(name: '0001.txt', path: '$folder/0001.txt'));
+      await tester.pumpAndSettle();
+      expect(log, contains('open:$folder'));
+    }
+
+    Future<void> chooseFromMenu(WidgetTester tester, String item) async {
+      await tester.tap(find.byKey(const Key('file_browser_novel_menu_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a move does not reopen its database until it has moved', (
+      tester,
+    ) async {
+      final log = <String>[];
+      await pumpBrowsing(tester, log: log);
+
+      await chooseFromMenu(tester, '移動');
+      log.clear();
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 20));
+
+      expect(log, contains('fileop:moved'));
+      expect(log, isNot(contains('open:$novelPath')), reason: '$log');
+    });
+
+    testWidgets('a move closes the subfolder being browsed first', (
+      tester,
+    ) async {
+      const subfolder = '$novelPath/part2';
+      final log = <String>[];
+      await pumpBrowsing(tester, log: log, folder: subfolder);
+
+      await chooseFromMenu(tester, '移動');
+      log.clear();
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 20));
+
+      expect(log, contains('fileop:moved'));
+      expect(log, isNot(contains('open:$subfolder')), reason: '$log');
+      expect(log.indexOf('close:audio'), isNonNegative, reason: '$log');
+      expect(
+        log.indexOf('close:audio'),
+        lessThan(log.indexOf('fileop:move')),
+        reason: '$log',
+      );
+    });
+
+    for (final (item, confirm, fileOp) in [
+      ('移動', find.text('完結済み'), 'fileop:move'),
+      ('削除', find.widgetWithText(TextButton, '削除'), 'fileop:delete'),
+    ]) {
+      testWidgets('$item waits for read-aloud to finish shutting down', (
+        tester,
+      ) async {
+        // Its shutdown still writes to the folder's database.
+        final log = <String>[];
+        final playback = _EndingPlaybackSession();
+        await pumpBrowsing(tester, log: log, playback: playback);
+
+        await chooseFromMenu(tester, item);
+        await tester.tap(confirm);
+        await tester.pumpAndSettle(const Duration(milliseconds: 20));
+        expect(log, isNot(contains(fileOp)));
+
+        playback.finish();
+        await tester.pumpAndSettle(const Duration(milliseconds: 20));
+        expect(log, contains(fileOp));
+      });
+    }
   });
 
   testWidgets('rename closes all per-folder handles before renameDirectory', (

@@ -54,6 +54,10 @@ Opening or dismissing the menu from the "…" button SHALL NOT change the file b
 - **WHEN** the user moves the novel from the toolbar menu while one of its episodes is open
 - **THEN** the file browser shows the novel at its new location and the episode remains open
 
+#### Scenario: Moving the novel fails
+- **WHEN** the move of the novel being browsed is refused or fails while one of its episodes is open
+- **THEN** an error is shown, and the file browser still shows the novel at its original location with the episode open
+
 #### Scenario: Deleting the novel being browsed
 - **WHEN** the user chooses delete from the toolbar menu and confirms while one of the novel's episodes is open
 - **THEN** the novel is deleted, the file browser shows the folder that contained it, and the episode is closed

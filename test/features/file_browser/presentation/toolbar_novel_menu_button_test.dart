@@ -35,9 +35,16 @@ NovelMetadata _novel(String folderName) => NovelMetadata(
 /// Moves nothing on disk; answers where the folder would have gone.
 class _FakeFileSystemService extends FileSystemService {
   final moved = <({String from, String to})>[];
+  bool failMove = false;
 
   @override
   Future<String> moveDirectory(String srcPath, String destParentPath) async {
+    if (failMove) {
+      throw DirectoryOpException(
+        DirectoryOpError.nameCollision,
+        'forced',
+      );
+    }
     moved.add((from: srcPath, to: destParentPath));
     return p.join(destParentPath, p.basename(srcPath));
   }
@@ -339,6 +346,30 @@ void main() {
       expect(
         container.read(selectedFileProvider)?.path,
         p.join(movedTo, _episode),
+      );
+    });
+
+    testWidgets('移動に失敗すると元の場所のままで、話も開いている', (tester) async {
+      fs.failMove = true;
+      final container = await pumpPanel(
+        tester,
+        currentDirectory: '/library/narou_n1234ab/第二部',
+      );
+      openEpisode(container, '/library/narou_n1234ab/第二部');
+
+      await openMenu(tester);
+      await choose(tester, '移動');
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        container.read(currentDirectoryProvider),
+        '/library/narou_n1234ab/第二部',
+      );
+      expect(
+        container.read(selectedFileProvider)?.path,
+        '/library/narou_n1234ab/第二部/$_episode',
       );
     });
 
