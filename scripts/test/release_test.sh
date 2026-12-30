@@ -61,7 +61,9 @@ assert_untouched_failure "no argument" "$r" "1.1.0+3"
 # Dirty the tracked pubspec by changing a different line; the version: line
 # itself stays 1.1.0+3, so that is what "pubspec unchanged" should observe.
 r="$work/dirty"; make_repo "$r" "1.1.0+3"
-sed -i 's/^name: .*/name: dirtied/' "$r/pubspec.yaml"
+# Not "sed -i": BSD sed (macOS) and GNU sed take its suffix differently.
+sed 's/^name: .*/name: dirtied/' "$r/pubspec.yaml" >"$r/pubspec.tmp"
+mv "$r/pubspec.tmp" "$r/pubspec.yaml"
 assert_untouched_failure "dirty working tree" "$r" "1.1.0+3" "1.2.0"
 
 r="$work/branch"; make_repo "$r" "1.1.0+3"; git -C "$r" checkout -q -b feature
