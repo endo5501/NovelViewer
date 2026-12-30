@@ -26,6 +26,10 @@ import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' show Database;
 
+/// [path] with forward slashes, so that one expectation holds on Windows too:
+/// the app joins paths with the platform's separator.
+String _slashed(String path) => path.replaceAll(r'\', '/');
+
 class _TestCurrentDirectoryNotifier extends CurrentDirectoryNotifier {
   final String? _initialValue;
   _TestCurrentDirectoryNotifier(this._initialValue);
@@ -64,7 +68,7 @@ class _OpenLoggingTtsAudioDatabase extends _FakeTtsAudioDatabase {
   final String folder;
   @override
   Future<Database> get database async {
-    log.add('open:$folder');
+    log.add('open:${_slashed(folder)}');
     throw StateError('not a real database');
   }
 }
@@ -459,8 +463,11 @@ void main() {
 
       expect(log, isNot(contains('fileop:move')));
       expect(find.byType(SnackBar), findsOneWidget);
-      expect(container.read(currentDirectoryProvider), novelPath);
-      expect(container.read(selectedFileProvider)?.path, '$novelPath/0001.txt');
+      expect(_slashed(container.read(currentDirectoryProvider)!), novelPath);
+      expect(
+        _slashed(container.read(selectedFileProvider)!.path),
+        '$novelPath/0001.txt',
+      );
     });
 
     testWidgets('its database stays open while read-aloud shuts down', (

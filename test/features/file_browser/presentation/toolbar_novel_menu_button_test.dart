@@ -31,6 +31,10 @@ import '../../../helpers/localized_material_app.dart';
 const _title = '異世界転生物語';
 const _episode = '0001.txt';
 
+/// [path] with forward slashes, so that one expectation holds on Windows too:
+/// the app joins paths with the platform's separator.
+String _slashed(String path) => path.replaceAll(r'\', '/');
+
 NovelMetadata _novel(String folderName) => NovelMetadata(
   siteType: folderName.split('_').first,
   novelId: folderName.split('_').last,
@@ -55,7 +59,7 @@ class _FakeFileSystemService extends FileSystemService {
     if (failMove) {
       throw DirectoryOpException(DirectoryOpError.nameCollision, 'forced');
     }
-    moved.add((from: srcPath, to: destParentPath));
+    moved.add((from: _slashed(srcPath), to: _slashed(destParentPath)));
     return p.join(destParentPath, p.basename(srcPath));
   }
 
@@ -76,7 +80,7 @@ class _RecordingDownloadNotifier extends DownloadNotifier {
   Future<void> refreshNovel(
     String folderName, {
     required String parentPath,
-  }) async => refreshed.add((name: folderName, parent: parentPath));
+  }) async => refreshed.add((name: folderName, parent: _slashed(parentPath)));
 }
 
 class _EmptyBulkGenerator extends Fake implements BulkGenerator {
@@ -102,7 +106,7 @@ class _RecordingNovelDeleteService extends Fake implements NovelDeleteService {
   @override
   Future<void> delete(String folderName, String folderPath) async {
     if (fail) throw const FileSystemException('in use');
-    deleted.add((name: folderName, path: folderPath));
+    deleted.add((name: folderName, path: _slashed(folderPath)));
   }
 }
 
@@ -167,14 +171,14 @@ void main() {
           bulkGeneratorFactoryProvider.overrideWithValue(({
             required folderPath,
           }) {
-            bulkOpened.add(folderPath);
+            bulkOpened.add(_slashed(folderPath));
             return _EmptyBulkGenerator();
           }),
           ttsDriveServiceFactoryProvider.overrideWithValue(({
             required folderPath,
             required title,
           }) async {
-            driveOpened.add(folderPath);
+            driveOpened.add(_slashed(folderPath));
             return _EmptyDriveTransfers();
           }),
         ],
@@ -358,11 +362,11 @@ void main() {
 
       expect(find.byType(PopupMenuItem<String>), findsNothing);
       expect(
-        container.read(currentDirectoryProvider),
+        _slashed(container.read(currentDirectoryProvider)!),
         '/library/narou_n1234ab',
       );
       expect(
-        container.read(selectedFileProvider)?.path,
+        _slashed(container.read(selectedFileProvider)!.path),
         '/library/narou_n1234ab/$_episode',
       );
     });
@@ -382,11 +386,11 @@ void main() {
 
       expect(find.byType(ReferenceSourcesDialog), findsNothing);
       expect(
-        container.read(currentDirectoryProvider),
+        _slashed(container.read(currentDirectoryProvider)!),
         '/library/narou_n1234ab',
       );
       expect(
-        container.read(selectedFileProvider)?.path,
+        _slashed(container.read(selectedFileProvider)!.path),
         '/library/narou_n1234ab/$_episode',
       );
     });
@@ -411,11 +415,11 @@ void main() {
 
         expect(find.byType(view), findsNothing);
         expect(
-          container.read(currentDirectoryProvider),
+          _slashed(container.read(currentDirectoryProvider)!),
           '/library/narou_n1234ab',
         );
         expect(
-          container.read(selectedFileProvider)?.path,
+          _slashed(container.read(selectedFileProvider)!.path),
           '/library/narou_n1234ab/$_episode',
         );
       });
@@ -449,11 +453,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(fs.moved, [(from: '/library/narou_n1234ab', to: '/library/完結済み')]);
-      final movedTo = p.join('/library/完結済み', 'narou_n1234ab');
-      expect(container.read(currentDirectoryProvider), movedTo);
+      const movedTo = '/library/完結済み/narou_n1234ab';
+      expect(_slashed(container.read(currentDirectoryProvider)!), movedTo);
       expect(
-        container.read(selectedFileProvider)?.path,
-        p.join(movedTo, _episode),
+        _slashed(container.read(selectedFileProvider)!.path),
+        '$movedTo/$_episode',
       );
     });
 
@@ -477,7 +481,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(fs.moved, hasLength(1));
-      expect(container.read(currentDirectoryProvider), '/library/読書中');
+      expect(
+        _slashed(container.read(currentDirectoryProvider)!),
+        '/library/読書中',
+      );
       expect(container.read(selectedFileProvider), isNull);
     });
 
@@ -496,18 +503,21 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(_title), warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(container.read(currentDirectoryProvider), '/library');
+      expect(_slashed(container.read(currentDirectoryProvider)!), '/library');
 
       gate.complete();
       await tester.pumpAndSettle();
       expect(
-        container.read(currentDirectoryProvider),
-        p.join('/library/完結済み', 'narou_n1234ab'),
+        _slashed(container.read(currentDirectoryProvider)!),
+        '/library/完結済み/narou_n1234ab',
       );
       // And accepted again afterwards.
       await tester.tap(find.byIcon(Icons.arrow_upward));
       await tester.pumpAndSettle();
-      expect(container.read(currentDirectoryProvider), '/library/完結済み');
+      expect(
+        _slashed(container.read(currentDirectoryProvider)!),
+        '/library/完結済み',
+      );
     });
 
     testWidgets('削除に失敗して小説が残っていれば、元の場所で話を開き直す', (tester) async {
@@ -548,11 +558,11 @@ void main() {
 
       expect(find.byType(SnackBar), findsOneWidget);
       expect(
-        container.read(currentDirectoryProvider),
+        _slashed(container.read(currentDirectoryProvider)!),
         '/library/narou_n1234ab/第二部',
       );
       expect(
-        container.read(selectedFileProvider)?.path,
+        _slashed(container.read(selectedFileProvider)!.path),
         '/library/narou_n1234ab/第二部/$_episode',
       );
     });
@@ -570,7 +580,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(deleteService.deleted, hasLength(1));
-      expect(container.read(currentDirectoryProvider), '/library/完結済み');
+      expect(
+        _slashed(container.read(currentDirectoryProvider)!),
+        '/library/完結済み',
+      );
       expect(container.read(selectedFileProvider), isNull);
     });
   });
