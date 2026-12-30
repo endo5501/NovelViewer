@@ -65,3 +65,18 @@ Opening or dismissing the menu from the "…" button SHALL NOT change the file b
 #### Scenario: Deleting the novel fails
 - **WHEN** deleting the novel being browsed fails and its folder still exists
 - **THEN** an error is shown, and the file browser still shows the novel with the episode open
+
+### Requirement: A novel is out of use while it is moved or deleted
+Before moving or deleting a novel, the system SHALL close its open episode and wait for that episode's read-aloud to end. Read-aloud of an episode outside the novel SHALL continue and SHALL NOT delay the operation. Until the operation finishes, the system SHALL NOT accept other input.
+
+#### Scenario: The novel is being read aloud
+- **WHEN** the user moves or deletes a novel while one of its episodes is being read aloud
+- **THEN** read-aloud stops, and the move or delete begins only after it has ended
+
+#### Scenario: Another novel is being read aloud
+- **WHEN** the user moves or deletes a novel while an episode outside it is being read aloud
+- **THEN** the operation proceeds without waiting, and read-aloud continues
+
+#### Scenario: Tapping the listing during a move
+- **WHEN** the user taps a folder in the listing before the move has finished
+- **THEN** the folder is not entered, and the listing accepts input again once the move has finished

@@ -11,6 +11,7 @@
 - ライブラリルートや整理フォルダなど、対象の小説が無い場所ではボタンを無効表示にする。
 - メニューの項目・並び・表示条件・動作は、右クリック・長押しで開いた場合と同一とする（移動・削除も含む）。
 - メニューを開いても、ファイルブラウザの現在地と開いている話は変わらない。
+- 小説を開いたまま移動・削除できるようにする。実行前にその小説の話を閉じ、その読み上げの終了を待つ。実行中は操作を受け付けない。移動後は移動先で、失敗時は元の場所で、一覧と話を開き直す。右クリック・長押しから始めた場合も同じ手順になる。
 - 既存の入口（右クリック・長押し、AppBar の更新ボタン）は変えない。
 
 対象外:
@@ -27,7 +28,7 @@
 
 ### Modified Capabilities
 
-- `file-browser`: いま開いている小説のメニューをツールバーから開く要件を追加する。
+- `file-browser`: いま開いている小説のメニューをツールバーから開く要件と、小説の移動・削除のあいだの動作の要件を追加する。
 - `novel-refresh`: 更新を開始できる入口に、ツールバーの「…」メニューを加える。
 - `download-entry-points`: 「右クリックの更新は、今読んでいない小説を更新する唯一の手段」という記述を、入口が増えることに合わせて改める。
 - `novel-reference-sources-ui`: 「参照元の設定...」を表示するメニューに、ツールバーの「…」から開いたものを含める。
@@ -36,8 +37,8 @@
 
 ## Impact
 
-- コード: `lib/features/file_browser/presentation/file_browser_panel.dart`（ツールバー、メニューの表示）
+- コード: `lib/features/file_browser/presentation/file_browser_panel.dart`（ツールバー、メニューの表示、移動・削除の手順）、`lib/features/tts/providers/tts_playback_session.dart`（読み上げの終了を待つ手段の公開）
 - 文字列: `lib/l10n/app_{en,ja,zh}.arb` にツールチップを1件追加
-- テスト: `test/features/file_browser/presentation/` にツールバーのメニューのテストを追加
+- テスト: `test/features/file_browser/presentation/` にツールバーのメニューと、開いている小説の移動・削除のテストを追加
 - 文書: `README.md`、`docs/ios.md`、`docs/progress-sync.md` の入口の説明
 - DB・依存パッケージ・ネイティブコードへの影響は無い
