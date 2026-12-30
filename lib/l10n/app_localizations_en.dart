@@ -363,6 +363,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fileBrowser_refreshMenuItem => 'Refresh';
 
   @override
+  String get fileBrowser_openSourceMenuItem => 'Open download source';
+
+  @override
+  String get fileBrowser_openSourceFailed =>
+      'Could not open the download source';
+
+  @override
   String get fileBrowser_renameMenuItem => 'Rename';
 
   @override

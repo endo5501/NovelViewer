@@ -353,6 +353,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileBrowser_refreshMenuItem => '刷新';
 
   @override
+  String get fileBrowser_openSourceMenuItem => '打开下载来源';
+
+  @override
+  String get fileBrowser_openSourceFailed => '无法打开下载来源';
+
+  @override
   String get fileBrowser_renameMenuItem => '重命名';
 
   @override

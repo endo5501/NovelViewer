@@ -727,6 +727,18 @@ abstract class AppLocalizations {
   /// **'更新'**
   String get fileBrowser_refreshMenuItem;
 
+  /// No description provided for @fileBrowser_openSourceMenuItem.
+  ///
+  /// In ja, this message translates to:
+  /// **'ダウンロード元を開く'**
+  String get fileBrowser_openSourceMenuItem;
+
+  /// No description provided for @fileBrowser_openSourceFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'ダウンロード元を開けませんでした'**
+  String get fileBrowser_openSourceFailed;
+
   /// No description provided for @fileBrowser_renameMenuItem.
   ///
   /// In ja, this message translates to:

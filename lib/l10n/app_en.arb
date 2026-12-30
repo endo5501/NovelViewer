@@ -114,6 +114,8 @@
   "fileBrowser_goToParentFolder": "Go to parent folder",
   "fileBrowser_noFilesFound": "No text files found",
   "fileBrowser_refreshMenuItem": "Refresh",
+  "fileBrowser_openSourceMenuItem": "Open download source",
+  "fileBrowser_openSourceFailed": "Could not open the download source",
   "fileBrowser_renameMenuItem": "Rename",
   "fileBrowser_deleteMenuItem": "Delete",
   "fileBrowser_moveMenuItem": "Move",
