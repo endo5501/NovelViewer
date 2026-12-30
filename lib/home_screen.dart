@@ -10,6 +10,8 @@ import 'package:novel_viewer/app/selected_file_progress_title_provider.dart';
 import 'package:novel_viewer/features/app_update/presentation/update_badge.dart';
 import 'package:novel_viewer/features/bookmark/presentation/left_column_panel.dart';
 import 'package:novel_viewer/features/bookmark/providers/bookmark_providers.dart';
+import 'package:novel_viewer/features/episode_source_page/presentation/open_episode_source.dart';
+import 'package:novel_viewer/features/episode_source_page/providers/episode_source_providers.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/keyboard_shortcuts/data/focus_utils.dart';
 import 'package:novel_viewer/features/keyboard_shortcuts/data/shortcut_action.dart';
@@ -375,6 +377,67 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     invalidateEpisodeListings(ref.invalidate);
   }
 
+  Widget _buildNewCollectionButton() => IconButton(
+    key: const Key('new_collection_button'),
+    icon: const Icon(Icons.create_new_folder_outlined),
+    onPressed: _showCreateCollectionDialog,
+    tooltip: AppLocalizations.of(context)!.fileBrowser_newCollection,
+  );
+
+  /// Opens the page of the episode being read on the site it came from.
+  /// Disabled rather than absent when there is none, so that the row does not
+  /// shift from one novel to the next.
+  Widget _buildEpisodeSourceButton() {
+    final l10n = AppLocalizations.of(context)!;
+    final source = ref.watch(episodeSourceWorkUriProvider);
+    return IconButton(
+      key: const Key('episode_source_button'),
+      icon: const Icon(Icons.open_in_new),
+      onPressed: source == null ? null : () => openEpisodeSource(context, ref),
+      tooltip: source == null
+          ? l10n.episodeSource_open
+          : '${l10n.episodeSource_open} (${source.host})',
+    );
+  }
+
+  /// What the narrow layout has no room for as buttons: a phone's app bar
+  /// would leave nothing of the title.
+  Widget _buildMoreMenu() {
+    final l10n = AppLocalizations.of(context)!;
+    final source = ref.watch(episodeSourceWorkUriProvider);
+    return PopupMenuButton<VoidCallback>(
+      key: const Key('appbar_more_button'),
+      tooltip: l10n.homeScreen_moreTooltip,
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          key: const Key('episode_source_button'),
+          enabled: source != null,
+          value: () => openEpisodeSource(context, ref),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.episodeSource_open),
+              if (source != null)
+                Text(
+                  source.host,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          key: const Key('new_collection_button'),
+          value: _showCreateCollectionDialog,
+          child: Text(l10n.fileBrowser_newCollection),
+        ),
+      ],
+    );
+  }
+
   Widget _buildBookmarkButton() {
     final folderPath = ref.watch(currentNovelFolderPathProvider).value;
     final selectedFile = ref.watch(selectedFileProvider);
@@ -577,6 +640,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       children: [
                         const UpdateBadge(),
                         _buildBookmarkButton(),
+                        if (!isNarrow) _buildEpisodeSourceButton(),
                         // In the narrow layout the right pane is the search
                         // results drawer, which the search button opens; a
                         // second button for the same drawer, labelled as showing
@@ -600,14 +664,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     context,
                                   )!.homeScreen_showRightColumnTooltip,
                           ),
-                        IconButton(
-                          key: const Key('new_collection_button'),
-                          icon: const Icon(Icons.create_new_folder_outlined),
-                          onPressed: _showCreateCollectionDialog,
-                          tooltip: AppLocalizations.of(
-                            context,
-                          )!.fileBrowser_newCollection,
-                        ),
+                        if (!isNarrow) _buildNewCollectionButton(),
                         // Always present: a tablet without a keyboard has no
                         // Ctrl/Cmd+F, so the shortcut cannot be the only way to
                         // reach search.
@@ -624,6 +681,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           icon: const Icon(Icons.settings),
                           onPressed: () => SettingsDialog.show(context),
                         ),
+                        if (isNarrow) _buildMoreMenu(),
                       ],
                     ),
                   ),
