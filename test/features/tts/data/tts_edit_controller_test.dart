@@ -347,13 +347,6 @@ Uint8List _makeWavBytes() {
   );
 }
 
-Future<void> _waitUntil(bool Function() condition) async {
-  for (var i = 0; i < 500 && !condition(); i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 2));
-  }
-  expect(condition(), isTrue, reason: 'timed out waiting for the condition');
-}
-
 void main() {
   late Directory tempDir;
   late TtsAudioDatabase database;
@@ -3883,7 +3876,7 @@ void main() {
             resolveRefWavPath: null,
           )
           .then((_) => ended = true);
-      await _waitUntil(() => worker.spoken.isNotEmpty);
+      await waitUntil(() => worker.spoken.isNotEmpty);
 
       final cancelling = controller.cancel();
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -3944,9 +3937,9 @@ void main() {
 
       /// Answers the first synthesis and leaves the second one pending.
       Future<void> finishFirstSentence(FakeTtsIsolate isolate) async {
-        await _waitUntil(() => isolate.synthesizeRequests.length == 1);
+        await waitUntil(() => isolate.synthesizeRequests.length == 1);
         isolate.completeSynthesis();
-        await _waitUntil(() => isolate.synthesizeRequests.length == 2);
+        await waitUntil(() => isolate.synthesizeRequests.length == 2);
       }
 
       test('generating every sentence completes the episode', () async {

@@ -144,9 +144,23 @@ class ScriptedTtsIsolate implements TtsIsolate {
 
 /// Waits until [condition] holds, so a test can act at a known point of work
 /// that goes through the database.
-Future<void> waitUntil(bool Function() condition) async {
-  for (var i = 0; i < 1000 && !condition(); i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 2));
+///
+/// Gives the event loop turns before it sleeps between looks: Windows rounds
+/// a sleep of 2 ms up to about 16, and the playback tests wait once for each
+/// of hundreds of sentences.
+Future<void> waitUntil(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 10),
+}) async {
+  final waited = Stopwatch()..start();
+  while (!condition()) {
+    if (waited.elapsed > timeout) {
+      throw StateError('timed out waiting for the condition');
+    }
+    await Future<void>.delayed(
+      waited.elapsedMilliseconds < 50
+          ? Duration.zero
+          : const Duration(milliseconds: 2),
+    );
   }
-  if (!condition()) throw StateError('timed out waiting for the condition');
 }
