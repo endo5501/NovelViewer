@@ -6,6 +6,7 @@ import 'package:novel_viewer/features/episode_source_page/domain/episode_source.
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/novel_metadata_db/providers/novel_metadata_providers.dart';
 import 'package:novel_viewer/features/reading_context/providers/reading_context_providers.dart';
+import 'package:novel_viewer/shared/episode/episode_resolver.dart';
 import 'package:path/path.dart' as p;
 
 final _log = Logger('episode_source_page');
@@ -46,9 +47,12 @@ final resolveEpisodeSourceProvider = Provider<Future<Uri?> Function()>(
     final workUri = ref.read(episodeSourceWorkUriProvider);
     if (file == null || folder == null || workUri == null) return null;
 
+    final number = extractNumericPrefix(file.name);
+    if (number == null) return workUri;
+
     var episodes = const <EpisodeCache>[];
     try {
-      episodes = await readEpisodeRecords(folder);
+      episodes = await readEpisodeRecords(folder, number);
     } catch (e, stack) {
       _log.warning('Failed to read the episode records', e, stack);
     }
