@@ -37,8 +37,12 @@ class _FakeFileSystemService extends FileSystemService {
   final moved = <({String from, String to})>[];
   bool failMove = false;
 
+  /// Holds the move until completed, when set.
+  Completer<void>? moveGate;
+
   @override
   Future<String> moveDirectory(String srcPath, String destParentPath) async {
+    await moveGate?.future;
     if (failMove) {
       throw DirectoryOpException(DirectoryOpError.nameCollision, 'forced');
     }
@@ -344,6 +348,30 @@ void main() {
         container.read(selectedFileProvider)?.path,
         p.join(movedTo, _episode),
       );
+    });
+
+    testWidgets('移動中に別のフォルダを開いたら、そのままにする', (tester) async {
+      // Reopening only the episode would pair it with another novel's folder.
+      final gate = fs.moveGate = Completer<void>();
+      final container = await pumpPanel(
+        tester,
+        currentDirectory: '/library/narou_n1234ab',
+      );
+      openEpisode(container, '/library/narou_n1234ab');
+
+      await openMenu(tester);
+      await choose(tester, '移動');
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle();
+      container
+          .read(currentDirectoryProvider.notifier)
+          .setDirectory('/library/読書中');
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(fs.moved, hasLength(1));
+      expect(container.read(currentDirectoryProvider), '/library/読書中');
+      expect(container.read(selectedFileProvider), isNull);
     });
 
     testWidgets('移動に失敗すると元の場所のままで、話も開いている', (tester) async {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -263,6 +264,7 @@ void main() {
       required List<String> log,
       String folder = novelPath,
       TtsPlaybackSession? playback,
+      ValueListenable<bool>? shown,
     }) async {
       final fs = _RecordingFileSystemService(log)
         ..orgFolderTree = ['/library/完結済み'];
@@ -312,7 +314,14 @@ void main() {
             home: Scaffold(
               body: Column(
                 children: [
-                  const Expanded(child: FileBrowserPanel()),
+                  Expanded(
+                    child: ValueListenableBuilder(
+                      valueListenable: shown ?? ValueNotifier(true),
+                      builder: (_, shown, _) => shown
+                          ? const FileBrowserPanel()
+                          : const SizedBox.shrink(),
+                    ),
+                  ),
                   // As the text viewer does for the open episode.
                   Consumer(
                     builder: (context, ref, _) {
@@ -407,6 +416,26 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       });
     }
+
+    testWidgets('a confirmed delete goes on when the drawer is closed', (
+      tester,
+    ) async {
+      final log = <String>[];
+      final playback = _EndingPlaybackSession();
+      final shown = ValueNotifier(true);
+      addTearDown(shown.dispose);
+      await pumpBrowsing(tester, log: log, playback: playback, shown: shown);
+
+      await chooseFromMenu(tester, '削除');
+      await tester.tap(find.widgetWithText(TextButton, '削除'));
+      await tester.pumpAndSettle();
+      shown.value = false;
+      await tester.pumpAndSettle();
+      playback.finish();
+      await tester.pumpAndSettle();
+
+      expect(log, contains('fileop:delete'));
+    });
   });
 
   testWidgets('rename closes all per-folder handles before renameDirectory', (
