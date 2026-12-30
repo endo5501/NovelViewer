@@ -387,7 +387,7 @@ void main() {
       await openSettings(
         tester,
         irodoriDownload: const IrodoriModelDownloadDownloading(
-          currentFile: 'irodori-tts-v4.1-small-mf-f16.gguf',
+          currentFile: 'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf',
           progress: 0.73,
         ),
       );

@@ -12,23 +12,9 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 
 import '../piper/piper_ios_report.dart';
-
-/// The Hugging Face repositories the models come from, each pinned by
-/// revision: they are not ours, so a branch may move under us.
-const _mfRepository = 'sakasegawa/Irodori-TTS-v4.1-Small-MF-GGUF';
-const _mfRevision = '9db7da1bec3d1069ef8e29732e0497be60c7b047';
-const _v5Repository = 'sakasegawa/Irodori-TTS-v5-Small-GGUF';
-const _v5Revision = '2ee8d8a2446038ea34ef09d55f5c0ad51251af33';
-const _v5Pdd4Repository = 'sakasegawa/Irodori-TTS-v5-Small-PDD-4step-GGUF';
-const _v5Pdd4Revision = '555e378bc9b97d75ea17888bfc2c03dcd256d479';
-
-/// The app's default step count and speaker guidance scale
-/// (`SettingsRepository`), sent to v5 as the app sends them
-/// (irodori-v5-speech-cpp design D5, D8).
-const _appDefaultSteps = 40;
-const _appDefaultSpeakerScale = 5.0;
 
 /// The least headroom (`os_proc_available_memory`) a run may leave, design D8.
 const minHeadroomBytes = 512 * 1024 * 1024;
@@ -36,115 +22,28 @@ const minHeadroomBytes = 512 * 1024 * 1024;
 /// The long sentence's real-time factor must stay below this, design D8.
 const maxLongRtf = 1.0;
 
-/// Irodori-TTS v4.1 Small MF in one quantization, or v5 Small or v5 Small PDD
-/// 4step in the Q8_0 the app downloads. The names are the values passed with
-/// `--dart-define=SPEECH_CPP_VARIANT=`.
-// ignore: constant_identifier_names
-enum SpeechCppVariant {
-  // ignore: constant_identifier_names
-  q4_k(
-    fileName: 'Irodori-TTS-866M-MF-v4.1-Q4_K.gguf',
-    bytes: 863926048,
-    sha256: '1913bf74000a3300c703eb91c985a4e5c4d7a2bbeb0cc7fe07d1583c4fea9729',
-  ),
-  // ignore: constant_identifier_names
-  q8_0(
-    fileName: 'Irodori-TTS-866M-MF-v4.1-Q8_0.gguf',
-    bytes: 1207133984,
-    sha256: '2d161b0bbcd74f906f6b07e03d031075f8ae916db1b8bd4daf16cb37b451086a',
-  ),
-  f16(
-    fileName: 'Irodori-TTS-866M-MF-v4.1-F16.gguf',
-    bytes: 1920321792,
-    sha256: 'e237dc3eefe469b8bba87872beacf12fb7fe00dbdf85767edca8ec04ab910d13',
-  ),
-  // ignore: constant_identifier_names
-  v5_q8_0(
-    fileName: 'Irodori-TTS-1.3B-v5-Q8_0.gguf',
-    bytes: 1658369632,
-    sha256: 'b7e32a22df96c0de6c720b8f1fefcb44e4f4f2660e8e55d1ca310e703ac6cda7',
-    repository: _v5Repository,
-    revision: _v5Revision,
-    modelDirName: 'Irodori-TTS-v5-Small',
-    acceptsGuidance: true,
-  ),
-  // ignore: constant_identifier_names
-  v5_pdd4_q8_0(
-    fileName: 'Irodori-TTS-1.3B-PDD-4step-v5-Q8_0.gguf',
-    bytes: 1759757216,
-    sha256: '33b87bec3b9bcc7d777b7ecdaebd2b987584883098e119949f9aaf40cb3ad25d',
-    repository: _v5Pdd4Repository,
-    revision: _v5Pdd4Revision,
-    modelDirName: 'Irodori-TTS-v5-Small-PDD-4step',
-    codecDecoder: 'w768-48k',
-  );
+/// The measured model and its quantization, as the report names them. It is
+/// the model the app runs, by the app's own constants ([IrodoriModel]).
+const speechCppModelName = 'v5_pdd4_q8_0';
 
-  const SpeechCppVariant({
-    required this.fileName,
-    required this.bytes,
-    required this.sha256,
-    this.repository = _mfRepository,
-    this.revision = _mfRevision,
-    this.modelDirName = 'Irodori-TTS-v4.1-Small-MF',
-    this.acceptsGuidance = false,
-    this.codecDecoder,
-  });
+/// The directory under the measurement's models directory holding the model.
+const speechCppModelDirName = 'Irodori-TTS-v5-Small-PDD-4step';
 
-  final String fileName;
-  final int bytes;
-  final String sha256;
-  final String repository;
-  final String revision;
-
-  /// The directory under the measurement's models directory holding this
-  /// file.
-  final String modelDirName;
-
-  /// Whether the model takes the step count and the guidance scales. MF does
-  /// not: speech.cpp refuses them for it.
-  final bool acceptsGuidance;
-
-  /// The decoder the app sends as `codec_decoder` for this model
-  /// (`IrodoriModelVariant.codecDecoder`), or null for the codec's own.
-  final String? codecDecoder;
-
-  Uri get downloadUrl => Uri.parse(
-    'https://huggingface.co/$repository/resolve/$revision/$fileName',
-  );
-
-  static SpeechCppVariant parse(String value) {
-    for (final variant in values) {
-      if (variant.name == value) return variant;
-    }
-    throw ArgumentError.value(
-      value,
-      'SPEECH_CPP_VARIANT',
-      'not one of ${values.map((v) => v.name).join(', ')}',
-    );
-  }
-}
-
-/// The string, int and float options of one measured request.
+/// The string and int options of one measured request.
 typedef SpeechCppRequestOptions = ({
   Map<String, String> strings,
   Map<String, int> ints,
-  Map<String, double> floats,
 });
 
-/// The options the app would send [variant] for a request in [voice] (`none`
-/// for no reference) with its default settings and no caption, so the
-/// measurement times what the reader gets.
-SpeechCppRequestOptions speechCppRequestOptions(
-  SpeechCppVariant variant, {
+/// The options the app would send for a request in [voice] (`none` for no
+/// reference) with no caption, so the measurement times what the reader gets.
+/// PDD takes no steps and no guidance scale.
+SpeechCppRequestOptions speechCppRequestOptions({
   required String voice,
   required int seed,
 }) => (
-  strings: {'voice': voice, 'codec_decoder': ?variant.codecDecoder},
-  ints: {'seed': seed, if (variant.acceptsGuidance) 'steps': _appDefaultSteps},
-  floats: {
-    if (variant.acceptsGuidance && voice != 'none')
-      'cfg_scale_speaker': _appDefaultSpeakerScale,
-  },
+  strings: {'voice': voice, 'codec_decoder': IrodoriModel.codecDecoder},
+  ints: {'seed': seed},
 );
 
 /// Whether the app at [executablePath] runs in the iOS Simulator.
@@ -253,7 +152,7 @@ class SpeechCppVerdict {
   };
 }
 
-/// The whole run of one quantization, written to `Documents/benchmarks/`.
+/// The whole run, written to `Documents/benchmarks/`.
 ///
 /// Rewritten after every stage, so a failure — or jetsam killing the process,
 /// which no handler survives — still leaves what was measured so far.
@@ -261,7 +160,6 @@ class SpeechCppIosReport {
   const SpeechCppIosReport({
     required this.startedAt,
     required this.operatingSystemVersion,
-    required this.variant,
     this.speechVersion,
     this.load,
     this.reference,
@@ -275,7 +173,6 @@ class SpeechCppIosReport {
 
   final DateTime startedAt;
   final String operatingSystemVersion;
-  final SpeechCppVariant variant;
   final String? speechVersion;
   final Duration? load;
 
@@ -329,16 +226,16 @@ class SpeechCppIosReport {
   String get fileName {
     String two(int n) => n.toString().padLeft(2, '0');
     final t = startedAt;
-    return 'speech_cpp_ios_${variant.name}_${t.year}${two(t.month)}${two(t.day)}'
+    return 'speech_cpp_ios_${speechCppModelName}_${t.year}${two(t.month)}${two(t.day)}'
         '_${two(t.hour)}${two(t.minute)}${two(t.second)}.json';
   }
 
   Map<String, Object?> toJson() => {
     'started_at': startedAt.toIso8601String(),
     'os': operatingSystemVersion,
-    'variant': variant.name,
-    'model_file': variant.fileName,
-    'codec_decoder': variant.codecDecoder,
+    'model': speechCppModelName,
+    'model_file': IrodoriModel.fileName,
+    'codec_decoder': IrodoriModel.codecDecoder,
     'speech_version': speechVersion,
     'load_ms': load?.inMilliseconds,
     'reference': reference?.toJson(),

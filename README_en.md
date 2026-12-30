@@ -23,6 +23,45 @@ A novel viewer for downloading and reading web novels locally from web novel sit
 
 ![Editing view](images/view2.png)
 
+### Text-to-speech engines
+
+There are two engines. Choose one under Settings > Text-to-Speech, and download its model from the same screen.
+
+| Engine | Suited to | Features |
+|---|---|---|
+| Irodori-TTS (v5 Small PDD 4step, about 1.8 GB) | PCs and Macs with a GPU, iPad / iPhone | Reads in the voice of a reference recording. A note on a sentence directs how it is spoken |
+| Piper | Everything, including PCs without a GPU | Fast on the CPU alone. No reference voices |
+
+The default is Irodori-TTS on macOS and Windows, and Piper on iPad / iPhone. Irodori-TTS is slow on a PC without a GPU, so choose Piper there. Both read Japanese.
+
+#### Removed features
+
+These are gone:
+
+- Qwen3-TTS, with its model size and reading language settings. If you had chosen Qwen3-TTS, the app switches to the default engine above
+- The other Irodori-TTS models (v3 / v4 / v4.1 Small MF / v5 Small), with the model choice, guidance and inference step settings. If you used Irodori-TTS with another model, download the model again
+
+Audio you have already generated, reference voices, dictionaries and notes keep working.
+
+#### Deleting old models
+
+Models downloaded by earlier versions are not deleted automatically. Nothing uses them any more, so you can delete these folders inside the `models` folder:
+
+| Folder | Used by |
+|---|---|
+| `0.6b/` | Qwen3-TTS |
+| `1.7b/` | Qwen3-TTS |
+| `Irodori-TTS-600M-v3-VoiceDesign-GGUF/` | Irodori-TTS v3 |
+| `Irodori-TTS-v4-Small-GGUF/` | Irodori-TTS v4 |
+| `Irodori-TTS-v4.1-Small-MF-GGUF/` | Irodori-TTS v4.1 Small MF (iOS) |
+| `Irodori-TTS-v5-Small-GGUF/` | Irodori-TTS v5 Small |
+
+The `models` folder is here:
+
+- Windows: beside `novel_viewer.exe` (`%LOCALAPPDATA%\Programs\NovelViewer\models\` for the installer version)
+- macOS: `~/Library/Containers/com.endo5501.novelViewer/Data/Documents/models/`
+- iPad / iPhone: in the Files app, On My iPad / On My iPhone > NovelViewer > `models`
+
 ### LLM (Ollama) Setup
 
 1. Download Ollama
@@ -78,15 +117,19 @@ npm i -g @openai/codex
 fvm flutter run -d macos
 
 # Release build for macOS
-scripts/build_tts_macos.sh
 scripts/build_lame_macos.sh
+scripts/build_piper_macos.sh
+# Irodori-TTS runs on speech.cpp
+scripts/build_speech_macos.sh
 # Embeds the commit hash so failure reports can name the build
 # (plain `fvm flutter build macos` works too, but reports say "commit unknown")
 scripts/build_app.sh macos
 
 # Release build for Windows
-scripts/build_tts_windows.bat
 scripts/build_lame_windows.bat
+scripts/build_piper_windows.bat
+# Irodori-TTS runs on speech.cpp; needs the Vulkan SDK
+scripts/build_speech_windows.bat
 # Embeds the commit hash, as on macOS
 scripts\build_app.bat windows
 ```
@@ -190,5 +233,5 @@ If synthesis still fails, replace the model as follows:
 - **Settings Persistence**: SharedPreferences
 - **HTTP**: http package
 - **HTML Parsing**: html package
-- **Text-to-Speech**: qwen3-tts.cpp
+- **Text-to-Speech**: speech.cpp (Irodori-TTS) / piper-plus
 - **MP3 Output**: lame

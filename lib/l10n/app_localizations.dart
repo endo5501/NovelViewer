@@ -313,12 +313,6 @@ abstract class AppLocalizations {
   /// **'モデルデータダウンロード'**
   String get settings_modelDataDownload;
 
-  /// No description provided for @settings_modelDownloadCompleted.
-  ///
-  /// In ja, this message translates to:
-  /// **'モデルダウンロード済み'**
-  String get settings_modelDownloadCompleted;
-
   /// No description provided for @settings_retryButton.
   ///
   /// In ja, this message translates to:
@@ -367,42 +361,6 @@ abstract class AppLocalizations {
   /// **'ダウンロード済み'**
   String get settings_irodoriDownloaded;
 
-  /// No description provided for @settings_irodoriSpeakerGuidanceScale.
-  ///
-  /// In ja, this message translates to:
-  /// **'話者ガイダンス強度 (speaker_guidance_scale)'**
-  String get settings_irodoriSpeakerGuidanceScale;
-
-  /// No description provided for @settings_irodoriCaptionGuidanceScale.
-  ///
-  /// In ja, this message translates to:
-  /// **'キャプションガイダンス強度 (caption_guidance_scale)'**
-  String get settings_irodoriCaptionGuidanceScale;
-
-  /// No description provided for @settings_irodoriModelVariant.
-  ///
-  /// In ja, this message translates to:
-  /// **'モデルバージョン'**
-  String get settings_irodoriModelVariant;
-
-  /// No description provided for @settings_irodoriVariantNoGuidance.
-  ///
-  /// In ja, this message translates to:
-  /// **'このモデルはガイダンスと推論ステップ数を自身で扱うため、調整する項目はありません。'**
-  String get settings_irodoriVariantNoGuidance;
-
-  /// No description provided for @settings_irodoriVariantSlowOnDevice.
-  ///
-  /// In ja, this message translates to:
-  /// **'この端末では v5 の生成に時間がかかり、文ごとの待ち時間が音声の長さの2〜3倍になります。下の推論ステップ数を減らすと速くなります。'**
-  String get settings_irodoriVariantSlowOnDevice;
-
-  /// No description provided for @settings_irodoriVariantNoCaption.
-  ///
-  /// In ja, this message translates to:
-  /// **'選択中のモデルはキャプション非対応です。セグメントのメモは合成に反映されません。'**
-  String get settings_irodoriVariantNoCaption;
-
   /// No description provided for @settings_irodoriLegacyAssetsFound.
   ///
   /// In ja, this message translates to:
@@ -420,36 +378,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'旧形式のモデルデータを削除します。この操作は取り消せません。'**
   String get settings_irodoriLegacyAssetsConfirm;
-
-  /// No description provided for @settings_irodoriNumInferenceSteps.
-  ///
-  /// In ja, this message translates to:
-  /// **'推論ステップ数 (num_inference_steps)'**
-  String get settings_irodoriNumInferenceSteps;
-
-  /// No description provided for @settings_voiceModelTitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'音声モデル'**
-  String get settings_voiceModelTitle;
-
-  /// No description provided for @settings_voiceModelSmall.
-  ///
-  /// In ja, this message translates to:
-  /// **'高速 (0.6B)'**
-  String get settings_voiceModelSmall;
-
-  /// No description provided for @settings_voiceModelLarge.
-  ///
-  /// In ja, this message translates to:
-  /// **'高精度 (1.7B)'**
-  String get settings_voiceModelLarge;
-
-  /// No description provided for @settings_ttsLanguageLabel.
-  ///
-  /// In ja, this message translates to:
-  /// **'読み上げ言語'**
-  String get settings_ttsLanguageLabel;
 
   /// No description provided for @settings_referenceAudioLabel.
   ///

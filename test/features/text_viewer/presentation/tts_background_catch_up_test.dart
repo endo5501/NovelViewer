@@ -5,8 +5,8 @@ import 'package:novel_viewer/features/settings/data/text_display_mode.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/text_viewer/presentation/text_viewer_panel.dart';
 import 'package:novel_viewer/features/text_viewer/providers/text_viewer_providers.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
-import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,8 +42,8 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          modelsDirectoryPathProvider.overrideWithValue('/models'),
           fileContentProvider.overrideWith((ref) async => longText),
-          ttsModelDirProvider.overrideWithValue('/models'),
         ],
         child: const MaterialApp(
           locale: Locale('ja'),

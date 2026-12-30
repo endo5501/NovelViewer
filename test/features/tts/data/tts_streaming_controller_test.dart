@@ -5,14 +5,13 @@ import 'dart:ui' show AppLifecycleState, TextRange;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/data/synthesis_foreground_gate.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
 import 'package:novel_viewer/features/tts/data/tts_dictionary_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_dictionary_repository.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
 import 'package:novel_viewer/features/tts/data/tts_isolate.dart';
 import 'package:novel_viewer/features/tts/data/tts_playback_controller.dart';
 import 'package:novel_viewer/features/tts/data/tts_streaming_controller.dart';
@@ -21,6 +20,7 @@ import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/shared/utils/content_hash.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support/held_file.dart';
@@ -29,21 +29,17 @@ class _LoadModelCall {
   _LoadModelCall({
     required this.modelDir,
     required this.engineType,
-    required this.languageId,
     this.dicDir,
     this.lengthScale,
     this.noiseScale,
     this.noiseW,
-    this.embeddingCacheDir,
   });
   final String modelDir;
   final TtsEngineType engineType;
-  final int languageId;
   final String? dicDir;
   final double? lengthScale;
   final double? noiseScale;
   final double? noiseW;
-  final String? embeddingCacheDir;
 }
 
 /// Fake TtsIsolate that auto-responds to synthesis requests.
@@ -92,7 +88,7 @@ class _FakeTtsIsolate implements TtsIsolate {
   Stream<TtsIsolateResponse> get responses => _responseController.stream;
 
   @override
-  int? debugAbortHandleAddressFor(TtsAbortFamily family) => null;
+  int? get debugAbortHandleAddress => null;
 
   @override
   Future<void> spawn() async {
@@ -102,30 +98,21 @@ class _FakeTtsIsolate implements TtsIsolate {
   @override
   void loadModel(
     String modelDir, {
-    TtsEngineType engineType = TtsEngineType.qwen3,
-    int nThreads = 4,
-    int languageId = TtsLanguage.defaultLanguageId,
+    required TtsEngineType engineType,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    String? embeddingCacheDir,
-    bool durationCorrection = false,
-    IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
-    bool irodoriAcceptsGuidance = false,
-    String? irodoriCodecDecoder,
   }) {
     loadModelCalls.add(
       _LoadModelCall(
         modelDir: modelDir,
         engineType: engineType,
-        languageId: languageId,
         dicDir: dicDir,
         lengthScale: lengthScale,
         noiseScale: noiseScale,
         noiseW: noiseW,
-        embeddingCacheDir: embeddingCacheDir,
       ),
     );
     onLoadModel?.call();
@@ -142,14 +129,7 @@ class _FakeTtsIsolate implements TtsIsolate {
   }
 
   @override
-  void synthesize(
-    String text, {
-    String? refWavPath,
-    String? caption,
-    double? speakerGuidanceScale,
-    double? captionGuidanceScale,
-    int? numInferenceSteps,
-  }) {
+  void synthesize(String text, {String? refWavPath, String? caption}) {
     synthesizeRequests.add(text);
     synthesizeRefWavPaths.add(refWavPath);
     synthesizeCaptions.add(caption);
@@ -514,38 +494,15 @@ class _FakeForegroundGate implements SynthesisForegroundGate {
   Future<void> whenForeground() => throw UnimplementedError();
 }
 
-/// Test helper that builds a Qwen3 engine config with sensible defaults.
-Qwen3EngineConfig _qwen3Config({
-  String modelDir = '/fake/model',
-  int sampleRate = 24000,
-  int languageId = TtsLanguage.defaultLanguageId,
-  String? refWavPath,
-  String? embeddingCacheDir,
-}) => Qwen3EngineConfig(
-  modelDir: modelDir,
-  sampleRate: sampleRate,
-  languageId: languageId,
-  refWavPath: refWavPath,
-  embeddingCacheDir: embeddingCacheDir,
-);
-
 /// Test helper that builds an Irodori engine config with sensible defaults.
 IrodoriEngineConfig _irodoriConfig({
   String modelDir = '/fake/irodori',
   int sampleRate = 48000,
   String? refWavPath,
-  double speakerGuidanceScale = 5.0,
-  double captionGuidanceScale = 3.0,
-  int numInferenceSteps = 40,
-  IrodoriModelVariant variant = IrodoriModelVariant.v3,
 }) => IrodoriEngineConfig(
   modelDir: modelDir,
   sampleRate: sampleRate,
-  variant: variant,
   refWavPath: refWavPath,
-  speakerGuidanceScale: speakerGuidanceScale,
-  captionGuidanceScale: captionGuidanceScale,
-  numInferenceSteps: numInferenceSteps,
 );
 
 /// Test helper that builds a Piper engine config with sensible defaults.
@@ -620,7 +577,7 @@ void main() {
             modelsReady: true,
             text: 'こんにちは。',
             fileName: 'reader_inject.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           // The injected reader's container is what the controller mutates,
@@ -635,7 +592,7 @@ void main() {
       );
     });
 
-    // v5 reads [...] and <...> as tags, so the novel's own brackets are taken
+    // Irodori-TTS reads [...] and <...> as tags, so the novel's own brackets are taken
     // out before the dictionary (design D6).
     group('text tag brackets', () {
       Future<_FakeTtsIsolate> play(TtsEngineConfig config) async {
@@ -658,27 +615,17 @@ void main() {
         return isolate;
       }
 
-      test('an unsaved segment is spoken without them on v5', () async {
-        final isolate = await play(
-          _irodoriConfig(variant: IrodoriModelVariant.v5),
-        );
-
-        expect(isolate.synthesizeRequests.first, '注今日はb晴れ/b。');
-      });
-
       test(
-        'an unsaved segment is spoken without them on v5 PDD 4step',
+        'an unsaved segment is spoken without them on Irodori-TTS',
         () async {
-          final isolate = await play(
-            _irodoriConfig(variant: IrodoriModelVariant.v5Pdd4),
-          );
+          final isolate = await play(_irodoriConfig());
 
           expect(isolate.synthesizeRequests.first, '注今日はb晴れ/b。');
         },
       );
 
-      test('an unsaved segment keeps them on another variant', () async {
-        final isolate = await play(_irodoriConfig());
+      test('an unsaved segment keeps them on Piper', () async {
+        final isolate = await play(_piperConfig());
 
         expect(isolate.synthesizeRequests.first, '[注]今日は<b>晴れ</b>。');
       });
@@ -707,7 +654,7 @@ void main() {
             modelsReady: true,
             text: 'エルリックは勇者だ。',
             fileName: 'ep01.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           expect(isolate.synthesizeRequests.first, contains('えるりっく'));
@@ -736,7 +683,7 @@ void main() {
           modelsReady: true,
           text: 'エルリックは勇者だ。',
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(isolate.synthesizeRequests.first, contains('エルリック'));
@@ -764,7 +711,7 @@ void main() {
             modelsReady: true,
             text: 'エルリックは勇者だ。',
             fileName: 'ep01.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           // Second run: same text hash, replays from DB, no new synthesis
@@ -784,7 +731,7 @@ void main() {
             modelsReady: true,
             text: 'エルリックは勇者だ。',
             fileName: 'ep01.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           // Second run reuses stored audio - no synthesis calls
@@ -810,7 +757,7 @@ void main() {
         modelsReady: true,
         text: '文1。文2。',
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       // All segments should have been synthesized
@@ -874,7 +821,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       // Should NOT have synthesized anything
@@ -922,7 +869,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: '0001_テスト.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         // Should have synthesized only segments 1 and 2 (skipped 0)
@@ -974,7 +921,7 @@ void main() {
         modelsReady: true,
         text: newText,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       // Should have generated new text
@@ -1004,7 +951,7 @@ void main() {
         modelsReady: true,
         text: '文1。文2。文3。',
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       // Wait for first segment to start playing
@@ -1052,7 +999,7 @@ void main() {
         modelsReady: true,
         text: '文1。文2。',
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       await _pumpUntil(() => player.isPlaying);
@@ -1092,7 +1039,7 @@ void main() {
         modelsReady: true,
         text: '文1。文2。',
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       await _pumpUntil(() => player.isPlaying);
@@ -1129,7 +1076,7 @@ void main() {
           modelsReady: true,
           text: '文1。文2。文3。文4。',
           fileName: '0001_テスト.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         // All 4 segments must be played - no skipping
@@ -1157,7 +1104,7 @@ void main() {
         modelsReady: true,
         text: '文1。',
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       await _pumpUntil(() => player.isPlaying);
@@ -1190,7 +1137,7 @@ void main() {
           modelsReady: true,
           text: '文1。',
           fileName: '0001_テスト.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         await _pumpUntil(() => player.isPlaying);
@@ -1269,7 +1216,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: '0001_テスト.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         // Should have synthesized only segment 1 (the one without audio)
@@ -1319,7 +1266,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       // Both segments should be synthesized
@@ -1442,7 +1389,7 @@ void main() {
       },
     );
 
-    test('qwen3: stored segment memo is NOT passed as caption', () async {
+    test('piper: stored segment memo is NOT passed as caption', () async {
       const text = '一文目。';
       final episodeId = await repository.createEpisode(
         fileName: '0001_テスト.txt',
@@ -1475,7 +1422,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _piperConfig(),
       );
 
       expect(isolate.synthesizeRequests, hasLength(1));
@@ -1517,7 +1464,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(
+        config: _irodoriConfig(
           modelDir: '/models',
           refWavPath: '/voices/global_voice.wav',
         ),
@@ -1566,7 +1513,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(
+        config: _irodoriConfig(
           modelDir: '/models',
           refWavPath: '/full/path/to/voices/global_voice.wav',
         ),
@@ -1618,62 +1565,53 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _irodoriConfig(
-          variant: IrodoriModelVariant.v41Mf,
-          refWavPath: '/voices/global.wav',
-        ),
+        config: _irodoriConfig(refWavPath: '/voices/global.wav'),
         resolveRefWavPath: (fileName) => '/voices/$fileName',
       );
 
       expect(isolate.synthesizeRefWavPaths, [null, '/voices/global.wav']);
     });
 
-    test(
-      'a segment\'s MP3 reference is used on the speech.cpp variant',
-      () async {
-        const text = '文1。文2。';
-        final episodeId = await repository.createEpisode(
-          fileName: '0001_テスト.txt',
-          sampleRate: 48000,
-          status: TtsEpisodeStatus.partial,
-          textHash: _computeTextHash(text),
-        );
-        await repository.insertSegment(
-          episodeId: episodeId,
-          segmentIndex: 0,
-          text: '文1。',
-          textOffset: 0,
-          textLength: 3,
-          refWavPath: 'narrator.mp3',
-        );
+    test('a segment\'s MP3 reference is used', () async {
+      const text = '文1。文2。';
+      final episodeId = await repository.createEpisode(
+        fileName: '0001_テスト.txt',
+        sampleRate: 48000,
+        status: TtsEpisodeStatus.partial,
+        textHash: _computeTextHash(text),
+      );
+      await repository.insertSegment(
+        episodeId: episodeId,
+        segmentIndex: 0,
+        text: '文1。',
+        textOffset: 0,
+        textLength: 3,
+        refWavPath: 'narrator.mp3',
+      );
 
-        final isolate = _FakeTtsIsolate();
-        final controller = TtsStreamingController(
-          read: container.read,
-          ttsIsolate: isolate,
-          audioPlayer: _AutoCompleteAudioPlayer(),
-          repository: repository,
-          tempDirPath: tempDir.path,
-          bufferDrainDelay: Duration.zero,
-        );
+      final isolate = _FakeTtsIsolate();
+      final controller = TtsStreamingController(
+        read: container.read,
+        ttsIsolate: isolate,
+        audioPlayer: _AutoCompleteAudioPlayer(),
+        repository: repository,
+        tempDirPath: tempDir.path,
+        bufferDrainDelay: Duration.zero,
+      );
 
-        await controller.start(
-          modelsReady: true,
-          text: text,
-          fileName: '0001_テスト.txt',
-          config: _irodoriConfig(
-            variant: IrodoriModelVariant.v41Mf,
-            refWavPath: '/voices/global.wav',
-          ),
-          resolveRefWavPath: (fileName) => '/voices/$fileName',
-        );
+      await controller.start(
+        modelsReady: true,
+        text: text,
+        fileName: '0001_テスト.txt',
+        config: _irodoriConfig(refWavPath: '/voices/global.wav'),
+        resolveRefWavPath: (fileName) => '/voices/$fileName',
+      );
 
-        expect(isolate.synthesizeRefWavPaths, [
-          '/voices/narrator.mp3',
-          '/voices/global.wav',
-        ]);
-      },
-    );
+      expect(isolate.synthesizeRefWavPaths, [
+        '/voices/narrator.mp3',
+        '/voices/global.wav',
+      ]);
+    });
 
     test(
       'on-demand generation stores NULL ref_wav_path for new segments',
@@ -1696,7 +1634,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: '0001_テスト.txt',
-          config: _qwen3Config(
+          config: _irodoriConfig(
             modelDir: '/models',
             refWavPath: '/full/path/to/voices/global_voice.wav',
           ),
@@ -1770,7 +1708,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
         startOffset: 4, // Should match segment 1 (text_offset=3)
       );
 
@@ -1803,7 +1741,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
         startOffset: 7, // inside segment 2 (offset 6)
       );
 
@@ -1850,7 +1788,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
         startOffset: 13, // inside segment 4 (offset 12)
       );
 
@@ -1902,7 +1840,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: '0001_テスト.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
           startOffset: 12, // segment 4; segments 2 and 3 stay ungenerated
         );
 
@@ -1939,7 +1877,7 @@ void main() {
         modelsReady: true,
         text: text,
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       final episode = await repository.findEpisodeByFileName('0001_テスト.txt');
@@ -1968,7 +1906,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: '0001_テスト.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
           startOffset: 0,
         );
 
@@ -2014,7 +1952,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: '0001_テスト.txt',
-          config: _qwen3Config(
+          config: _irodoriConfig(
             modelDir: '/models',
             refWavPath: '/voices/global.wav',
           ),
@@ -2045,7 +1983,7 @@ void main() {
         modelsReady: true,
         text: '文1。文2。文3。',
         fileName: '0001_テスト.txt',
-        config: _qwen3Config(modelDir: '/models'),
+        config: _irodoriConfig(modelDir: '/models'),
       );
 
       // Wait for playback to start (generation sets progress)
@@ -2085,7 +2023,7 @@ void main() {
           resolveRefWavPath: null,
           text: 'こんにちは。',
           fileName: 'cached.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
           modelsReady: true,
         );
 
@@ -2103,7 +2041,7 @@ void main() {
           resolveRefWavPath: null,
           text: 'こんにちは。',
           fileName: 'cached.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
           modelsReady: false,
         );
 
@@ -2131,7 +2069,7 @@ void main() {
           await seed.start(
             text: '文1。文2。',
             fileName: 'mixed.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
             modelsReady: true,
             resolveRefWavPath: null,
           );
@@ -2159,7 +2097,7 @@ void main() {
           final outcome = await controller.start(
             text: '文1。文2。',
             fileName: 'mixed.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
             modelsReady: false,
             resolveRefWavPath: null,
           );
@@ -2189,7 +2127,7 @@ void main() {
           resolveRefWavPath: null,
           text: 'まだ生成していません。',
           fileName: 'stale_models.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
           modelsReady: false,
         );
 
@@ -2222,7 +2160,7 @@ void main() {
           modelsReady: true,
           text: '文1。文2。',
           fileName: 'fail_load.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(outcome, TtsStartOutcome.failed);
@@ -2254,7 +2192,7 @@ void main() {
           modelsReady: true,
           text: '文1。文2。文3。文4。文5。',
           fileName: 'fail_mid.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(outcome, TtsStartOutcome.failed);
@@ -2292,7 +2230,7 @@ void main() {
           modelsReady: true,
           text: '文1。文2。',
           fileName: 'cause.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(outcome, TtsStartOutcome.failed);
@@ -2321,7 +2259,7 @@ void main() {
             modelsReady: true,
             text: '文1。文2。',
             fileName: 'load_reason.txt',
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
           );
 
           expect(outcome, TtsStartOutcome.failed);
@@ -2347,7 +2285,7 @@ void main() {
             modelsReady: true,
             text: '文1。文2。',
             fileName: 'stop_during_load.txt',
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
           );
           await _pumpUntil(() => isolate.loadModelCalls.isNotEmpty);
           await controller.stop();
@@ -2374,7 +2312,7 @@ void main() {
           modelsReady: true,
           text: '文1。文2。',
           fileName: 'clean.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(outcome, TtsStartOutcome.completed);
@@ -2398,7 +2336,7 @@ void main() {
           modelsReady: true,
           text: '文1。文2。文3。',
           fileName: 'stop_no_reason.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         await _pumpUntil(() => player.isPlaying);
@@ -2431,7 +2369,7 @@ void main() {
             modelsReady: true,
             text: '文1。文2。文3。',
             fileName: 'stop.txt',
-            config: _qwen3Config(modelDir: '/models'),
+            config: _irodoriConfig(modelDir: '/models'),
           );
 
           await _pumpUntil(() => player.isPlaying);
@@ -2470,7 +2408,7 @@ void main() {
           modelsReady: true,
           text: '文1。文2。',
           fileName: 'ok.txt',
-          config: _qwen3Config(modelDir: '/models'),
+          config: _irodoriConfig(modelDir: '/models'),
         );
 
         expect(outcome, TtsStartOutcome.completed);
@@ -2500,7 +2438,7 @@ void main() {
           modelsReady: true,
           text: 'テスト。',
           fileName: 'drain_test.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         // Wait for segment to start playing
@@ -2543,7 +2481,7 @@ void main() {
         modelsReady: true,
         text: 'セグメント一。セグメント二。',
         fileName: 'no_pause_last.txt',
-        config: _qwen3Config(),
+        config: _irodoriConfig(),
       );
 
       // Play through both segments
@@ -2610,7 +2548,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(isolate.synthesizeRequests, ['文1。', '文3。']);
@@ -2640,7 +2578,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         // Skipping keeps the recording, so its presence cannot decide
@@ -2675,7 +2613,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         expect(totals, isNotEmpty);
@@ -2707,7 +2645,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         final episode = await repository.findEpisodeByFileName('ep01.txt');
@@ -2752,7 +2690,7 @@ void main() {
             modelsReady: true,
             text: text,
             fileName: 'ep01.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           await _pumpUntil(() => player.isPlaying);
@@ -2791,7 +2729,7 @@ void main() {
             modelsReady: true,
             text: '文1。\n――‐\n文3。',
             fileName: 'ep01.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           // The blank segment has no DB row, so it was counted in the total.
@@ -2818,7 +2756,7 @@ void main() {
             modelsReady: true,
             text: '――‐\n文2。',
             fileName: 'ep01.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
           );
 
           // Segment 0 was recorded as skipped and segment 1 failed, so no audio
@@ -2850,7 +2788,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         // The counterpart of the delete case: real audio exists, so the
@@ -2890,7 +2828,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         // Segment 1's range (offset 4) must never be highlighted: the reader
@@ -2921,7 +2859,7 @@ void main() {
             modelsReady: true,
             text: text,
             fileName: 'ep01.txt',
-            config: _qwen3Config(),
+            config: _irodoriConfig(),
             startOffset: 4, // start at segment 1, leaving segment 0 untouched
           );
 
@@ -2959,7 +2897,7 @@ void main() {
           modelsReady: true,
           text: text,
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         // The stored blank row is unskipped, so it was counted in the total.
@@ -2982,7 +2920,7 @@ void main() {
           modelsReady: true,
           text: '――‐\n文2。',
           fileName: 'ep01.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
         // The blank segment must neither reach the engine nor abort the run.
@@ -3035,40 +2973,31 @@ void main() {
         },
       );
 
-      test(
-        'start with Qwen3EngineConfig loads qwen3 engine with qwen3 params',
-        () async {
-          final isolate = _FakeTtsIsolate();
-          final player = _AutoCompleteAudioPlayer();
-          final controller = TtsStreamingController(
-            read: container.read,
-            ttsIsolate: isolate,
-            audioPlayer: player,
-            repository: repository,
-            tempDirPath: tempDir.path,
-            bufferDrainDelay: Duration.zero,
-          );
+      test('start with IrodoriEngineConfig loads the irodori engine', () async {
+        final isolate = _FakeTtsIsolate();
+        final player = _AutoCompleteAudioPlayer();
+        final controller = TtsStreamingController(
+          read: container.read,
+          ttsIsolate: isolate,
+          audioPlayer: player,
+          repository: repository,
+          tempDirPath: tempDir.path,
+          bufferDrainDelay: Duration.zero,
+        );
 
-          await controller.start(
-            resolveRefWavPath: null,
-            modelsReady: true,
-            text: '文1。',
-            fileName: 'qwen3_test.txt',
-            config: _qwen3Config(
-              modelDir: '/models/qwen3',
-              languageId: 2050,
-              embeddingCacheDir: '/cache/embeddings',
-            ),
-          );
+        await controller.start(
+          resolveRefWavPath: null,
+          modelsReady: true,
+          text: '文1。',
+          fileName: 'irodori_test.txt',
+          config: _irodoriConfig(modelDir: '/models/irodori'),
+        );
 
-          expect(isolate.loadModelCalls, hasLength(1));
-          final call = isolate.loadModelCalls.first;
-          expect(call.engineType, TtsEngineType.qwen3);
-          expect(call.modelDir, '/models/qwen3');
-          expect(call.languageId, 2050);
-          expect(call.embeddingCacheDir, '/cache/embeddings');
-        },
-      );
+        expect(isolate.loadModelCalls, hasLength(1));
+        final call = isolate.loadModelCalls.first;
+        expect(call.engineType, TtsEngineType.irodori);
+        expect(call.modelDir, p.join('/models/irodori', IrodoriModel.fileName));
+      });
     });
   });
 
@@ -3101,7 +3030,7 @@ void main() {
       modelsReady: true,
       text: '文1。文2。',
       fileName: 'gap.txt',
-      config: _qwen3Config(),
+      config: _irodoriConfig(),
     );
 
     /// Finishes segment 0 and pauses while its drain delay is pending, i.e.
@@ -3246,7 +3175,7 @@ void main() {
       modelsReady: true,
       text: '文1。文2。',
       fileName: 'system.txt',
-      config: _qwen3Config(),
+      config: _irodoriConfig(),
     );
 
     TtsPlaybackState state() => container.read(ttsPlaybackStateProvider);
@@ -3404,7 +3333,7 @@ void main() {
       modelsReady: true,
       text: text,
       fileName: fileName,
-      config: _qwen3Config(),
+      config: _irodoriConfig(),
     );
 
     Future<int> storedAudioCount() async {
@@ -3608,7 +3537,7 @@ void main() {
           modelsReady: true,
           text: '文1。文2。',
           fileName: 'edges.txt',
-          config: _qwen3Config(),
+          config: _irodoriConfig(),
         );
 
     test(
@@ -3735,7 +3664,7 @@ void main() {
         modelsReady: true,
         text: '文1。文2。',
         fileName: 'gap.txt',
-        config: _qwen3Config(),
+        config: _irodoriConfig(),
       );
       await _pumpUntil(() => player.isPlaying);
       isolate.holdSynthesis = true;
@@ -3863,7 +3792,7 @@ void main() {
       modelsReady: true,
       text: text,
       fileName: fileName,
-      config: _qwen3Config(),
+      config: _irodoriConfig(),
     );
 
     test('a sentence is read when its turn comes, not at the start', () async {
@@ -3977,7 +3906,7 @@ void main() {
       modelsReady: true,
       text: '文1。文2。',
       fileName: '1.txt',
-      config: _qwen3Config(),
+      config: _irodoriConfig(),
     );
 
     Future<void> played(int count) =>

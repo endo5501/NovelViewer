@@ -122,9 +122,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_modelDataDownload => '下载模型数据';
 
   @override
-  String get settings_modelDownloadCompleted => '模型已下载';
-
-  @override
   String get settings_retryButton => '重试';
 
   @override
@@ -149,27 +146,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_irodoriDownloaded => '已下载';
 
   @override
-  String get settings_irodoriSpeakerGuidanceScale =>
-      '说话人引导强度 (speaker_guidance_scale)';
-
-  @override
-  String get settings_irodoriCaptionGuidanceScale =>
-      '字幕引导强度 (caption_guidance_scale)';
-
-  @override
-  String get settings_irodoriModelVariant => '模型版本';
-
-  @override
-  String get settings_irodoriVariantNoGuidance => '此模型自行处理引导和推理步数，因此没有需要调整的项目。';
-
-  @override
-  String get settings_irodoriVariantSlowOnDevice =>
-      '在此设备上，v5 生成较慢，每句在播放前需要等待其音频长度的 2 到 3 倍时间。降低下方的推理步数可以加快速度。';
-
-  @override
-  String get settings_irodoriVariantNoCaption => '所选模型不支持字幕，因此片段备注不会应用于合成。';
-
-  @override
   String get settings_irodoriLegacyAssetsFound => '仍存在旧格式的模型数据';
 
   @override
@@ -177,21 +153,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_irodoriLegacyAssetsConfirm => '将删除旧格式的模型数据。此操作无法撤销。';
-
-  @override
-  String get settings_irodoriNumInferenceSteps => '推理步数 (num_inference_steps)';
-
-  @override
-  String get settings_voiceModelTitle => '语音模型';
-
-  @override
-  String get settings_voiceModelSmall => '快速 (0.6B)';
-
-  @override
-  String get settings_voiceModelLarge => '高精度 (1.7B)';
-
-  @override
-  String get settings_ttsLanguageLabel => '朗读语言';
 
   @override
   String get settings_referenceAudioLabel => '参考音频文件';

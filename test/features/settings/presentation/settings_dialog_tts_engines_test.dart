@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/app_update/providers/update_providers.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
+import 'package:novel_viewer/features/settings/presentation/sections/irodori_settings_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/piper_settings_section.dart';
 import 'package:novel_viewer/features/settings/presentation/sections/voice_reference_section.dart';
 import 'package:novel_viewer/features/settings/presentation/settings_dialog.dart';
@@ -16,9 +17,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// The engine selector offers only the engines the platform runs, and is not
-/// shown at all where there is just one: on iOS the TTS tab opens straight on
-/// the Piper settings, with no voice-reference section (spec
-/// tts-engine-selection, tts-settings).
+/// shown at all where there is just one (spec tts-engine-selection,
+/// tts-settings).
 void main() {
   late SharedPreferences prefs;
 
@@ -67,42 +67,45 @@ void main() {
       .map((s) => s.value)
       .toList();
 
-  testWidgets('iOS offers Piper and Irodori-TTS, opening on Piper', (
-    tester,
-  ) async {
+  testWidgets('iOS offers both engines, opening on Piper', (tester) async {
     await openTtsTab(
       tester,
       const PlatformCapabilities.forPlatform(isIOS: true, isMacOS: false),
     );
 
     expect(offeredEngines(tester), [
-      TtsEngineType.piper,
       TtsEngineType.irodori,
+      TtsEngineType.piper,
     ]);
     expect(find.byType(PiperSettingsSection), findsOneWidget);
     expect(find.byType(VoiceReferenceSection), findsNothing);
   });
 
-  testWidgets('a desktop platform offers all three engines', (tester) async {
-    await openTtsTab(
-      tester,
-      const PlatformCapabilities.forPlatform(isIOS: false, isMacOS: false),
-    );
+  testWidgets(
+    'a desktop platform offers both engines, opening on Irodori-TTS',
+    (tester) async {
+      await openTtsTab(
+        tester,
+        const PlatformCapabilities.forPlatform(isIOS: false, isMacOS: false),
+      );
 
-    expect(offeredEngines(tester), [
-      TtsEngineType.qwen3,
-      TtsEngineType.piper,
-      TtsEngineType.irodori,
-    ]);
-  });
+      expect(offeredEngines(tester), [
+        TtsEngineType.irodori,
+        TtsEngineType.piper,
+      ]);
+      expect(find.byType(IrodoriSettingsSection), findsOneWidget);
+      expect(find.byType(VoiceReferenceSection), findsOneWidget);
+    },
+  );
 
-  testWidgets('only the supported engines are offered', (tester) async {
+  testWidgets('no selector is shown where one engine is supported', (
+    tester,
+  ) async {
     await openTtsTab(
       tester,
       const PlatformCapabilities(
         piperTts: true,
-        qwen3Tts: false,
-        irodoriTts: true,
+        irodoriTts: false,
         ttsAudioExport: true,
         appUpdate: true,
         llmSummary: true,
@@ -110,9 +113,7 @@ void main() {
       ),
     );
 
-    expect(offeredEngines(tester), [
-      TtsEngineType.piper,
-      TtsEngineType.irodori,
-    ]);
+    expect(find.byType(SegmentedButton<TtsEngineType>), findsNothing);
+    expect(find.byType(PiperSettingsSection), findsOneWidget);
   });
 }

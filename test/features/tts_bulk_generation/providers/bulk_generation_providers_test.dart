@@ -58,8 +58,7 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         libraryPathProvider.overrideWithValue(root.path),
         novelDatabaseProvider.overrideWithValue(novels),
-        ttsEngineTypeProvider.overrideWith(_Qwen3.new),
-        ttsModelDirProvider.overrideWithValue('/fake/model'),
+        ttsEngineTypeProvider.overrideWith(_Irodori.new),
         ttsModelReadinessProvider.overrideWith((ref, _) => readiness),
         sleepInhibitorProvider.overrideWithValue(const NoSleepInhibitor()),
         bulkSessionFactoryProvider.overrideWithValue(
@@ -207,7 +206,7 @@ void main() {
   });
 }
 
-class _Qwen3 extends TtsEngineTypeNotifier {
+class _Irodori extends TtsEngineTypeNotifier {
   @override
-  TtsEngineType build() => TtsEngineType.qwen3;
+  TtsEngineType build() => TtsEngineType.irodori;
 }

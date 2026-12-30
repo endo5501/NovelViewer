@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 
-REM Build speech.cpp (Irodori-TTS v5 on the desktop) with the Vulkan backend as
+REM Build speech.cpp (Irodori-TTS) with the Vulkan backend as
 REM speech_cpp.dll and copy it next to the Flutter runner executable.
 REM (openspec change irodori-v5-speech-cpp, design D3; spec
 REM speech-cpp-desktop-build)
@@ -10,8 +10,8 @@ REM The options follow upstream's release workflow for Windows: the MSVC
 REM runtime is linked in and OpenMP is off, so the DLL needs nothing but
 REM Windows' own DLLs and the Vulkan loader the GPU driver installs.
 REM GGML_NATIVE=OFF keeps it from being tuned to this PC's CPU. ggml is linked
-REM statically and only the C API is exported, so it does not clash with the
-REM ggml of audio.cpp and qwen3-tts.cpp in the same process.
+REM statically and only the C API is exported, so its symbols cannot clash with
+REM another library's in the same process.
 REM
 REM The build directory is build\speech-windows\, outside the submodule, so its
 REM working tree stays clean. Any failed step stops the script with a non-zero
@@ -33,7 +33,7 @@ if not defined VULKAN_SDK (
 
 echo === Setting up MSVC environment ===
 REM Only for dumpbin below; the Visual Studio generator finds the compiler on
-REM its own. Located the same way as build_irodori_windows.bat.
+REM its own.
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 set "VCVARS="
 if exist "%VSWHERE%" (

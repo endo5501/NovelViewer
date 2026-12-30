@@ -11,7 +11,7 @@ void main() {
 
       expect(capabilities.textToSpeech, isTrue);
       expect(capabilities.piperTts, isTrue);
-      expect(capabilities.qwen3Tts, isTrue);
+      expect(capabilities.irodoriTtsByDefault, isTrue);
       expect(capabilities.irodoriTts, isTrue);
       expect(capabilities.ttsAudioExport, isTrue);
       expect(capabilities.appUpdate, isTrue);
@@ -19,15 +19,14 @@ void main() {
       expect(capabilities.voiceRecording, isTrue);
       expect(capabilities.voiceFileDragDrop, isTrue);
       expect(capabilities.voicesFolderReveal, isTrue);
-      expect(capabilities.irodoriLineup, IrodoriLineup.desktop);
       expect(capabilities.backgroundSynthesis, isTrue);
       expect(capabilities.nowPlayingControls, isFalse);
     });
 
     test('iOS supports speech with Piper and Irodori-TTS', () {
       // Piper is built for iOS (piper-ios-build), and Irodori-TTS runs there
-      // on speech.cpp (speech-cpp-ios-build). Qwen3-TTS has no iOS library,
-      // and MP3 export needs a LAME build iOS does not have.
+      // on speech.cpp (speech-cpp-ios-build). MP3
+      // export from iOS is not designed.
       const capabilities = PlatformCapabilities.forPlatform(
         isIOS: true,
         isMacOS: false,
@@ -35,9 +34,8 @@ void main() {
 
       expect(capabilities.textToSpeech, isTrue);
       expect(capabilities.piperTts, isTrue);
-      expect(capabilities.qwen3Tts, isFalse);
+      expect(capabilities.irodoriTtsByDefault, isFalse);
       expect(capabilities.irodoriTts, isTrue);
-      expect(capabilities.irodoriLineup, IrodoriLineup.ios);
       expect(capabilities.ttsAudioExport, isFalse);
       expect(capabilities.appUpdate, isFalse);
       expect(capabilities.llmSummary, isTrue);
@@ -52,11 +50,9 @@ void main() {
     test('text-to-speech follows the engines', () {
       PlatformCapabilities withEngines({
         required bool piper,
-        required bool qwen3,
         required bool irodori,
       }) => PlatformCapabilities(
         piperTts: piper,
-        qwen3Tts: qwen3,
         irodoriTts: irodori,
         ttsAudioExport: false,
         appUpdate: false,
@@ -64,23 +60,16 @@ void main() {
         onDeviceLlm: false,
       );
 
-      expect(
-        withEngines(piper: false, qwen3: false, irodori: false).textToSpeech,
-        isFalse,
-      );
-      for (final (piper, qwen3, irodori) in [
-        (true, false, false),
-        (false, true, false),
-        (false, false, true),
+      expect(withEngines(piper: false, irodori: false).textToSpeech, isFalse);
+      for (final (piper, irodori) in [
+        (true, false),
+        (false, true),
+        (true, true),
       ]) {
         expect(
-          withEngines(
-            piper: piper,
-            qwen3: qwen3,
-            irodori: irodori,
-          ).textToSpeech,
+          withEngines(piper: piper, irodori: irodori).textToSpeech,
           isTrue,
-          reason: 'piper=$piper qwen3=$qwen3 irodori=$irodori',
+          reason: 'piper=$piper irodori=$irodori',
         );
       }
     });
@@ -141,12 +130,11 @@ void main() {
 
       expect(asMacOS.textToSpeech, asWindows.textToSpeech);
       expect(asMacOS.piperTts, asWindows.piperTts);
-      expect(asMacOS.qwen3Tts, asWindows.qwen3Tts);
+      expect(asMacOS.irodoriTtsByDefault, asWindows.irodoriTtsByDefault);
       expect(asMacOS.irodoriTts, asWindows.irodoriTts);
       expect(asMacOS.ttsAudioExport, asWindows.ttsAudioExport);
       expect(asMacOS.appUpdate, asWindows.appUpdate);
       expect(asMacOS.llmSummary, asWindows.llmSummary);
-      expect(asMacOS.irodoriLineup, asWindows.irodoriLineup);
       expect(asMacOS.voiceRecording, asWindows.voiceRecording);
       expect(asMacOS.voiceFileDragDrop, asWindows.voiceFileDragDrop);
       expect(asMacOS.voicesFolderReveal, asWindows.voicesFolderReveal);
@@ -165,7 +153,7 @@ void main() {
         isMacOS: false,
       );
 
-      expect(asIOS.qwen3Tts, isNot(asDesktop.qwen3Tts));
+      expect(asIOS.appUpdate, isNot(asDesktop.appUpdate));
     });
   });
 
@@ -194,7 +182,6 @@ void main() {
   test('capabilities can be constructed feature by feature', () {
     const capabilities = PlatformCapabilities(
       piperTts: true,
-      qwen3Tts: false,
       irodoriTts: false,
       ttsAudioExport: false,
       appUpdate: false,

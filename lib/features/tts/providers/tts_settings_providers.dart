@@ -4,14 +4,12 @@ import 'package:path/path.dart' as p;
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/settings/data/settings_repository.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
-import 'package:novel_viewer/features/tts/data/tts_model_size.dart';
 import 'package:novel_viewer/features/tts/data/voice_reference_service.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
-import 'package:novel_viewer/features/tts/providers/tts_model_download_providers.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 
 final voiceReferenceServiceProvider = Provider<VoiceReferenceService?>((ref) {
   final libraryPath = ref.watch(libraryPathProvider);
@@ -65,10 +63,8 @@ class _SystemVoiceFilePicker implements VoiceFilePicker {
 /// the rule synthesis follows (`TtsEngineConfig.referenceExtensionsFor`), for
 /// the voice lists, which show only these.
 final acceptedReferenceExtensionsProvider = Provider<Set<String>>(
-  (ref) => TtsEngineConfig.referenceExtensionsFor(
-    ref.watch(ttsEngineTypeProvider),
-    irodoriVariant: ref.watch(irodoriModelVariantProvider),
-  ),
+  (ref) =>
+      TtsEngineConfig.referenceExtensionsFor(ref.watch(ttsEngineTypeProvider)),
 );
 
 /// The reference voices the engine in use can read, for the voice lists of
@@ -93,49 +89,6 @@ abstract class _SettingStringNotifier extends Notifier<String> {
   Future<void> _update(String value) async {
     await _setter(ref.read(settingsRepositoryProvider), value);
     state = value;
-  }
-}
-
-final ttsModelSizeProvider =
-    NotifierProvider<TtsModelSizeNotifier, TtsModelSize>(
-      TtsModelSizeNotifier.new,
-    );
-
-class TtsModelSizeNotifier extends Notifier<TtsModelSize> {
-  @override
-  TtsModelSize build() =>
-      ref.watch(settingsRepositoryProvider).getTtsModelSize();
-
-  Future<void> setTtsModelSize(TtsModelSize size) async {
-    await ref.read(settingsRepositoryProvider).setTtsModelSize(size);
-    state = size;
-  }
-}
-
-final ttsModelDirProvider = Provider<String>((ref) {
-  final modelsBaseDir = ref.watch(modelsDirectoryPathProvider);
-  if (modelsBaseDir == null) return '';
-  final modelSize = ref.watch(ttsModelSizeProvider);
-  return p.join(modelsBaseDir, modelSize.dirName);
-});
-
-final embeddingCacheDirProvider = Provider<String?>((ref) {
-  final libraryPath = ref.watch(libraryPathProvider);
-  if (libraryPath == null) return null;
-  return p.join(p.dirname(libraryPath), 'cache', 'embeddings');
-});
-
-final ttsLanguageProvider = NotifierProvider<TtsLanguageNotifier, TtsLanguage>(
-  TtsLanguageNotifier.new,
-);
-
-class TtsLanguageNotifier extends Notifier<TtsLanguage> {
-  @override
-  TtsLanguage build() => ref.watch(settingsRepositoryProvider).getTtsLanguage();
-
-  Future<void> setLanguage(TtsLanguage language) async {
-    await ref.read(settingsRepositoryProvider).setTtsLanguage(language);
-    state = language;
   }
 }
 
@@ -196,27 +149,22 @@ final ttsEngineTypeProvider =
     );
 
 /// The engine in use: the persisted choice when this platform runs it,
-/// otherwise the first engine it does run.
+/// otherwise the first engine it does run. Without a choice, or with one this
+/// version no longer has, it is the platform's default.
 ///
 /// Every consumer that acts on the engine reads this provider, so resolving
-/// here keeps an engine the platform has no library for — the qwen3 default
-/// on iOS, or a choice restored from a desktop — from ever being loaded. The
-/// persisted value is left alone, so that choice still applies wherever it is
-/// supported.
+/// here keeps an engine the platform has no library for from ever being
+/// loaded. The persisted value is left alone, so that choice still applies
+/// wherever it is supported.
 class TtsEngineTypeNotifier extends Notifier<TtsEngineType> {
-  /// Piper first: it is the one engine every platform runs.
-  static const _fallbackOrder = [
-    TtsEngineType.piper,
-    TtsEngineType.qwen3,
-    TtsEngineType.irodori,
-  ];
-
   @override
   TtsEngineType build() {
-    final persisted = ref.watch(settingsRepositoryProvider).getTtsEngineType();
+    final TtsEngineType chosen =
+        ref.watch(settingsRepositoryProvider).getTtsEngineType() ??
+        ref.watch(defaultTtsEngineProvider);
     final supported = ref.watch(supportedTtsEnginesProvider);
-    if (supported.isEmpty || supported.contains(persisted)) return persisted;
-    return _fallbackOrder.firstWhere(supported.contains);
+    if (supported.isEmpty || supported.contains(chosen)) return chosen;
+    return supported.first;
   }
 
   Future<void> setEngineType(TtsEngineType type) async {
@@ -313,114 +261,11 @@ class PiperNoiseWNotifier extends _SettingDoubleNotifier {
       (repo, value) => repo.setPiperNoiseW(value);
 }
 
-// --- Irodori model variant ---
-
-/// The variants this platform offers, in the order the selector lists them:
-/// those in the platform's Irodori lineup, in enum order.
-final supportedIrodoriVariantsProvider = Provider<List<IrodoriModelVariant>>((
-  ref,
-) {
-  final lineup = ref.watch(irodoriLineupProvider);
-  return [
-    for (final variant in IrodoriModelVariant.values)
-      if (variant.lineups.contains(lineup)) variant,
-  ];
-});
-
-final irodoriModelVariantProvider =
-    NotifierProvider<IrodoriModelVariantNotifier, IrodoriModelVariant>(
-      IrodoriModelVariantNotifier.new,
-    );
-
-/// The variant in use: the persisted choice when this platform runs it,
-/// otherwise the first variant it does run.
-///
-/// The persisted value is left alone, as [TtsEngineTypeNotifier] leaves the
-/// engine: a reader who restores a desktop backup on the iPad keeps their
-/// desktop choice there.
-class IrodoriModelVariantNotifier extends Notifier<IrodoriModelVariant> {
-  @override
-  IrodoriModelVariant build() {
-    final persisted = ref
-        .watch(settingsRepositoryProvider)
-        .getIrodoriModelVariant();
-    final supported = ref.watch(supportedIrodoriVariantsProvider);
-    if (supported.isEmpty || supported.contains(persisted)) return persisted;
-    return supported.first;
-  }
-
-  Future<void> setValue(IrodoriModelVariant value) async {
-    await ref.read(settingsRepositoryProvider).setIrodoriModelVariant(value);
-    state = value;
-  }
-}
-
 // --- Irodori model directory ---
 
-/// Directory holding the selected variant's single GGUF.
-///
-/// Each variant gets its own directory because the native loader refuses to
-/// start when a model directory contains more than one `.gguf`.
+/// Directory holding the Irodori-TTS model's GGUF.
 final irodoriModelDirProvider = Provider<String>((ref) {
   final modelsBaseDir = ref.watch(modelsDirectoryPathProvider);
   if (modelsBaseDir == null) return '';
-  final variant = ref.watch(irodoriModelVariantProvider);
-  return p.join(modelsBaseDir, variant.modelDirName);
+  return p.join(modelsBaseDir, IrodoriModel.dirName);
 });
-
-// --- Irodori synthesis parameters ---
-
-abstract class _SettingIntNotifier extends Notifier<int> {
-  int Function(SettingsRepository) get _getter;
-  Future<void> Function(SettingsRepository, int) get _setter;
-
-  @override
-  int build() => _getter(ref.watch(settingsRepositoryProvider));
-
-  Future<void> setValue(int value) async {
-    await _setter(ref.read(settingsRepositoryProvider), value);
-    state = value;
-  }
-}
-
-final irodoriSpeakerGuidanceScaleProvider =
-    NotifierProvider<IrodoriSpeakerGuidanceScaleNotifier, double>(
-      IrodoriSpeakerGuidanceScaleNotifier.new,
-    );
-
-class IrodoriSpeakerGuidanceScaleNotifier extends _SettingDoubleNotifier {
-  @override
-  double Function(SettingsRepository) get _getter =>
-      (repo) => repo.getIrodoriSpeakerGuidanceScale();
-  @override
-  Future<void> Function(SettingsRepository, double) get _setter =>
-      (repo, value) => repo.setIrodoriSpeakerGuidanceScale(value);
-}
-
-final irodoriCaptionGuidanceScaleProvider =
-    NotifierProvider<IrodoriCaptionGuidanceScaleNotifier, double>(
-      IrodoriCaptionGuidanceScaleNotifier.new,
-    );
-
-class IrodoriCaptionGuidanceScaleNotifier extends _SettingDoubleNotifier {
-  @override
-  double Function(SettingsRepository) get _getter =>
-      (repo) => repo.getIrodoriCaptionGuidanceScale();
-  @override
-  Future<void> Function(SettingsRepository, double) get _setter =>
-      (repo, value) => repo.setIrodoriCaptionGuidanceScale(value);
-}
-
-final irodoriNumInferenceStepsProvider =
-    NotifierProvider<IrodoriNumInferenceStepsNotifier, int>(
-      IrodoriNumInferenceStepsNotifier.new,
-    );
-
-class IrodoriNumInferenceStepsNotifier extends _SettingIntNotifier {
-  @override
-  int Function(SettingsRepository) get _getter =>
-      (repo) => repo.getIrodoriNumInferenceSteps();
-  @override
-  Future<void> Function(SettingsRepository, int) get _setter =>
-      (repo, value) => repo.setIrodoriNumInferenceSteps(value);
-}

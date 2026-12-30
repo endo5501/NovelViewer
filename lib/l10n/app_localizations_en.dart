@@ -124,9 +124,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_modelDataDownload => 'Download model data';
 
   @override
-  String get settings_modelDownloadCompleted => 'Model downloaded';
-
-  @override
   String get settings_retryButton => 'Retry';
 
   @override
@@ -151,29 +148,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_irodoriDownloaded => 'Downloaded';
 
   @override
-  String get settings_irodoriSpeakerGuidanceScale =>
-      'Speaker guidance strength (speaker_guidance_scale)';
-
-  @override
-  String get settings_irodoriCaptionGuidanceScale =>
-      'Caption guidance strength (caption_guidance_scale)';
-
-  @override
-  String get settings_irodoriModelVariant => 'Model version';
-
-  @override
-  String get settings_irodoriVariantNoGuidance =>
-      'This model handles guidance and the inference steps itself, so there is nothing to adjust.';
-
-  @override
-  String get settings_irodoriVariantSlowOnDevice =>
-      'On this device, v5 takes a long time to generate, so each sentence waits two to three times its own length before it plays. Lowering the inference steps below makes it faster.';
-
-  @override
-  String get settings_irodoriVariantNoCaption =>
-      'The selected model does not support captions, so segment memos are not applied during synthesis.';
-
-  @override
   String get settings_irodoriLegacyAssetsFound =>
       'Old-format model data is still present';
 
@@ -183,22 +157,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settings_irodoriLegacyAssetsConfirm =>
       'Delete the old-format model data. This cannot be undone.';
-
-  @override
-  String get settings_irodoriNumInferenceSteps =>
-      'Inference steps (num_inference_steps)';
-
-  @override
-  String get settings_voiceModelTitle => 'Voice model';
-
-  @override
-  String get settings_voiceModelSmall => 'Fast (0.6B)';
-
-  @override
-  String get settings_voiceModelLarge => 'High quality (1.7B)';
-
-  @override
-  String get settings_ttsLanguageLabel => 'TTS language';
 
   @override
   String get settings_referenceAudioLabel => 'Reference audio file';

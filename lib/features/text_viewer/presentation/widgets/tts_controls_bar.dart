@@ -11,6 +11,7 @@ import 'package:novel_viewer/features/app_update/providers/update_providers.dart
 import 'package:novel_viewer/features/tts/presentation/tts_failure_report.dart';
 import 'package:novel_viewer/shared/failure/failure_snackbar.dart';
 import 'package:novel_viewer/features/tts/presentation/tts_edit_dialog.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_database_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_now_playing_provider.dart';
@@ -19,7 +20,6 @@ import 'package:novel_viewer/features/tts/providers/tts_availability_provider.da
 import 'package:novel_viewer/features/tts/providers/tts_export_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_session.dart';
-import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:novel_viewer/shared/database/folder_db_key.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 
@@ -28,7 +28,8 @@ import 'package:novel_viewer/l10n/app_localizations.dart';
 /// state-machine switch, the dialogs it launches (TTS edit, delete
 /// confirmation) and the notices of a playback that ended. Playback itself
 /// belongs to `TtsPlaybackSession`: this bar is replaced whenever the
-/// displayed episode changes. It renders nothing when `ttsModelDir` is empty.
+/// displayed episode changes. It renders nothing while the library location,
+/// and with it the models directory, is unknown.
 class TtsControlsBar extends ConsumerStatefulWidget {
   const TtsControlsBar({super.key, required this.content});
 
@@ -199,7 +200,6 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
           repository: repo,
           episodeId: episode.id,
           episodeFileName: fileName,
-          sampleRate: episode.sampleRate,
         );
       });
 
@@ -377,8 +377,9 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
 
   @override
   Widget build(BuildContext context) {
-    final ttsModelDir = ref.watch(ttsModelDirProvider);
-    if (ttsModelDir.isEmpty) return const SizedBox.shrink();
+    if (ref.watch(modelsDirectoryPathProvider) == null) {
+      return const SizedBox.shrink();
+    }
 
     final selectedFile = ref.watch(selectedFileProvider);
     final audioStateAsync = selectedFile == null
@@ -479,8 +480,8 @@ class _TtsControlsBarState extends ConsumerState<TtsControlsBar>
           const SizedBox(width: 8),
           _playButton(),
           const SizedBox(width: 8),
-          // Absent, not disabled, where MP3 export is unsupported (iOS: the
-          // LAME encoder has no iOS build), so the encoder is never loaded.
+          // Absent, not disabled, where MP3 export is unsupported (iOS, for
+          // which exporting is not designed).
           if (ref.watch(ttsAudioExportSupportedProvider)) ...[
             _exportButtonOrProgress(),
             const SizedBox(width: 8),

@@ -13,9 +13,9 @@ import 'package:novel_viewer/features/text_viewer/presentation/ruby_text_builder
 import 'package:novel_viewer/features/text_viewer/presentation/vertical_text_viewer.dart';
 import 'package:novel_viewer/features/text_viewer/data/text_segment.dart';
 import 'package:novel_viewer/features/text_viewer/providers/text_viewer_providers.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
-import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 
@@ -547,7 +547,6 @@ void main() {
             ttsAudioStateProvider.overrideWith(
               (ref, _) async => TtsAudioState.ready,
             ),
-            ttsModelDirProvider.overrideWith((ref) => '/tmp/tts_model'),
           ],
           child: const MaterialApp(
             locale: Locale('ja'),
@@ -567,34 +566,33 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      // Panel surfaces TTS controls when a model dir is configured —
+      // Panel surfaces TTS controls when the models directory is known —
       // exhaustive (audio, playback) state assertions live in
       // tts_controls_bar_test.dart.
       expect(find.byType(FloatingActionButton), findsAtLeastNWidgets(1));
     });
 
-    testWidgets(
-      'controls hidden while ttsModelDir is empty (no engine configured)',
-      (tester) async {
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              sharedPreferencesProvider.overrideWithValue(prefs),
-              libraryPathProvider.overrideWithValue('/tmp/test/NovelViewer'),
-              fileContentProvider.overrideWith((ref) async => 'テスト'),
-              ttsModelDirProvider.overrideWith((ref) => ''),
-            ],
-            child: const MaterialApp(
-              locale: Locale('ja'),
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(body: TextViewerPanel()),
-            ),
+    testWidgets('controls hidden while the library location is unknown', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            libraryPathProvider.overrideWithValue('/tmp/test/NovelViewer'),
+            fileContentProvider.overrideWith((ref) async => 'テスト'),
+            modelsDirectoryPathProvider.overrideWithValue(null),
+          ],
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: TextViewerPanel()),
           ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(FloatingActionButton), findsNothing);
-      },
-    );
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(FloatingActionButton), findsNothing);
+    });
   });
 }

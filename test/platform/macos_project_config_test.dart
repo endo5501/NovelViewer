@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 /// Drift guard for the macOS dependency integration.
 ///
@@ -124,5 +125,80 @@ void main() {
     test('the Embed Native Libraries phase runs in the Runner target', () {
       expect(runnerBuildPhases(), contains('/* Embed Native Libraries */'));
     });
+
+    group('running the phase', () {
+      late Directory tempDir;
+      late Directory sources;
+      late Directory embedded;
+
+      setUp(() {
+        tempDir = Directory.systemTemp.createTempSync('embed_phase');
+        sources = Directory(p.join(tempDir.path, 'macos', 'Frameworks'))
+          ..createSync(recursive: true);
+        embedded = Directory(p.join(tempDir.path, 'My App.app', 'Frameworks'))
+          ..createSync(recursive: true);
+      });
+      tearDown(() => tempDir.deleteSync(recursive: true));
+
+      void put(Directory dir, String name, [String content = '']) =>
+          File(p.join(dir.path, name)).writeAsStringSync(content);
+
+      /// Runs the phase's own script, as Xcode does, with a codesign that does
+      /// nothing, and answers the names in the app's Frameworks afterwards.
+      List<String> embed() {
+        final escaped = RegExp(
+          r'/\* Embed Native Libraries \*/ = \{.*?shellScript = "((?:\\.|[^"\\])*)";',
+          dotAll: true,
+        ).firstMatch(pbxproj)!.group(1)!;
+        final script = escaped.replaceAllMapped(
+          RegExp(r'\\(.)'),
+          (m) => m[1] == 'n' ? '\n' : m[1]!,
+        );
+        final bin = Directory(p.join(tempDir.path, 'bin'))..createSync();
+        final codesign = File(p.join(bin.path, 'codesign'))
+          ..writeAsStringSync('#!/bin/sh\nexit 0\n');
+        Process.runSync('chmod', ['+x', codesign.path]);
+
+        final result = Process.runSync(
+          '/bin/sh',
+          ['-c', script],
+          environment: {
+            'PATH': '${bin.path}:/usr/bin:/bin',
+            'SRCROOT': p.join(tempDir.path, 'macos'),
+            'BUILT_PRODUCTS_DIR': tempDir.path,
+            'FRAMEWORKS_FOLDER_PATH': 'My App.app/Frameworks',
+            'EXPANDED_CODE_SIGN_IDENTITY': '-',
+          },
+        );
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        return [for (final e in embedded.listSync()) p.basename(e.path)]
+          ..sort();
+      }
+
+      test('copies the dylibs over the ones of an earlier build', () {
+        put(sources, 'libkept.dylib', 'new');
+        put(embedded, 'libkept.dylib', 'old');
+
+        expect(embed(), ['libkept.dylib']);
+        expect(
+          File(p.join(embedded.path, 'libkept.dylib')).readAsStringSync(),
+          'new',
+        );
+      });
+
+      test('removes a dylib an earlier build embedded and that is gone', () {
+        put(sources, 'libkept.dylib');
+        put(embedded, 'libkept.dylib');
+        put(embedded, 'libretired.dylib');
+        // Xcode and Flutter place frameworks in the same directory.
+        Directory(p.join(embedded.path, 'App.framework')).createSync();
+
+        expect(embed(), ['App.framework', 'libkept.dylib']);
+      });
+
+      test('succeeds with no dylib built', () {
+        expect(embed(), isEmpty);
+      });
+    }, skip: Platform.isWindows ? 'The phase is a /bin/sh script' : false);
   });
 }

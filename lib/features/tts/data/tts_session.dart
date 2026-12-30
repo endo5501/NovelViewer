@@ -2,11 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:logging/logging.dart';
-import 'irodori_model_variant.dart';
 import 'package:novel_viewer/shared/utils/temp_directory_utils.dart';
 import 'package:path/path.dart' as p;
 
-import 'irodori_model_spec_installer.dart';
+import 'irodori_model.dart';
 import 'tts_engine_type.dart';
 import 'tts_isolate.dart';
 import '../domain/tts_engine_config.dart';
@@ -23,18 +22,14 @@ class TtsSession {
     required TtsIsolate isolate,
     Logger? logger,
     Duration modelLoadTimeout = const Duration(seconds: 120),
-    IrodoriModelSpecInstaller? irodoriSpecInstaller,
     Future<Directory> Function() temporaryDirectory = ensureTemporaryDirectory,
   }) : _isolate = isolate,
        _temporaryDirectory = temporaryDirectory,
        _log = logger ?? Logger('tts.session'),
-       _irodoriSpecInstaller =
-           irodoriSpecInstaller ?? IrodoriModelSpecInstaller(),
        _modelLoadTimeout = modelLoadTimeout;
 
   final TtsIsolate _isolate;
   final Logger _log;
-  final IrodoriModelSpecInstaller _irodoriSpecInstaller;
 
   /// Where speech.cpp's worker writes an MP3 reference as a WAVE. Found here
   /// because the worker isolate cannot reach path_provider (design D4).
@@ -157,13 +152,6 @@ class TtsSession {
 
     try {
       switch (config) {
-        case Qwen3EngineConfig():
-          _isolate.loadModel(
-            config.modelDir,
-            engineType: TtsEngineType.qwen3,
-            languageId: config.languageId,
-            embeddingCacheDir: config.embeddingCacheDir,
-          );
         case PiperEngineConfig():
           _isolate.loadModel(
             config.modelDir,
@@ -174,44 +162,13 @@ class TtsSession {
             noiseW: config.noiseW,
           );
         case IrodoriEngineConfig():
-          // refWavPath / guidance scales / steps / caption are synthesis-time
-          // parameters (design D8), so only modelDir is needed at load time.
-          // modelDir already encodes the selected variant (each variant has
-          // its own GGUF directory), matching
-          // modelLoadKey = (type, modelDir, variant).
-          //
-          // audio.cpp validates request options against the contract embedded
-          // in the GGUF, which predates duration_correction. Writing the
-          // runtime's own contract beside the model overrides it. Done on every
-          // load so an older copy can never outlive an engine update.
-          // speech.cpp reads no such contract, and it loads a file where
-          // audio.cpp loads a directory.
-          final runtime = config.variant.runtime;
-          if (runtime == IrodoriRuntime.audioCpp) {
-            await _irodoriSpecInstaller.install(config.modelDir);
-          }
-          // audio.cpp reads MP3 itself; speech.cpp is given a WAVE written
-          // from it.
-          final referenceTempDir = runtime == IrodoriRuntime.speechCpp
-              ? await _referenceTempDir()
-              : null;
-          // Duration correction is the exception to load-time minimalism: it is
-          // calibrated per variant, so it travels with the load rather than
-          // with each request.
+          // speech.cpp loads a file. The reference voice and the caption come
+          // with each request, so changing them reloads nothing. An MP3
+          // reference is written there as a WAVE, which is what it reads.
           _isolate.loadModel(
-            switch (runtime) {
-              IrodoriRuntime.audioCpp => config.modelDir,
-              IrodoriRuntime.speechCpp => p.join(
-                config.modelDir,
-                config.variant.ggufFileName,
-              ),
-            },
+            p.join(config.modelDir, IrodoriModel.fileName),
             engineType: TtsEngineType.irodori,
-            durationCorrection: config.variant.needsDurationCorrection,
-            irodoriRuntime: config.variant.runtime,
-            referenceTempDir: referenceTempDir,
-            irodoriAcceptsGuidance: config.variant.acceptsGuidance,
-            irodoriCodecDecoder: config.variant.codecDecoder,
+            referenceTempDir: await _referenceTempDir(),
           );
       }
       final success = await completer.future.timeout(
@@ -240,9 +197,6 @@ class TtsSession {
     required String text,
     String? refWavPath,
     String? caption,
-    double? speakerGuidanceScale,
-    double? captionGuidanceScale,
-    int? numInferenceSteps,
   }) async {
     if (_disposed) {
       throw StateError('TtsSession.synthesize after dispose()');
@@ -281,14 +235,7 @@ class TtsSession {
     });
 
     try {
-      _isolate.synthesize(
-        text,
-        refWavPath: refWavPath,
-        caption: caption,
-        speakerGuidanceScale: speakerGuidanceScale,
-        captionGuidanceScale: captionGuidanceScale,
-        numInferenceSteps: numInferenceSteps,
-      );
+      _isolate.synthesize(text, refWavPath: refWavPath, caption: caption);
       return await completer.future;
     } finally {
       _activeSynthesisCompleter = null;

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +70,49 @@ void main() {
     expect(active(), isNull);
     expect(h.player.isDisposed, isTrue);
     expect(h.container.read(ttsPlaybackNoticeProvider), isNull);
+  });
+
+  group('audio made with a retired engine', () {
+    int rateOf(Uint8List wav) =>
+        ByteData.sublistView(wav).getUint32(24, Endian.little);
+
+    // The harness stores audio at the 24000 Hz of Qwen3-TTS, while the engine
+    // in use answers at 48000 Hz.
+    setUp(() => h.worker = ScriptedTtsIsolate(sampleRate: 48000));
+
+    test('plays as it was stored, and nothing is generated', () async {
+      await h.store('1_a');
+      h.open('1_a');
+      final run = start('1_a');
+      await sounding(1);
+      h.player.finish();
+      await sounding(2);
+      h.player.finish();
+      await run;
+
+      expect(h.player.played, [
+        PlaybackHarness.wav('1_a', 0),
+        PlaybackHarness.wav('1_a', 1),
+      ]);
+      expect(h.player.played.map(rateOf), [24000, 24000]);
+      expect(h.player.playedAt, [1, 1]);
+      expect(h.worker.spoken, isEmpty);
+    });
+
+    test('is kept in an episode the engine in use goes on with', () async {
+      await h.store('1_a', sentences: 1);
+      h.open('1_a');
+      final run = start('1_a');
+      await sounding(1);
+      h.player.finish();
+      await sounding(2);
+      h.player.finish();
+      await run;
+
+      expect(h.player.played.first, PlaybackHarness.wav('1_a', 0));
+      expect(h.player.played.map(rateOf), [24000, 48000]);
+      expect(h.worker.spoken, ['1_a二。']);
+    });
   });
 
   test('pauses and resumes', () async {

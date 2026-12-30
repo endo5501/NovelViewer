@@ -7,7 +7,6 @@ import 'package:novel_viewer/features/tts/data/synthesis_foreground_gate.dart';
 import 'package:novel_viewer/features/tts/data/text_segmenter.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_database.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_repository.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
 import 'package:novel_viewer/features/tts/data/tts_session.dart';
 import 'package:novel_viewer/features/tts/domain/tts_engine_config.dart';
 import 'package:novel_viewer/features/tts/domain/tts_episode_status.dart';
@@ -19,11 +18,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../tts/support/scripted_tts_isolate.dart';
 
-const _config = Qwen3EngineConfig(
-  modelDir: '/fake/model',
-  sampleRate: 24000,
-  languageId: TtsLanguage.defaultLanguageId,
-);
+const _config = IrodoriEngineConfig(modelDir: '/fake/model', sampleRate: 24000);
 
 class _RecordingInhibitor implements SleepInhibitor {
   final calls = <String>[];

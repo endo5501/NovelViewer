@@ -216,6 +216,19 @@ void main() {
 
       expect(find.text('なし（デフォルト音声）'), findsOneWidget);
     });
+
+    testWidgets('shows default for a saved file the engine cannot read', (
+      tester,
+    ) async {
+      await prefs.setString('tts_ref_wav_path', 'narrator.ogg');
+      final voicesDir = Directory(p.join(tempDir.path, 'voices'))..createSync();
+      File(p.join(voicesDir.path, 'narrator.ogg')).writeAsStringSync('');
+
+      await navigateToTtsTab(tester);
+
+      expect(find.text('なし（デフォルト音声）'), findsOneWidget);
+      expect(prefs.getString('tts_ref_wav_path'), 'narrator.ogg');
+    });
   });
 
   group('On iOS with Irodori-TTS', () {

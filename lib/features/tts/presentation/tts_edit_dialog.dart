@@ -141,7 +141,7 @@ class _TtsEditDialogState extends ConsumerState<TtsEditDialog> {
 
     controller.onSynthesisFailed = showSynthesisFailure;
 
-    // Resolve the active engine's real sample rate (Qwen3=24000, Piper=22050)
+    // Resolve the active engine's real sample rate (Irodori-TTS=48000, Piper=22050)
     // instead of hard-coding it, so the episode's sample_rate metadata matches
     // the generated audio and MP3 export does not pitch-shift Piper episodes.
     final engineType = ref.read(ttsEngineTypeProvider);

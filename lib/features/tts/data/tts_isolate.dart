@@ -5,51 +5,63 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:logging/logging.dart';
-import 'irodori_model_variant.dart';
-import 'package:path/path.dart' as p;
 
-import 'audiocpp_native_bindings.dart';
-import 'irodori_synthesis_engine.dart';
-import 'irodori_tts_engine.dart';
 import 'mp3_decoder.dart';
 import 'mp3_reference_converter.dart';
 import 'piper_tts_engine.dart';
 import 'speech_cpp_irodori_engine.dart';
-import 'tts_engine.dart';
+import 'tts_synthesis_result.dart';
 import 'tts_engine_type.dart';
-import 'tts_language.dart';
-import 'tts_native_bindings.dart';
 
 final _log = Logger('tts.isolate');
 
-/// Owns the native abort flag for a [TtsIsolate] session. Its lifetime is
-/// independent of any synthesis context, so the main Isolate can signal abort
-/// at any time — including during a model reload — without touching freed
-/// memory (fixes the F111 use-after-free).
+/// The abort flag of one [TtsIsolate] session. Its lifetime is independent of
+/// any loaded model, so the main isolate can signal abort at any time,
+/// including during a model reload, without touching freed memory.
 abstract class TtsAbortHandle {
-  /// Native address of the handle, passed to the worker so it can wire the
-  /// handle into `qwen3_tts_init`. `0` when no native handle backs this.
+  /// Native address of the flag, passed to the worker so the engine can read
+  /// it while it synthesizes.
   int get address;
 
   /// Set the abort flag. Safe to call from any isolate at any time.
   void abort();
 
-  /// Release the native handle. Called only after the worker has terminated.
+  /// Release the flag. Called only after the worker has terminated.
   void free();
 }
 
-/// The native libraries that read an abort handle. One engine type can run on
-/// more than one of them: Irodori-TTS runs on audio.cpp on the desktop and on
-/// speech.cpp on iOS.
-enum TtsAbortFamily {
-  /// qwen3_tts_ffi, read by Qwen3-TTS.
-  qwen3,
+/// Creates the abort handle of a session. Injectable for tests.
+typedef TtsAbortHandleFactory = TtsAbortHandle Function();
 
-  /// audiocpp_ffi, read by Irodori-TTS on audio.cpp.
-  audioCpp,
+/// One 32-bit word the main isolate allocates, which the worker's speech.cpp
+/// callbacks read at each sampler step and decoded window
+/// (`SpeechCppSynthesisRun`). Piper reads no flag.
+///
+/// speech.cpp has no abort handle of its own, and cancelling a request from
+/// here would race the worker freeing it, so the flag is plain memory no
+/// library owns. That also makes it available in a build without speech_cpp.
+///
+/// `dart:ffi` has no atomics. Correctness rests on an aligned 32-bit store
+/// here and an aligned 32-bit load on the worker, which arm64 and x86-64 never
+/// tear; a store the worker sees late costs one more sampler step at most.
+/// An abort that lands between the worker's reset and the next synthesis would
+/// be lost, which the controllers prevent by not sending another synthesis
+/// after stopping.
+class TtsAbortFlag implements TtsAbortHandle {
+  TtsAbortFlag._(this._flag);
 
-  /// speech.cpp, read by Irodori-TTS on speech.cpp.
-  speechCpp,
+  factory TtsAbortFlag.allocate() => TtsAbortFlag._(calloc<Int32>());
+
+  final Pointer<Int32> _flag;
+
+  @override
+  int get address => _flag.address;
+
+  @override
+  void abort() => _flag.value = 1;
+
+  @override
+  void free() => calloc.free(_flag);
 }
 
 /// An isolate-owned copy of [audio] holding exactly its samples, to send to
@@ -65,144 +77,6 @@ Float32List copyAudioForTransfer(Float32List audio) =>
       audio.buffer.asByteData(audio.offsetInBytes, audio.lengthInBytes),
     ]).materialize().asFloat32List();
 
-/// The family whose abort handle [engineType] reads, given the platform's
-/// Irodori [runtime]; null for Piper, which has none.
-TtsAbortFamily? abortFamilyFor(
-  TtsEngineType engineType,
-  IrodoriRuntime runtime,
-) => switch (engineType) {
-  TtsEngineType.qwen3 => TtsAbortFamily.qwen3,
-  TtsEngineType.irodori => switch (runtime) {
-    IrodoriRuntime.audioCpp => TtsAbortFamily.audioCpp,
-    IrodoriRuntime.speechCpp => TtsAbortFamily.speechCpp,
-  },
-  TtsEngineType.piper => null,
-};
-
-/// Creates the per-family abort handles for a session. Injectable for tests.
-/// Returns a handle keyed by the [TtsAbortFamily] that will read it. A family
-/// whose native library is unavailable is simply absent from the map (that
-/// engine then has no native abort). Piper never has a handle.
-typedef TtsAbortHandleFactory = Map<TtsAbortFamily, TtsAbortHandle> Function();
-
-/// FFI-backed abort handle. Parameterized over the owning library's abort /
-/// free functions so it is created — and later freed — by the SAME native DLL
-/// that will dereference it. Each engine family owns its own handle
-/// (qwen3_tts_ffi allocates the qwen3 handle, audiocpp_ffi allocates the
-/// irodori handle); a handle is never wired into a different engine's DLL, so
-/// no cross-DLL handle sharing occurs.
-class _NativeAbortHandle implements TtsAbortHandle {
-  _NativeAbortHandle(
-    this._handle, {
-    required this.abortFn,
-    required this.freeFn,
-  });
-
-  final Pointer<Void> _handle;
-  final void Function(Pointer<Void>) abortFn;
-  final void Function(Pointer<Void>) freeFn;
-
-  @override
-  int get address => _handle.address;
-
-  @override
-  void abort() => abortFn(_handle);
-
-  @override
-  void free() => freeFn(_handle);
-}
-
-/// The abort handle of Irodori-TTS on speech.cpp: one 32-bit word this
-/// isolate allocates, which the worker's speech.cpp callbacks read at each
-/// sampler step and decoded window (`SpeechCppSynthesisRun`).
-///
-/// speech.cpp has no abort handle of its own, and cancelling a request from
-/// here would race the worker freeing it, so the flag is plain memory no
-/// library owns. That also makes it available in a build without speech_cpp.
-///
-/// `dart:ffi` has no atomics. Correctness rests on an aligned 32-bit store
-/// here and an aligned 32-bit load on the worker, which arm64 and x86-64 never
-/// tear; a store the worker sees late costs one more sampler step at most.
-/// As with the other handles, an abort that lands between the worker's reset
-/// and the next synthesis would be lost, which the controllers prevent by not
-/// sending another synthesis after stopping.
-class SpeechCppAbortHandle implements TtsAbortHandle {
-  SpeechCppAbortHandle._(this._flag);
-
-  factory SpeechCppAbortHandle.allocate() =>
-      SpeechCppAbortHandle._(calloc<Int32>());
-
-  final Pointer<Int32> _flag;
-
-  @override
-  int get address => _flag.address;
-
-  @override
-  void abort() => _flag.value = 1;
-
-  @override
-  void free() => calloc.free(_flag);
-}
-
-/// Opens a native library and allocates one abort handle from it, backed by
-/// that library's own abort/free functions. Returns null (never throws) when
-/// the DLL is unavailable or its native create returns nullptr, so a missing
-/// engine family degrades to "no native abort" for that family only.
-TtsAbortHandle? _openNativeAbortHandle<B>({
-  required B Function() open,
-  required Pointer<Void> Function(B) createOf,
-  required void Function(Pointer<Void>) Function(B) abortOf,
-  required void Function(Pointer<Void>) Function(B) freeOf,
-}) {
-  try {
-    final bindings = open();
-    final handle = createOf(bindings);
-    if (handle == nullptr) return null;
-    return _NativeAbortHandle(
-      handle,
-      abortFn: abortOf(bindings),
-      freeFn: freeOf(bindings),
-    );
-  } catch (e) {
-    _log.warning('native abort handle unavailable: $e');
-    return null;
-  }
-}
-
-/// Allocates one abort handle per available engine family. Each handle is
-/// created — and will be freed — by the SAME DLL that dereferences it, so no
-/// handle is ever shared across DLLs.
-Map<TtsAbortFamily, TtsAbortHandle> _defaultAbortHandleFactory() {
-  final handles = <TtsAbortFamily, TtsAbortHandle>{};
-
-  final qwen3 = _openNativeAbortHandle<TtsNativeBindings>(
-    open: TtsNativeBindings.open,
-    createOf: (b) => b.createAbortHandle(),
-    abortOf: (b) => b.abort,
-    freeOf: (b) => b.freeAbortHandle,
-  );
-  if (qwen3 != null) handles[TtsAbortFamily.qwen3] = qwen3;
-
-  final audiocpp = _openNativeAbortHandle<AudiocppNativeBindings>(
-    open: AudiocppNativeBindings.open,
-    createOf: (b) => b.createAbortHandle(),
-    abortOf: (b) => b.abort,
-    freeOf: (b) => b.freeAbortHandle,
-  );
-  if (audiocpp != null) handles[TtsAbortFamily.audioCpp] = audiocpp;
-
-  handles[TtsAbortFamily.speechCpp] = SpeechCppAbortHandle.allocate();
-
-  if (!handles.containsKey(TtsAbortFamily.qwen3) &&
-      !handles.containsKey(TtsAbortFamily.audioCpp)) {
-    _log.warning(
-      'no qwen3 or audio.cpp library available; their abort is '
-      'disabled',
-    );
-  }
-  return handles;
-}
-
 // Messages sent to the TTS isolate
 
 sealed class TtsIsolateMessage {}
@@ -210,73 +84,37 @@ sealed class TtsIsolateMessage {}
 class LoadModelMessage extends TtsIsolateMessage {
   LoadModelMessage({
     required this.modelDir,
-    this.engineType = TtsEngineType.qwen3,
-    this.nThreads = 4,
-    this.languageId = TtsLanguage.defaultLanguageId,
+    required this.engineType,
     this.dicDir,
     this.lengthScale,
     this.noiseScale,
     this.noiseW,
-    this.embeddingCacheDir,
     this.abortHandleAddress = 0,
-    this.durationCorrection = false,
-    this.irodoriRuntime = IrodoriRuntime.audioCpp,
     this.referenceTempDir,
-    this.irodoriAcceptsGuidance = false,
-    this.irodoriCodecDecoder,
   });
+  // The model file for Irodori-TTS and Piper alike.
   final String modelDir;
   final TtsEngineType engineType;
-  final int nThreads;
-  final int languageId;
-  // Native address of the abort handle for THIS engine family (0 = none):
-  // the qwen3 handle for qwen3, the audiocpp handle for irodori, 0 for piper.
-  // Wired into the engine's native init so the abort flag is checked during
-  // synthesis. The address must match the engine being loaded — a handle is
-  // only ever dereferenced by the DLL that allocated it.
+  // Native address of the session's abort flag (0 = none), which the engine
+  // checks while it synthesizes. Piper ignores it.
   final int abortHandleAddress;
   // Piper-specific
   final String? dicDir;
   final double? lengthScale;
   final double? noiseScale;
   final double? noiseW;
-  final String? embeddingCacheDir;
-  // Irodori-specific: whether captioned synthesis on this model asks the
-  // engine to bound the generated length. A property of the model variant, so
-  // it travels with the load rather than with each synthesis request.
-  final bool durationCorrection;
-  // Irodori-specific: the native runtime the variant's GGUF is read by, which
-  // decides the engine the worker opens and the abort handle it is given.
-  final IrodoriRuntime irodoriRuntime;
-  // Irodori on speech.cpp: where an MP3 reference is written as a WAVE before
+  // Irodori-specific: where an MP3 reference is written as a WAVE before
   // speech.cpp takes it. Null leaves MP3 references unsupported.
   final String? referenceTempDir;
-  // Irodori on speech.cpp: whether the model takes the guidance scales and
-  // the step count, a property of the variant.
-  final bool irodoriAcceptsGuidance;
-  // Irodori on speech.cpp: the decoder the variant's latent is turned into
-  // audio with, sent as `codec_decoder`; null for the codec's own.
-  final String? irodoriCodecDecoder;
 }
 
 class SynthesizeMessage extends TtsIsolateMessage {
-  SynthesizeMessage({
-    required this.text,
-    this.refWavPath,
-    this.caption,
-    this.speakerGuidanceScale,
-    this.captionGuidanceScale,
-    this.numInferenceSteps,
-  });
+  SynthesizeMessage({required this.text, this.refWavPath, this.caption});
   final String text;
+  // Irodori-only synthesis-time parameters, ignored by Piper. Changing them
+  // must NOT reload the model (they are absent from modelLoadKey).
   final String? refWavPath;
-  // Irodori-only synthesis-time parameters. Ignored by the qwen3/piper
-  // branches; passed to IrodoriTtsEngine.synthesize (design D8). Changing any
-  // of these must NOT reload the model (they are absent from modelLoadKey).
   final String? caption;
-  final double? speakerGuidanceScale;
-  final double? captionGuidanceScale;
-  final int? numInferenceSteps;
 }
 
 class DisposeMessage extends TtsIsolateMessage {
@@ -322,7 +160,7 @@ class WorkerDiedResponse extends TtsIsolateResponse {
 
 class TtsIsolate {
   TtsIsolate({TtsAbortHandleFactory? abortHandleFactory})
-    : _abortHandleFactory = abortHandleFactory ?? _defaultAbortHandleFactory;
+    : _abortHandleFactory = abortHandleFactory ?? TtsAbortFlag.allocate;
 
   final TtsAbortHandleFactory _abortHandleFactory;
 
@@ -356,16 +194,14 @@ class TtsIsolate {
   /// [WorkerDiedResponse] does not replay on the broadcast stream).
   bool get hasWorkerDied => _workerDeathSignaled;
 
-  /// Per-family abort handles, keyed by the [TtsAbortFamily] that reads each.
-  /// Created once at [spawn] and freed only after the worker Isolate has
-  /// terminated, so each address is stable across model reloads and [abort]
-  /// never touches a freed synthesis context.
-  Map<TtsAbortFamily, TtsAbortHandle> _abortHandles = const {};
+  /// Created once at [spawn] and freed only after the worker isolate has
+  /// terminated, so its address is stable across model reloads and [abort]
+  /// never touches freed memory.
+  TtsAbortHandle? _abortHandle;
 
-  /// Native address of the abort handle for [family] (null when that family
-  /// has no native handle). Exposed for tests.
-  int? debugAbortHandleAddressFor(TtsAbortFamily family) =>
-      _abortHandles[family]?.address;
+  /// Native address of the abort handle, null while there is none. Exposed for
+  /// tests.
+  int? get debugAbortHandleAddress => _abortHandle?.address;
 
   /// Timeout for graceful shutdown before force-killing the isolate.
   static const _disposeTimeout = Duration(seconds: 2);
@@ -373,10 +209,9 @@ class TtsIsolate {
   Stream<TtsIsolateResponse> get responses => _responseController.stream;
 
   Future<void> spawn() async {
-    // Create the per-engine abort handles before spawning the worker so their
-    // addresses are available for the very first loadModel and for abort() at
-    // any time.
-    _abortHandles = _abortHandleFactory();
+    // Create the abort handle before spawning the worker so its address is
+    // available for the very first loadModel and for abort() at any time.
+    _abortHandle = _abortHandleFactory();
 
     try {
       _receivePort = ReceivePort();
@@ -424,13 +259,11 @@ class TtsIsolate {
       _spawnCompleter = null;
     } catch (_) {
       // Spawning failed (or the worker died before delivering its SendPort);
-      // release the native handles we just created so they are not leaked when
+      // release the handle we just created so it is not leaked when
       // the caller treats spawn() failure as "nothing was started".
       _spawnCompleter = null;
-      for (final handle in _abortHandles.values) {
-        handle.free();
-      }
-      _abortHandles = const {};
+      _abortHandle?.free();
+      _abortHandle = null;
       _receivePort?.close();
       _receivePort = null;
       _errorPort?.close();
@@ -475,78 +308,38 @@ class TtsIsolate {
 
   void loadModel(
     String modelDir, {
-    TtsEngineType engineType = TtsEngineType.qwen3,
-    int nThreads = 4,
-    int languageId = TtsLanguage.defaultLanguageId,
+    required TtsEngineType engineType,
     String? dicDir,
     double? lengthScale,
     double? noiseScale,
     double? noiseW,
-    String? embeddingCacheDir,
-    bool durationCorrection = false,
-    IrodoriRuntime irodoriRuntime = IrodoriRuntime.audioCpp,
     String? referenceTempDir,
-    bool irodoriAcceptsGuidance = false,
-    String? irodoriCodecDecoder,
   }) {
-    final abortFamily = abortFamilyFor(engineType, irodoriRuntime);
     _sendPort?.send(
       LoadModelMessage(
         modelDir: modelDir,
         engineType: engineType,
-        nThreads: nThreads,
-        languageId: languageId,
         dicDir: dicDir,
         lengthScale: lengthScale,
         noiseScale: noiseScale,
         noiseW: noiseW,
-        embeddingCacheDir: embeddingCacheDir,
-        durationCorrection: durationCorrection,
-        irodoriRuntime: irodoriRuntime,
         referenceTempDir: referenceTempDir,
-        irodoriAcceptsGuidance: irodoriAcceptsGuidance,
-        irodoriCodecDecoder: irodoriCodecDecoder,
-        // Send the handle of the library this engine runs on, so the address
-        // is only ever dereferenced by the code it was made for (no cross-DLL
-        // wiring).
-        abortHandleAddress: abortFamily == null
-            ? 0
-            : _abortHandles[abortFamily]?.address ?? 0,
+        abortHandleAddress: _abortHandle?.address ?? 0,
       ),
     );
   }
 
-  void synthesize(
-    String text, {
-    String? refWavPath,
-    String? caption,
-    double? speakerGuidanceScale,
-    double? captionGuidanceScale,
-    int? numInferenceSteps,
-  }) {
+  void synthesize(String text, {String? refWavPath, String? caption}) {
     _sendPort?.send(
-      SynthesizeMessage(
-        text: text,
-        refWavPath: refWavPath,
-        caption: caption,
-        speakerGuidanceScale: speakerGuidanceScale,
-        captionGuidanceScale: captionGuidanceScale,
-        numInferenceSteps: numInferenceSteps,
-      ),
+      SynthesizeMessage(text: text, refWavPath: refWavPath, caption: caption),
     );
   }
 
-  /// Abort any in-progress synthesis by setting the native abort flag directly.
-  /// This bypasses the worker Isolate's event loop (which is blocked during
-  /// synthesis) by writing to the abort handles, whose lifetimes are
-  /// independent of the synthesis context. Every live handle is set; flagging
-  /// the inactive engine's handle is harmless because synthesis start clears it
-  /// per-engine via resetAbort.
-  void abort() {
-    for (final handle in _abortHandles.values) {
-      handle.abort();
-    }
-  }
+  /// Abort any in-progress synthesis by setting the abort flag directly. This
+  /// bypasses the worker isolate's event loop, which is blocked during
+  /// synthesis. A flag set while nothing runs is harmless: the start of the
+  /// next synthesis clears it.
+  void abort() => _abortHandle?.abort();
 
   Future<void> dispose() async {
     // Suppress the spawn-registered death listeners: the exit we are about to
@@ -559,7 +352,7 @@ class TtsIsolate {
     var workerExited = _workerExited;
     if (isolate != null && !_workerExited) {
       // Abort any in-progress synthesis so the worker Isolate's event loop
-      // becomes responsive to DisposeMessage, enabling qwen3_tts_free().
+      // becomes responsive to DisposeMessage, which frees the model.
       abort();
 
       // Listen for isolate exit to know when it has terminated
@@ -589,20 +382,13 @@ class TtsIsolate {
     _exitPort?.close();
     _exitPort = null;
     _sendPort = null;
-    // Free the abort handles only if the worker exited cleanly. On the
-    // force-kill path the worker may still be blocked in a native synthesis FFI
-    // call (Isolate.kill cannot interrupt in-flight native code), and its ggml
-    // abort_callback can still read handle->abort_flag — freeing here would
-    // reintroduce the F111 use-after-free, just on the timeout branch. Leak the
-    // tiny handles in that rare case (the previous ctx-based design likewise
-    // freed nothing on timeout). Each handle is freed by the same DLL that
-    // allocated it (its own freeFn).
-    if (workerExited) {
-      for (final handle in _abortHandles.values) {
-        handle.free();
-      }
-    }
-    _abortHandles = const {};
+    // Free the abort handle only if the worker exited cleanly. On the
+    // force-kill path the worker may still be blocked in a native synthesis
+    // call (Isolate.kill cannot interrupt in-flight native code) whose
+    // callbacks read the flag, so freeing it here would be a use after free.
+    // Leak the four bytes in that rare case.
+    if (workerExited) _abortHandle?.free();
+    _abortHandle = null;
     if (!_responseController.isClosed) {
       _responseController.close();
     }
@@ -612,16 +398,12 @@ class TtsIsolate {
     final receivePort = ReceivePort();
     mainSendPort.send(receivePort.sendPort);
 
-    TtsEngine? qwen3Engine;
     PiperTtsEngine? piperEngine;
-    IrodoriSynthesisEngine? irodoriEngine;
+    SpeechCppIrodoriEngine? irodoriEngine;
     TtsEngineType? activeEngineType;
-    String? embeddingCacheDir;
 
     bool isEngineLoaded() {
       switch (activeEngineType) {
-        case TtsEngineType.qwen3:
-          return qwen3Engine?.isLoaded ?? false;
         case TtsEngineType.piper:
           return piperEngine?.isLoaded ?? false;
         case TtsEngineType.irodori:
@@ -632,44 +414,19 @@ class TtsIsolate {
     }
 
     TtsSynthesisResult doSynthesize(SynthesizeMessage message) {
-      final text = message.text;
-      final refWavPath = message.refWavPath;
       switch (activeEngineType!) {
-        case TtsEngineType.qwen3:
-          if (refWavPath != null && embeddingCacheDir != null) {
-            return qwen3Engine!.synthesizeWithVoiceCached(
-              text,
-              refWavPath,
-              embeddingCacheDir: embeddingCacheDir!,
-            );
-          }
-          return refWavPath != null
-              ? qwen3Engine!.synthesizeWithVoice(text, refWavPath)
-              : qwen3Engine!.synthesize(text);
         case TtsEngineType.piper:
-          return piperEngine!.synthesize(text);
+          return piperEngine!.synthesize(message.text);
         case TtsEngineType.irodori:
-          // caption / guidance / steps are synthesis-time parameters (design
-          // D8). Invariant: every production call site that builds a
-          // SynthesizeMessage for the irodori engine always supplies
-          // speakerGuidanceScale/captionGuidanceScale/numInferenceSteps
-          // (product defaults live in settings_repository.dart, not here) —
-          // so a null here is a caller bug, not a value to silently paper
-          // over with a fallback.
           return irodoriEngine!.synthesize(
-            text,
-            refWavPath: refWavPath,
+            message.text,
+            refWavPath: message.refWavPath,
             caption: message.caption,
-            speakerGuidanceScale: message.speakerGuidanceScale!,
-            captionGuidanceScale: message.captionGuidanceScale!,
-            numInferenceSteps: message.numInferenceSteps!,
           );
       }
     }
 
     void disposeEngines() {
-      qwen3Engine?.dispose();
-      qwen3Engine = null;
       piperEngine?.dispose();
       piperEngine = null;
       irodoriEngine?.dispose();
@@ -683,18 +440,6 @@ class TtsIsolate {
           disposeEngines();
 
           switch (message.engineType) {
-            case TtsEngineType.qwen3:
-              final next = TtsEngine.open();
-              next.loadModel(
-                message.modelDir,
-                nThreads: message.nThreads,
-                abortHandle: Pointer<Void>.fromAddress(
-                  message.abortHandleAddress,
-                ),
-              );
-              next.setLanguage(message.languageId);
-              qwen3Engine = next;
-
             case TtsEngineType.piper:
               final next = PiperTtsEngine.open();
               next.loadModel(message.modelDir, dicDir: message.dicDir ?? '');
@@ -710,52 +455,24 @@ class TtsIsolate {
               piperEngine = next;
 
             case TtsEngineType.irodori:
-              // The runtime comes with the variant, never from the platform:
-              // the variant's GGUF is what one of them can read.
-              switch (message.irodoriRuntime) {
-                case IrodoriRuntime.audioCpp:
-                  final next = IrodoriTtsEngine.open();
-                  next.loadModel(
-                    message.modelDir,
-                    nThreads: message.nThreads,
-                    abortHandle: Pointer<Void>.fromAddress(
-                      message.abortHandleAddress,
-                    ),
-                    durationCorrection: message.durationCorrection,
-                  );
-                  irodoriEngine = next;
-                case IrodoriRuntime.speechCpp:
-                  final tempDir = message.referenceTempDir;
-                  final next = SpeechCppIrodoriEngine.open(
-                    convertMp3: tempDir == null
-                        ? null
-                        : Mp3ReferenceConverter(
-                            tempDir: tempDir,
-                            openDecoder: () =>
-                                Mp3Decoder(LameDecoderBindings.open()),
-                          ).toWav,
-                  );
-                  next.loadModel(
-                    message.modelDir,
-                    abortHandleAddress: message.abortHandleAddress,
-                    acceptsGuidance: message.irodoriAcceptsGuidance,
-                    codecDecoder: message.irodoriCodecDecoder,
-                  );
-                  irodoriEngine = next;
-              }
+              final tempDir = message.referenceTempDir;
+              final next = SpeechCppIrodoriEngine.open(
+                convertMp3: tempDir == null
+                    ? null
+                    : Mp3ReferenceConverter(
+                        tempDir: tempDir,
+                        openDecoder: () =>
+                            Mp3Decoder(LameDecoderBindings.open()),
+                      ).toWav,
+              );
+              next.loadModel(
+                message.modelDir,
+                abortHandleAddress: message.abortHandleAddress,
+              );
+              irodoriEngine = next;
           }
 
           activeEngineType = message.engineType;
-          // Include model dir basename in cache path to prevent cross-model
-          // cache contamination (e.g. 0.6b vs 1.7b produce different sizes).
-          if (message.embeddingCacheDir != null) {
-            embeddingCacheDir = p.join(
-              message.embeddingCacheDir!,
-              p.basename(message.modelDir),
-            );
-          } else {
-            embeddingCacheDir = null;
-          }
           mainSendPort.send(ModelLoadedResponse(success: true));
         } catch (e) {
           disposeEngines();
@@ -776,7 +493,6 @@ class TtsIsolate {
             return;
           }
 
-          qwen3Engine?.resetAbort();
           irodoriEngine?.resetAbort();
           final result = doSynthesize(message);
 

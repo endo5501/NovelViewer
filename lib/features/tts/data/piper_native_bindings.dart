@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-import 'tts_engine.dart';
+import 'tts_synthesis_result.dart';
 
 // Bindings for upstream piper-plus's official C API (src/cpp/piper_plus.h,
 // PIPER_PLUS_API_VERSION 1). The struct layouts below mirror that header field

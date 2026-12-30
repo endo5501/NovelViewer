@@ -16,7 +16,6 @@ import 'package:novel_viewer/features/text_viewer/providers/text_viewer_provider
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
-import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Escape while the speed menu is open.
@@ -42,7 +41,6 @@ void main() {
             (ref) => Completer<void>().future,
           ),
           ttsSupportedProvider.overrideWithValue(true),
-          ttsModelDirProvider.overrideWithValue('/fake/model'),
           ttsAudioStateProvider.overrideWith(
             (ref, _) async => TtsAudioState.ready,
           ),

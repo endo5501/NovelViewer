@@ -15,7 +15,7 @@
 #
 # Usage: scripts/measure_ios.sh <integration_test/...dart> -d <device> [flutter drive arguments...]
 #   e.g. scripts/measure_ios.sh integration_test/speech_cpp_ios_test.dart \
-#          -d <device UDID> --dart-define=SPEECH_CPP_VARIANT=q4_k
+#          -d <device UDID> --dart-define=NAME=value
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

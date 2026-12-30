@@ -27,22 +27,6 @@ enum ProgressSyncSignIn {
   ios,
 }
 
-/// The set of Irodori-TTS variants a platform offers.
-///
-/// Declared beside the capability model rather than with the Irodori variants
-/// so that this model, like [ProgressSyncSignIn], depends on nothing in the
-/// features. Each variant names the lineups it belongs to
-/// (`irodori-model-variant`): the desktop runs both audio.cpp and speech.cpp,
-/// so the runtime alone no longer says which variants a platform offers.
-enum IrodoriLineup {
-  /// macOS and Windows: v3 and v4 on audio.cpp, v5 on speech.cpp.
-  desktop,
-
-  /// iOS: speech.cpp only, since audio.cpp's models exceed the memory an iPad
-  /// grants an app.
-  ios,
-}
-
 /// How the app keeps the system from going to sleep by itself during long work.
 enum SleepInhibition {
   none,
@@ -57,14 +41,13 @@ enum SleepInhibition {
 class PlatformCapabilities {
   const PlatformCapabilities({
     required this.piperTts,
-    required this.qwen3Tts,
     required this.irodoriTts,
+    this.irodoriTtsByDefault = true,
     required this.ttsAudioExport,
     required this.appUpdate,
     required this.llmSummary,
     required this.onDeviceLlm,
     this.progressSyncSignIn = ProgressSyncSignIn.desktop,
-    this.irodoriLineup = IrodoriLineup.desktop,
     this.voiceRecording = true,
     this.voiceFileDragDrop = true,
     this.voicesFolderReveal = true,
@@ -77,11 +60,8 @@ class PlatformCapabilities {
   ///
   /// Speech synthesis is answered per engine, because each runs on a native
   /// library built per platform and they do not share an answer. Piper is
-  /// built and verified for iOS (piper-ios-build). Qwen3-TTS has no iOS
-  /// library, so it is withheld there. Irodori-TTS is offered everywhere, on a
-  /// runtime that differs by platform: audio.cpp's model exceeds the memory an
-  /// iPad grants an app, and speech.cpp's v4.1 Small MF fits
-  /// (speech-cpp-ios-build). MP3 export is withheld on iOS: the iOS LAME build
+  /// built and verified for iOS (piper-ios-build). Irodori-TTS is offered
+  /// everywhere, on speech.cpp. MP3 export is withheld on iOS: the iOS LAME build
   /// is there to decode MP3 reference voices, and export is not verified on
   /// iOS.
   ///
@@ -130,9 +110,8 @@ class PlatformCapabilities {
     required bool isMacOS,
     bool isWindows = false,
   }) : piperTts = true,
-       qwen3Tts = !isIOS,
        irodoriTts = true,
-       irodoriLineup = isIOS ? IrodoriLineup.ios : IrodoriLineup.desktop,
+       irodoriTtsByDefault = !isIOS,
        voiceRecording = !isIOS,
        voiceFileDragDrop = !isIOS,
        voicesFolderReveal = !isIOS,
@@ -153,19 +132,18 @@ class PlatformCapabilities {
 
   /// Speech synthesis, its settings, and the reading dictionary that feeds it:
   /// available wherever at least one engine is.
-  bool get textToSpeech => piperTts || qwen3Tts || irodoriTts;
+  bool get textToSpeech => piperTts || irodoriTts;
 
   /// Speech synthesis with the Piper engine.
   final bool piperTts;
 
-  /// Speech synthesis with the Qwen3-TTS engine.
-  final bool qwen3Tts;
-
   /// Speech synthesis with the Irodori-TTS engine.
   final bool irodoriTts;
 
-  /// The Irodori-TTS variants offered here.
-  final IrodoriLineup irodoriLineup;
+  /// Whether Irodori-TTS is the engine used until the reader chooses one,
+  /// rather than Piper. Not on iOS: readers there who never chose use Piper,
+  /// and an update must not ask them for a 1.76 GB model.
+  final bool irodoriTtsByDefault;
 
   /// Recording a reference voice with the microphone.
   final bool voiceRecording;

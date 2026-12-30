@@ -46,13 +46,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # irodori_model_spec_asset_test compares the bundled model contract with
-      # the engine's copy under third_party/audio.cpp, and a shipped contract
-      # that has drifted from the engine silently narrows the request options
-      # the engine will accept. No other test reads a submodule.
-      - name: Fetch the audio.cpp submodule
-        run: git submodule update --init --depth 1 third_party/audio.cpp
-
       - uses: ./.github/actions/setup-flutter-windows
 
       - name: Run tests

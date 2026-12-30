@@ -12,7 +12,6 @@ import 'package:novel_viewer/features/text_viewer/presentation/text_viewer_panel
 import 'package:novel_viewer/features/text_viewer/providers/text_viewer_providers.dart';
 import 'package:novel_viewer/features/tts/providers/tts_audio_state_provider.dart';
 import 'package:novel_viewer/features/tts/providers/tts_playback_providers.dart';
-import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 
@@ -49,7 +48,6 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         libraryPathProvider.overrideWithValue('/tmp/test/NovelViewer'),
         fileContentProvider.overrideWith((ref) async => 'テスト小説の内容です。'),
-        ttsModelDirProvider.overrideWithValue('/tmp/test/models/tts'),
         currentDirectoryProvider.overrideWith(() {
           return CurrentDirectoryNotifier(tempDirPath);
         }),

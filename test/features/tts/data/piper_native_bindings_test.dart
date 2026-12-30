@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/piper_native_bindings.dart';
-import 'package:novel_viewer/features/tts/data/tts_engine.dart';
+import 'package:novel_viewer/features/tts/data/tts_synthesis_result.dart';
 
 void main() {
   group('PiperNativeBindings', () {

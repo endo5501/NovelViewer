@@ -1,11 +1,14 @@
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_viewer/features/tts/data/lame_enc_bindings.dart';
+import 'package:novel_viewer/features/tts/data/mp3_decoder.dart';
 import 'package:novel_viewer/features/tts/data/tts_audio_export_service.dart';
 import 'package:novel_viewer/features/tts/data/wav_writer.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   group('extractPcmFromWav', () {
@@ -46,136 +49,95 @@ void main() {
   });
 
   group('encodeSegmentsToMp3', () {
-    test('encodes multiple WAV segments directly to MP3 file', () async {
-      if (!Platform.isWindows) return;
+    final libraryPath = switch (Platform.operatingSystem) {
+      'macos' => p.join('macos', 'Frameworks', 'liblame_enc_ffi.dylib'),
+      'windows' => p.join(
+        'build',
+        'windows',
+        'x64',
+        'runner',
+        'Release',
+        'lame_enc_ffi.dll',
+      ),
+      _ => null,
+    };
+    final skip = libraryPath == null || !File(libraryPath).existsSync()
+        ? 'The LAME library is not built here'
+        : null;
 
-      final dllPath =
-          '${Directory.current.path}/build/windows/x64/runner/Release/lame_enc_ffi.dll';
-      if (!File(dllPath).existsSync()) return;
+    late Directory tempDir;
+    setUp(() => tempDir = Directory.systemTemp.createTempSync('mp3_export'));
+    tearDown(() => tempDir.deleteSync(recursive: true));
 
-      final library = DynamicLibrary.open(dllPath);
-      final lameBindings = LameEncBindings(library);
+    /// One second of a 440 Hz tone.
+    Uint8List tone(int sampleRate) => WavWriter.toBytes(
+      audio: Float32List.fromList([
+        for (var i = 0; i < sampleRate; i++)
+          0.5 * math.sin(2 * math.pi * 440 * i / sampleRate),
+      ]),
+      sampleRate: sampleRate,
+    );
 
-      // Generate test audio: 1 second of 440Hz sine wave split into 3 segments
-      const sampleRate = 24000;
-      const duration = 1.0;
-      final numSamples = (sampleRate * duration).toInt();
-      final audio = Float32List(numSamples);
-      for (var i = 0; i < numSamples; i++) {
-        audio[i] = (0.5 * _sin(2 * 3.14159265358979 * 440 * i / sampleRate));
-      }
-
-      final third = numSamples ~/ 3;
-      final wav1 = WavWriter.toBytes(
-        audio: audio.sublist(0, third),
-        sampleRate: sampleRate,
+    Future<({DecodedMp3 mp3, List<(int, int)> progress})> export(
+      List<Uint8List> wavSegments,
+    ) async {
+      final library = DynamicLibrary.open(libraryPath!);
+      final path = p.join(tempDir.path, 'out.mp3');
+      final progress = <(int, int)>[];
+      await encodeSegmentsToMp3(
+        wavSegments: wavSegments,
+        outputPath: path,
+        bitrate: 128,
+        bindings: LameEncBindings(library),
+        onSegmentProgress: (current, total) => progress.add((current, total)),
       );
-      final wav2 = WavWriter.toBytes(
-        audio: audio.sublist(third, third * 2),
-        sampleRate: sampleRate,
-      );
-      final wav3 = WavWriter.toBytes(
-        audio: audio.sublist(third * 2),
-        sampleRate: sampleRate,
-      );
-
-      final outputPath =
-          '${Directory.systemTemp.path}/test_segments_${DateTime.now().millisecondsSinceEpoch}.mp3';
-
-      try {
-        final progressUpdates = <(int, int)>[];
-        await encodeSegmentsToMp3(
-          wavSegments: [wav1, wav2, wav3],
-          outputPath: outputPath,
-          sampleRate: sampleRate,
-          bitrate: 128,
-          bindings: lameBindings,
-          onSegmentProgress: (current, total) {
-            progressUpdates.add((current, total));
-          },
-        );
-
-        // Verify progress was reported for each segment
-        expect(progressUpdates.length, 3);
-        expect(progressUpdates[0], (1, 3));
-        expect(progressUpdates[1], (2, 3));
-        expect(progressUpdates[2], (3, 3));
-
-        // Verify the file exists and has content
-        final file = File(outputPath);
-        expect(file.existsSync(), isTrue);
-
-        final fileBytes = await file.readAsBytes();
-        expect(fileBytes.length, greaterThan(0));
-
-        // Verify MP3 header
-        expect(fileBytes[0], 0xFF);
-      } finally {
-        final file = File(outputPath);
-        if (file.existsSync()) {
-          await file.delete();
-        }
-      }
-    });
-
-    test('handles single segment', () async {
-      if (!Platform.isWindows) return;
-
-      final dllPath =
-          '${Directory.current.path}/build/windows/x64/runner/Release/lame_enc_ffi.dll';
-      if (!File(dllPath).existsSync()) return;
-
-      final library = DynamicLibrary.open(dllPath);
-      final lameBindings = LameEncBindings(library);
-
-      const sampleRate = 24000;
-      final audio = Float32List.fromList(
-        List.generate(
-          2400,
-          (i) => 0.5 * _sin(2 * 3.14159265358979 * 440 * i / sampleRate),
+      final decoder = Mp3Decoder(
+        LameDecoderBindings.bind(
+          library,
+          name: libraryPath,
+          operatingSystem: Platform.operatingSystem,
         ),
       );
-      final wav = WavWriter.toBytes(audio: audio, sampleRate: sampleRate);
+      return (mp3: decoder.decodeFile(path), progress: progress);
+    }
 
-      final outputPath =
-          '${Directory.systemTemp.path}/test_single_seg_${DateTime.now().millisecondsSinceEpoch}.mp3';
-
-      try {
-        final progressUpdates = <(int, int)>[];
-        await encodeSegmentsToMp3(
-          wavSegments: [wav],
-          outputPath: outputPath,
-          sampleRate: sampleRate,
-          bitrate: 128,
-          bindings: lameBindings,
-          onSegmentProgress: (current, total) {
-            progressUpdates.add((current, total));
-          },
-        );
-
-        expect(progressUpdates.length, 1);
-        expect(progressUpdates[0], (1, 1));
-
-        final file = File(outputPath);
-        expect(file.existsSync(), isTrue);
-        expect(await file.length(), greaterThan(0));
-      } finally {
-        final file = File(outputPath);
-        if (file.existsSync()) {
-          await file.delete();
-        }
+    /// The pitch between [from] and [to] seconds, from the zero crossings.
+    double pitch(DecodedMp3 mp3, double from, double to) {
+      var rising = 0;
+      final end = (to * mp3.sampleRate).round();
+      for (var i = (from * mp3.sampleRate).round() + 1; i < end; i++) {
+        if (mp3.samples[i - 1] < 0 && mp3.samples[i] >= 0) rising++;
       }
-    });
-  });
-}
+      return rising / (to - from);
+    }
 
-double _sin(double x) {
-  // Simple sin approximation for test purposes
-  x = x % (2 * 3.14159265358979);
-  if (x > 3.14159265358979) x -= 2 * 3.14159265358979;
-  // Taylor series approximation
-  final x3 = x * x * x;
-  final x5 = x3 * x * x;
-  final x7 = x5 * x * x;
-  return x - x3 / 6 + x5 / 120 - x7 / 5040;
+    for (final rate in [22050, 24000, 48000]) {
+      test('keeps the rate of an episode made at $rate Hz', () async {
+        final result = await export([tone(rate), tone(rate)]);
+
+        expect(result.mp3.sampleRate, rate);
+        expect(result.mp3.channels, 1);
+        expect(result.mp3.frameCount / rate, closeTo(2, 0.1));
+        expect(result.progress, [(1, 2), (2, 2)]);
+      }, skip: skip);
+    }
+
+    // An episode begun with a retired or another engine and finished with the
+    // one in use holds segments of two rates.
+    for (final rates in [
+      [24000, 48000],
+      [48000, 24000],
+      [22050, 48000],
+      [24000, 22050],
+    ]) {
+      test('plays every segment at its own speed, rates $rates', () async {
+        final mp3 = (await export([for (final r in rates) tone(r)])).mp3;
+
+        expect(mp3.sampleRate, rates.reduce(math.max));
+        expect(mp3.frameCount / mp3.sampleRate, closeTo(2, 0.1));
+        expect(pitch(mp3, 0.2, 0.8), closeTo(440, 5));
+        expect(pitch(mp3, 1.2, 1.8), closeTo(440, 5));
+      }, skip: skip);
+    }
+  });
 }

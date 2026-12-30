@@ -2,6 +2,7 @@
 
 `v*` タグpush時に Windows release ビルドを自動実行するGitHub Actionsワークフロー。Vulkan SDKを動的取得して導入し、ビルド成果物（exe / 各種DLL / data/）+ ライセンスファイルをZIP化して GitHub Releases に添付する。
 ## Requirements
+
 ### Requirement: Tag-triggered Windows release build
 GitHub Actionsワークフローは、`v*` パターンに一致するタグがpushされた時にWindows releaseビルドを自動実行しなければならない（SHALL）。
 
@@ -29,7 +30,7 @@ GitHub Actionsワークフローは、`v*` パターンに一致するタグがp
 
 #### Scenario: ZIP contains all required files
 - **WHEN** ZIPファイルが作成される
-- **THEN** ZIPには `novel_viewer.exe`、`flutter_windows.dll`、`sqlite3.dll`、`qwen3_tts_ffi.dll`、`piper_plus.dll`、`onnxruntime.dll`、`data/` ディレクトリが含まれる
+- **THEN** ZIPには `novel_viewer.exe`、`flutter_windows.dll`、`sqlite3.dll`、`speech_cpp.dll`、`piper_plus.dll`、`onnxruntime.dll`、`lame_enc_ffi.dll`、`data/` ディレクトリが含まれ、`qwen3_tts_ffi.dll`、`audiocpp_ffi.dll`、`model_specs/` は含まれない
 
 ### Requirement: Automatic upload to GitHub Releases
 ビルド成果物は `softprops/action-gh-release` を使用して GitHub Releases に自動アップロードされなければならない（SHALL）。アップロード対象は、対応する SHA256 サイドカーを含めた以下 4 ファイルすべてでなければならない（MUST）。

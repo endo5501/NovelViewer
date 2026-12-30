@@ -1,15 +1,9 @@
-// On-device measurement of Irodori-TTS v4.1 Small MF on speech.cpp, of
-// v5 Small Q8_0 (SPEECH_CPP_VARIANT=v5_q8_0, irodori-v5-speech-cpp design
-// D8), which is sent the app's default steps and speaker scale, and of v5
-// Small PDD 4step Q8_0 (SPEECH_CPP_VARIANT=v5_pdd4_q8_0, irodori-v5-pdd4
-// design D5), which is sent the app's codec decoder and no steps or guidance.
+// On-device measurement of the Irodori-TTS model the app runs, v5 Small PDD
+// 4step on speech.cpp, with the options the app sends (irodori-v5-pdd4 design
+// D5).
 //
-// Answers whether the model fits in the memory an iPad grants an app, and
-// speaks fast enough, before speech.cpp is wired into the app. One
-// quantization per run, chosen with --dart-define, because ProcessInfo.maxRss
-// only grows: a second model in the same process would inherit the first
-// one's peak. Run Q4_K, then Q8_0, then F16, so a run killed for memory does
-// not cost the smaller ones. See openspec change speech-cpp-ios-spike, design
+// Answers whether the model fits in the memory an iPad or iPhone grants an app
+// and speaks fast enough. See openspec change speech-cpp-ios-spike, design
 // D6-D9.
 //
 // The model runs on a worker isolate: speech_synthesize() blocks its caller,
@@ -20,13 +14,13 @@
 // Run with flutter drive (a device needs profile mode, see test_driver/):
 //   device (a profile drive that keeps the app, via scripts/measure_ios.sh):
 //     scripts/measure_ios.sh integration_test/speech_cpp_ios_test.dart \
-//       -d <device UDID> --dart-define=SPEECH_CPP_VARIANT=q4_k
+//       -d <device UDID>
 //   simulator (opens the framework only):
 //     fvm flutter drive --driver=test_driver/integration_test.dart \
 //       --target=integration_test/speech_cpp_ios_test.dart -d <simulator>
 //
 // Result: build/integration_response_data.json on the host, and on the device
-// Documents/benchmarks/speech_cpp_ios_<variant>_<timestamp>.json with a WAV
+// Documents/benchmarks/speech_cpp_ios_<model>_<timestamp>.json with a WAV
 // of the reference voice and of each sentence beside it. The run installs the
 // measurement app, never the reader's (test_driver/); measure_ios.sh keeps
 // the app, the model and these files on the device for the next run.
@@ -45,20 +39,16 @@ import 'package:http/http.dart' as http;
 import 'package:integration_test/integration_test.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/text_download/data/novel_library_service.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
 import 'package:novel_viewer/features/tts/data/model_download_utils.dart';
 import 'package:novel_viewer/features/tts/data/speech_cpp_native_bindings.dart';
 import 'package:novel_viewer/features/tts/data/wav_writer.dart';
-import 'package:novel_viewer/features/tts/providers/tts_model_download_providers.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'piper/piper_ios_report.dart';
 import 'speech_cpp/speech_cpp_ios_report.dart';
-
-const _variantName = String.fromEnvironment(
-  'SPEECH_CPP_VARIANT',
-  defaultValue: 'q4_k',
-);
 
 /// Spoken with no reference voice; its audio becomes the reference (D7).
 const _referenceText = '今日はいい天気ですね。少し散歩に出かけてみようと思います。';
@@ -97,7 +87,6 @@ void main() {
         return;
       }
 
-      final variant = SpeechCppVariant.parse(_variantName);
       final library = await NovelLibraryService().ensureLibraryDirectory();
       final container = ProviderContainer(
         overrides: [libraryPathProvider.overrideWithValue(library.path)],
@@ -106,8 +95,8 @@ void main() {
       final modelPath = p.join(
         container.read(modelsDirectoryPathProvider)!,
         'speech-cpp',
-        variant.modelDirName,
-        variant.fileName,
+        speechCppModelDirName,
+        IrodoriModel.fileName,
       );
 
       final documents = (await getApplicationDocumentsDirectory()).path;
@@ -123,7 +112,6 @@ void main() {
       final provisional = SpeechCppIosReport(
         startedAt: startedAt,
         operatingSystemVersion: '',
-        variant: variant,
       );
       final benchmarks = p.join(documents, 'benchmarks');
       final stem = p.basenameWithoutExtension(provisional.fileName);
@@ -134,7 +122,6 @@ void main() {
         final report = SpeechCppIosReport(
           startedAt: startedAt,
           operatingSystemVersion: Platform.operatingSystemVersion,
-          variant: variant,
           speechVersion: speechVersion,
           load: load,
           reference: reference,
@@ -186,7 +173,7 @@ void main() {
 
       final worker = await _SpeechWorker.spawn();
       try {
-        await _ensureModel(modelPath, variant);
+        await _ensureModel(modelPath);
 
         sampleMemory('before_load');
         // Written before the native load: jetsam killing the process while
@@ -325,26 +312,30 @@ void main() {
   );
 }
 
-/// Downloads [variant] to [path] unless a matching file is there, then checks
+/// Downloads the app's model to [path] unless a matching file is there, then checks
 /// its size and SHA-256 (design D6).
-Future<void> _ensureModel(String path, SpeechCppVariant variant) async {
+Future<void> _ensureModel(String path) async {
   final file = File(path);
-  if (!matchesPinnedSize(file, variant.bytes)) {
+  if (!matchesPinnedSize(file, IrodoriModel.fileSize)) {
     file.parent.createSync(recursive: true);
     final client = http.Client();
     try {
       await downloadFile(
         client,
-        variant.downloadUrl.toString(),
+        IrodoriModel.downloadUrl,
         path,
-        variant.fileName,
+        IrodoriModel.fileName,
         null,
       );
     } finally {
       client.close();
     }
   }
-  await verifyModelFile(file, bytes: variant.bytes, sha256: variant.sha256);
+  await verifyModelFile(
+    file,
+    bytes: IrodoriModel.fileSize,
+    sha256: IrodoriModel.sha256,
+  );
 }
 
 /// Bytes the process may still allocate before jetsam terminates it, from
@@ -440,18 +431,8 @@ class _SpeechWorker {
     required String voice,
     void Function()? onStarted,
   }) async {
-    final options = speechCppRequestOptions(
-      SpeechCppVariant.parse(_variantName),
-      voice: voice,
-      seed: _seed,
-    );
-    _commands.send([
-      'synthesize',
-      text,
-      options.strings,
-      options.ints,
-      options.floats,
-    ]);
+    final options = speechCppRequestOptions(voice: voice, seed: _seed);
+    _commands.send(['synthesize', text, options.strings, options.ints]);
     await _next();
     onStarted?.call();
     final reply = await _next() as List<Object?>;
@@ -516,7 +497,6 @@ void _workerMain(List<Object> args) {
             command[1] as String,
             strings: command[2] as Map<String, String>,
             ints: command[3] as Map<String, int>,
-            floats: command[4] as Map<String, double>,
           );
           try {
             stopFlag.value = 0;

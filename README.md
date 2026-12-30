@@ -77,6 +77,45 @@ Web小説サイトから小説をダウンロードし、ローカルで閲覧�
 
 ## 使い方
 
+### 読み上げエンジン
+
+エンジンは 2 つあり、設定 > 読み上げ で選びます。モデルは同じ画面からダウンロードします。
+
+| エンジン | 向いている環境 | 特徴 |
+|---|---|---|
+| Irodori-TTS（v5 Small PDD 4step、約 1.8 GB） | GPU のある PC・Mac、iPad / iPhone | 参照音声の声で読む。文ごとのメモで話し方を指示できる |
+| Piper | GPU の無い PC を含むすべての環境 | CPU だけで速く動く。参照音声は使えない |
+
+既定は、macOS と Windows では Irodori-TTS、iPad / iPhone では Piper です。GPU の無い PC では Irodori-TTS の生成に時間がかかるので、Piper を選んでください。どちらも日本語の読み上げ用です。
+
+#### 廃止した機能
+
+次の機能は無くなりました。
+
+- Qwen3-TTS と、そのモデルの大きさ・読み上げ言語の設定。Qwen3-TTS を選んでいた場合は、上の既定のエンジンに切り替わります
+- Irodori-TTS のほかのモデル（v3 / v4 / v4.1 Small MF / v5 Small）と、モデルの選択・ガイダンス・推論ステップ数の設定。Irodori-TTS を別のモデルで使っていた場合は、モデルをダウンロードし直してください
+
+作成済みの音声、参照音声、辞書、メモはそのまま使えます。
+
+#### 古いモデルを消す
+
+以前の版でダウンロードしたモデルは自動では消えません。もう使われないので、`models` フォルダの中の次のフォルダは消して構いません。
+
+| フォルダ | 以前の用途 |
+|---|---|
+| `0.6b/` | Qwen3-TTS |
+| `1.7b/` | Qwen3-TTS |
+| `Irodori-TTS-600M-v3-VoiceDesign-GGUF/` | Irodori-TTS v3 |
+| `Irodori-TTS-v4-Small-GGUF/` | Irodori-TTS v4 |
+| `Irodori-TTS-v4.1-Small-MF-GGUF/` | Irodori-TTS v4.1 Small MF (iOS) |
+| `Irodori-TTS-v5-Small-GGUF/` | Irodori-TTS v5 Small |
+
+`models` フォルダの場所は次のとおりです。
+
+- Windows: `novel_viewer.exe` と同じフォルダ（インストーラ版は `%LOCALAPPDATA%\Programs\NovelViewer\models\`）
+- macOS: `~/Library/Containers/com.endo5501.novelViewer/Data/Documents/models/`
+- iPad / iPhone: Files アプリの「この iPad 内」/「この iPhone 内」> NovelViewer > `models`
+
 ### LLM(Ollama)設定
 
 1. Ollamaをダウンロード
@@ -179,13 +218,9 @@ fvm flutter run -d macos
 #### macOS向けReleaseビルド
 
 ```bash
-# libompはbuild_irodori_macos.shが使用（AppleClangはOpenMPを同梱しないため）
-brew install libomp
-scripts/build_tts_macos.sh
 scripts/build_lame_macos.sh
 scripts/build_piper_macos.sh
-scripts/build_irodori_macos.sh
-# Irodori-TTS v5 と v5 PDD 4step の実行系（speech.cpp）。検証は scripts/test/verify_speech_macos.sh
+# Irodori-TTS の実行系（speech.cpp）。検証は scripts/test/verify_speech_macos.sh
 scripts/build_speech_macos.sh
 # commit ハッシュを埋め込み、障害レポートの app version に載せる
 # （素の fvm flutter build macos でも動くが、レポートは commit unknown になる）
@@ -195,11 +230,9 @@ scripts/build_app.sh macos
 #### Windows向けReleaseビルド
 
 ```bat
-scripts/build_tts_windows.bat
 scripts/build_lame_windows.bat
 scripts/build_piper_windows.bat
-scripts/build_irodori_windows.bat
-rem Irodori-TTS v5 と v5 PDD 4step の実行系（speech.cpp）。Vulkan SDK が要る
+rem Irodori-TTS の実行系（speech.cpp）。Vulkan SDK が要る
 scripts/build_speech_windows.bat
 rem commit ハッシュの埋め込みは macOS と同じ
 scripts\build_app.bat windows
@@ -234,9 +267,6 @@ fvm flutter test
 
 # 特定のテストファイルを実行
 fvm flutter test test/features/text_download/narou_site_test.dart
-
-# qwen3-tts.cppのベンチマーク実行(結果はbenchmarks/に保存)
-scripts/benchmark_tts.sh --model-dir <dir> --max-tokens 200
 
 # ビルド成果物とリポジトリ root の flutter_*.log を一括削除
 scripts/clean.sh   # macOS/Linux
@@ -322,5 +352,5 @@ scripts/release.sh 1.2.0
 - **設定永続化**: SharedPreferences
 - **HTTP通信**: http パッケージ
 - **HTMLパース**: html パッケージ
-- **音声読み上げ**: qwen3-tts.cpp / piper-plus / audio.cpp
+- **音声読み上げ**: speech.cpp (Irodori-TTS) / piper-plus
 - **MP3出力**: lame

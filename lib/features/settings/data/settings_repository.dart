@@ -10,12 +10,9 @@ import 'package:novel_viewer/features/llm_summary/domain/llm_config.dart';
 import 'package:novel_viewer/features/llm_summary/domain/llm_config_normalization.dart';
 import 'package:novel_viewer/features/settings/data/font_family.dart';
 import 'package:novel_viewer/features/settings/data/text_display_mode.dart';
-import '../../tts/data/irodori_model_variant.dart';
 import 'package:novel_viewer/features/tts/domain/tts_playback_speed.dart';
 import 'package:novel_viewer/features/tts/data/piper_model_download_service.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
-import 'package:novel_viewer/features/tts/data/tts_model_size.dart';
 
 final _log = Logger('settings');
 
@@ -30,9 +27,7 @@ class SettingsRepository {
   static const _llmBaseUrlKey = 'llm_base_url';
   static const _llmApiKeyKey = 'llm_api_key';
   static const _llmModelKey = 'llm_model';
-  static const _ttsModelSizeKey = 'tts_model_size';
   static const _ttsRefWavPathKey = 'tts_ref_wav_path';
-  static const _ttsLanguageKey = 'tts_language';
   static const _ttsEngineTypeKey = 'tts_engine_type';
   static const _ttsContinuousPlaybackKey = 'tts_continuous_playback';
   static const _ttsPlaybackSpeedKey = 'tts_playback_speed';
@@ -40,12 +35,6 @@ class SettingsRepository {
   static const _piperLengthScaleKey = 'piper_length_scale';
   static const _piperNoiseScaleKey = 'piper_noise_scale';
   static const _piperNoiseWKey = 'piper_noise_w';
-  static const _irodoriModelVariantKey = 'irodori_model_variant';
-  static const _irodoriSpeakerGuidanceScaleKey =
-      'irodori_speaker_guidance_scale';
-  static const _irodoriCaptionGuidanceScaleKey =
-      'irodori_caption_guidance_scale';
-  static const _irodoriNumInferenceStepsKey = 'irodori_num_inference_steps';
   static const _shortcutBindingsKey = 'keyboard_shortcuts';
 
   static const defaultFontSize = 14.0;
@@ -202,36 +191,12 @@ class SettingsRepository {
     await _prefs.remove(_llmApiKeyKey);
   }
 
-  TtsModelSize getTtsModelSize() {
-    final value = _prefs.getString(_ttsModelSizeKey);
-    return TtsModelSize.values.firstWhere(
-      (size) => size.name == value,
-      orElse: () => TtsModelSize.small,
-    );
-  }
-
-  Future<void> setTtsModelSize(TtsModelSize size) async {
-    await _prefs.setString(_ttsModelSizeKey, size.name);
-  }
-
   String getTtsRefWavPath() {
     return _prefs.getString(_ttsRefWavPathKey) ?? '';
   }
 
   Future<void> setTtsRefWavPath(String path) async {
     await _prefs.setString(_ttsRefWavPathKey, path);
-  }
-
-  TtsLanguage getTtsLanguage() {
-    final value = _prefs.getString(_ttsLanguageKey);
-    return TtsLanguage.values.firstWhere(
-      (lang) => lang.name == value,
-      orElse: () => TtsLanguage.ja,
-    );
-  }
-
-  Future<void> setTtsLanguage(TtsLanguage language) async {
-    await _prefs.setString(_ttsLanguageKey, language.name);
   }
 
   // Continuing into the next episode
@@ -255,13 +220,13 @@ class SettingsRepository {
   }
 
   // TTS engine type
-  TtsEngineType getTtsEngineType() {
-    final value = _prefs.getString(_ttsEngineTypeKey);
-    return TtsEngineType.values.firstWhere(
-      (e) => e.name == value,
-      orElse: () => TtsEngineType.qwen3,
-    );
-  }
+
+  /// The engine the reader chose, or null when they chose none or the stored
+  /// name is of an engine this version does not have, such as `qwen3`. The
+  /// default depends on the platform, which this does not know. The stored
+  /// value is left as it is, so going back to an earlier version restores it.
+  TtsEngineType? getTtsEngineType() =>
+      TtsEngineType.values.asNameMap()[_prefs.getString(_ttsEngineTypeKey)];
 
   Future<void> setTtsEngineType(TtsEngineType type) async {
     await _prefs.setString(_ttsEngineTypeKey, type.name);
@@ -305,52 +270,6 @@ class SettingsRepository {
 
   Future<void> setPiperNoiseW(double value) async {
     await _prefs.setDouble(_piperNoiseWKey, value);
-  }
-
-  // Irodori model variant (spec irodori-model-variant)
-  //
-  // Defaults to v3 so existing users keep caption support; an unreadable or
-  // unknown stored value also resolves to v3 rather than silently moving the
-  // user onto the caption-less v4.
-  IrodoriModelVariant getIrodoriModelVariant() {
-    return IrodoriModelVariant.fromStorageKey(
-      _prefs.getString(_irodoriModelVariantKey),
-    );
-  }
-
-  Future<void> setIrodoriModelVariant(IrodoriModelVariant value) async {
-    await _prefs.setString(_irodoriModelVariantKey, value.storageKey);
-  }
-
-  // Irodori synthesis parameters (design D8 / spec irodori-caption-synthesis)
-  double getIrodoriSpeakerGuidanceScale() {
-    return (_prefs.getDouble(_irodoriSpeakerGuidanceScaleKey) ?? 5.0).clamp(
-      0.0,
-      10.0,
-    );
-  }
-
-  Future<void> setIrodoriSpeakerGuidanceScale(double value) async {
-    await _prefs.setDouble(_irodoriSpeakerGuidanceScaleKey, value);
-  }
-
-  double getIrodoriCaptionGuidanceScale() {
-    return (_prefs.getDouble(_irodoriCaptionGuidanceScaleKey) ?? 3.0).clamp(
-      0.0,
-      10.0,
-    );
-  }
-
-  Future<void> setIrodoriCaptionGuidanceScale(double value) async {
-    await _prefs.setDouble(_irodoriCaptionGuidanceScaleKey, value);
-  }
-
-  int getIrodoriNumInferenceSteps() {
-    return (_prefs.getInt(_irodoriNumInferenceStepsKey) ?? 40).clamp(10, 80);
-  }
-
-  Future<void> setIrodoriNumInferenceSteps(int value) async {
-    await _prefs.setInt(_irodoriNumInferenceStepsKey, value);
   }
 
   /// Keyboard shortcut bindings for the customizable actions.

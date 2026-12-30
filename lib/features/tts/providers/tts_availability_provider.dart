@@ -1,16 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
-import 'package:novel_viewer/shared/platform/platform_capabilities.dart';
 import 'package:novel_viewer/shared/providers/platform_capabilities_provider.dart';
 
 /// Whether text-to-speech can run on this platform.
 ///
 /// Each engine is a native library loaded through `DynamicLibrary.open`, built
-/// per platform, so speech is available wherever at least one engine is: on
-/// the desktop targets every engine, on iOS Piper and Irodori-TTS. Where none is, every
-/// TTS surface is withheld rather than shown in a state that would fail when
-/// touched, and the reading dictionary with them: its only consumer is the
-/// speech engine.
+/// per platform, so speech is available wherever at least one engine is. Where
+/// none is, every TTS surface is withheld rather than shown in a state that
+/// would fail when touched, and the reading dictionary with them: its only
+/// consumer is the speech engine.
 ///
 /// The platform itself is read once, in [platformCapabilitiesProvider]; this
 /// provider only names the feature. Consumers watch it so their behaviour can
@@ -20,30 +18,26 @@ final ttsSupportedProvider = Provider<bool>(
 );
 
 /// The engines this platform can run, in the order the engine selector lists
-/// them.
-///
-/// On iOS this is Piper and Irodori-TTS: Qwen3-TTS has no iOS library, and
-/// Irodori-TTS runs there on speech.cpp ([irodoriLineupProvider]). The
-/// voice-reference UI comes with Irodori-TTS, without the parts iOS lacks
-/// (the voice library feature providers below).
+/// them. The first one stands in for a chosen engine the platform lacks.
 final supportedTtsEnginesProvider = Provider<List<TtsEngineType>>((ref) {
   final capabilities = ref.watch(platformCapabilitiesProvider);
   return [
-    if (capabilities.qwen3Tts) TtsEngineType.qwen3,
-    if (capabilities.piperTts) TtsEngineType.piper,
     if (capabilities.irodoriTts) TtsEngineType.irodori,
+    if (capabilities.piperTts) TtsEngineType.piper,
   ];
 });
 
-/// Whether synthesized audio can be exported to MP3 here. The LAME encoder
-/// has no iOS build, so the export button is withheld there.
-final ttsAudioExportSupportedProvider = Provider<bool>(
-  (ref) => ref.watch(platformCapabilitiesProvider).ttsAudioExport,
+/// The engine used until the reader chooses one.
+final defaultTtsEngineProvider = Provider<TtsEngineType>(
+  (ref) => ref.watch(platformCapabilitiesProvider).irodoriTtsByDefault
+      ? TtsEngineType.irodori
+      : TtsEngineType.piper,
 );
 
-/// The Irodori-TTS variants offered here (`irodori-model-variant`).
-final irodoriLineupProvider = Provider<IrodoriLineup>(
-  (ref) => ref.watch(platformCapabilitiesProvider).irodoriLineup,
+/// Whether synthesized audio can be exported to MP3 here. Exporting is not
+/// designed for iOS, so the export button is withheld there.
+final ttsAudioExportSupportedProvider = Provider<bool>(
+  (ref) => ref.watch(platformCapabilitiesProvider).ttsAudioExport,
 );
 
 /// Whether a reference voice can be recorded with the microphone here.

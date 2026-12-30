@@ -235,10 +235,9 @@ class TtsEpisodeGenerator {
     await beforeWork?.call();
     if (_cancelled) return const TtsGenerationCancelled();
 
-    // For Irodori, the segment's memo becomes the caption (design D8); for
-    // qwen3/piper captionFromMemo returns null so the memo never affects
+    // For Irodori, the segment's memo becomes the caption (design D8). For
+    // Piper, captionFromMemo returns null so the memo never affects
     // synthesis.
-    final irodoriParams = config.irodoriSynthesisParams;
     final result = await session.synthesize(
       text: synthText,
       refWavPath: TtsRefWavResolver.resolve(
@@ -248,9 +247,6 @@ class TtsEpisodeGenerator {
         acceptedExtensions: config.acceptedReferenceExtensions,
       ),
       caption: TtsEngineConfig.captionFromMemo(config, segment.memo),
-      speakerGuidanceScale: irodoriParams?.speakerGuidanceScale,
-      captionGuidanceScale: irodoriParams?.captionGuidanceScale,
-      numInferenceSteps: irodoriParams?.numInferenceSteps,
     );
     if (result == null) {
       // A null result is either a real failure or the abort of a cancel.

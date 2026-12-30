@@ -21,20 +21,19 @@ void main() {
       );
 
       expect(container.read(supportedTtsEnginesProvider), [
-        TtsEngineType.qwen3,
-        TtsEngineType.piper,
         TtsEngineType.irodori,
+        TtsEngineType.piper,
       ]);
     });
 
-    test('iOS offers Piper and Irodori-TTS', () {
+    test('iOS offers both engines too', () {
       final container = _containerWith(
         const PlatformCapabilities.forPlatform(isIOS: true, isMacOS: false),
       );
 
       expect(container.read(supportedTtsEnginesProvider), [
-        TtsEngineType.piper,
         TtsEngineType.irodori,
+        TtsEngineType.piper,
       ]);
     });
 
@@ -42,7 +41,6 @@ void main() {
       final container = _containerWith(
         const PlatformCapabilities(
           piperTts: false,
-          qwen3Tts: true,
           irodoriTts: true,
           ttsAudioExport: true,
           appUpdate: true,
@@ -52,9 +50,23 @@ void main() {
       );
 
       expect(container.read(supportedTtsEnginesProvider), [
-        TtsEngineType.qwen3,
         TtsEngineType.irodori,
       ]);
+    });
+  });
+
+  group('defaultTtsEngineProvider', () {
+    test('is Irodori-TTS on the desktop and Piper on iOS', () {
+      for (final (isIOS, expected) in [
+        (false, TtsEngineType.irodori),
+        (true, TtsEngineType.piper),
+      ]) {
+        final container = _containerWith(
+          PlatformCapabilities.forPlatform(isIOS: isIOS, isMacOS: !isIOS),
+        );
+
+        expect(container.read(defaultTtsEngineProvider), expected);
+      }
     });
   });
 
@@ -73,24 +85,6 @@ void main() {
       );
 
       expect(container.read(ttsAudioExportSupportedProvider), isFalse);
-    });
-  });
-
-  group('irodoriLineupProvider', () {
-    test('is the desktop lineup on a desktop platform', () {
-      final container = _containerWith(
-        const PlatformCapabilities.forPlatform(isIOS: false, isMacOS: true),
-      );
-
-      expect(container.read(irodoriLineupProvider), IrodoriLineup.desktop);
-    });
-
-    test('is the iOS lineup on iOS', () {
-      final container = _containerWith(
-        const PlatformCapabilities.forPlatform(isIOS: true, isMacOS: false),
-      );
-
-      expect(container.read(irodoriLineupProvider), IrodoriLineup.ios);
     });
   });
 
@@ -119,7 +113,6 @@ void main() {
       final container = _containerWith(
         const PlatformCapabilities(
           piperTts: true,
-          qwen3Tts: true,
           irodoriTts: true,
           ttsAudioExport: true,
           appUpdate: true,

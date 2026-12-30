@@ -6,9 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:novel_viewer/features/settings/data/font_family.dart';
 import 'package:novel_viewer/features/settings/data/settings_repository.dart';
 import 'package:novel_viewer/features/llm_summary/domain/llm_config.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
-import 'package:novel_viewer/features/tts/data/tts_language.dart';
-import 'package:novel_viewer/features/tts/data/tts_model_size.dart';
+import 'package:novel_viewer/features/tts/data/tts_engine_type.dart';
 
 import '../../../test_utils/flutter_secure_storage_mock.dart';
 
@@ -483,23 +481,6 @@ void main() {
   });
 
   group('SettingsRepository - TTS settings', () {
-    test('getTtsModelSize returns small when no value stored', () {
-      final repo = buildRepo();
-      expect(repo.getTtsModelSize(), TtsModelSize.small);
-    });
-
-    test('setTtsModelSize and getTtsModelSize round-trip', () async {
-      final repo = buildRepo();
-      await repo.setTtsModelSize(TtsModelSize.large);
-      expect(repo.getTtsModelSize(), TtsModelSize.large);
-    });
-
-    test('getTtsModelSize returns small for invalid stored value', () async {
-      await prefs.setString('tts_model_size', 'invalid');
-      final repo = buildRepo();
-      expect(repo.getTtsModelSize(), TtsModelSize.small);
-    });
-
     test('getTtsRefWavPath returns empty string when no value stored', () {
       final repo = buildRepo();
       expect(repo.getTtsRefWavPath(), '');
@@ -511,141 +492,22 @@ void main() {
       expect(repo.getTtsRefWavPath(), '/path/to/ref.wav');
     });
 
-    test('TTS settings persist independently', () async {
-      final repo = buildRepo();
-      await repo.setTtsModelSize(TtsModelSize.large);
-      await repo.setTtsRefWavPath('/ref.wav');
-      expect(repo.getTtsModelSize(), TtsModelSize.large);
-      expect(repo.getTtsRefWavPath(), '/ref.wav');
+    test('the stored engine is null when none was chosen', () {
+      expect(buildRepo().getTtsEngineType(), isNull);
     });
 
-    test('getTtsLanguage returns ja when no value stored', () {
-      final repo = buildRepo();
-      expect(repo.getTtsLanguage(), TtsLanguage.ja);
+    test('the stored engine is null for a retired engine, and its name is '
+        'kept', () async {
+      await prefs.setString('tts_engine_type', 'qwen3');
+
+      expect(buildRepo().getTtsEngineType(), isNull);
+      expect(prefs.getString('tts_engine_type'), 'qwen3');
     });
 
-    test('setTtsLanguage and getTtsLanguage round-trip', () async {
+    test('setTtsEngineType and getTtsEngineType round-trip', () async {
       final repo = buildRepo();
-      await repo.setTtsLanguage(TtsLanguage.en);
-      expect(repo.getTtsLanguage(), TtsLanguage.en);
-    });
-
-    test('getTtsLanguage returns ja for invalid stored value', () async {
-      await prefs.setString('tts_language', 'invalid');
-      final repo = buildRepo();
-      expect(repo.getTtsLanguage(), TtsLanguage.ja);
-    });
-  });
-
-  group('SettingsRepository - Irodori model variant', () {
-    test('getIrodoriModelVariant returns v3 when nothing is stored', () {
-      // v3 is the default so existing users keep caption support and are not
-      // silently moved onto v4 (spec irodori-model-variant).
-      final repo = buildRepo();
-      expect(repo.getIrodoriModelVariant(), IrodoriModelVariant.v3);
-    });
-
-    test('setIrodoriModelVariant persists and reads back', () async {
-      final repo = buildRepo();
-      await repo.setIrodoriModelVariant(IrodoriModelVariant.v4);
-      expect(buildRepo().getIrodoriModelVariant(), IrodoriModelVariant.v4);
-
-      await repo.setIrodoriModelVariant(IrodoriModelVariant.v3);
-      expect(buildRepo().getIrodoriModelVariant(), IrodoriModelVariant.v3);
-    });
-
-    test(
-      'getIrodoriModelVariant falls back to v3 for an unknown stored value',
-      () async {
-        SharedPreferences.setMockInitialValues({
-          'irodori_model_variant': 'v99',
-        });
-        prefs = await SharedPreferences.getInstance();
-        expect(buildRepo().getIrodoriModelVariant(), IrodoriModelVariant.v3);
-      },
-    );
-  });
-
-  group('SettingsRepository - Irodori synthesis parameters', () {
-    test('getIrodoriSpeakerGuidanceScale returns default 5.0 when no value '
-        'stored', () {
-      final repo = buildRepo();
-      expect(repo.getIrodoriSpeakerGuidanceScale(), 5.0);
-    });
-
-    test('getIrodoriSpeakerGuidanceScale clamps a stored value below the '
-        'minimum to 0.0', () async {
-      await prefs.setDouble('irodori_speaker_guidance_scale', -1.0);
-      final repo = buildRepo();
-      expect(repo.getIrodoriSpeakerGuidanceScale(), 0.0);
-    });
-
-    test('getIrodoriSpeakerGuidanceScale clamps a stored value above the '
-        'maximum to 10.0', () async {
-      await prefs.setDouble('irodori_speaker_guidance_scale', 99.0);
-      final repo = buildRepo();
-      expect(repo.getIrodoriSpeakerGuidanceScale(), 10.0);
-    });
-
-    test('getIrodoriSpeakerGuidanceScale returns an in-range stored value '
-        'unchanged', () async {
-      await prefs.setDouble('irodori_speaker_guidance_scale', 7.5);
-      final repo = buildRepo();
-      expect(repo.getIrodoriSpeakerGuidanceScale(), 7.5);
-    });
-
-    test('getIrodoriCaptionGuidanceScale returns default 3.0 when no value '
-        'stored', () {
-      final repo = buildRepo();
-      expect(repo.getIrodoriCaptionGuidanceScale(), 3.0);
-    });
-
-    test('getIrodoriCaptionGuidanceScale clamps a stored value below the '
-        'minimum to 0.0', () async {
-      await prefs.setDouble('irodori_caption_guidance_scale', -1.0);
-      final repo = buildRepo();
-      expect(repo.getIrodoriCaptionGuidanceScale(), 0.0);
-    });
-
-    test('getIrodoriCaptionGuidanceScale clamps a stored value above the '
-        'maximum to 10.0', () async {
-      await prefs.setDouble('irodori_caption_guidance_scale', 99.0);
-      final repo = buildRepo();
-      expect(repo.getIrodoriCaptionGuidanceScale(), 10.0);
-    });
-
-    test('getIrodoriCaptionGuidanceScale returns an in-range stored value '
-        'unchanged', () async {
-      await prefs.setDouble('irodori_caption_guidance_scale', 2.5);
-      final repo = buildRepo();
-      expect(repo.getIrodoriCaptionGuidanceScale(), 2.5);
-    });
-
-    test('getIrodoriNumInferenceSteps returns default 40 when no value '
-        'stored', () {
-      final repo = buildRepo();
-      expect(repo.getIrodoriNumInferenceSteps(), 40);
-    });
-
-    test('getIrodoriNumInferenceSteps clamps a stored value below the '
-        'minimum to 10', () async {
-      await prefs.setInt('irodori_num_inference_steps', 5);
-      final repo = buildRepo();
-      expect(repo.getIrodoriNumInferenceSteps(), 10);
-    });
-
-    test('getIrodoriNumInferenceSteps clamps a stored value above the '
-        'maximum to 80', () async {
-      await prefs.setInt('irodori_num_inference_steps', 999);
-      final repo = buildRepo();
-      expect(repo.getIrodoriNumInferenceSteps(), 80);
-    });
-
-    test('getIrodoriNumInferenceSteps returns an in-range stored value '
-        'unchanged', () async {
-      await prefs.setInt('irodori_num_inference_steps', 55);
-      final repo = buildRepo();
-      expect(repo.getIrodoriNumInferenceSteps(), 55);
+      await repo.setTtsEngineType(TtsEngineType.piper);
+      expect(repo.getTtsEngineType(), TtsEngineType.piper);
     });
   });
 }

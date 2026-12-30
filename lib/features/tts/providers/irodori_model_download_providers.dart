@@ -3,9 +3,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/tts/data/irodori_model_download_service.dart';
-import 'package:novel_viewer/features/tts/data/irodori_model_variant.dart';
-import 'package:novel_viewer/features/tts/providers/tts_settings_providers.dart';
-import 'package:novel_viewer/features/tts/providers/tts_model_download_providers.dart';
+import 'package:novel_viewer/features/tts/data/irodori_model.dart';
+import 'package:novel_viewer/features/tts/providers/models_directory_provider.dart';
 
 sealed class IrodoriModelDownloadState {
   const IrodoriModelDownloadState();
@@ -34,14 +33,20 @@ class IrodoriModelDownloadError extends IrodoriModelDownloadState {
   const IrodoriModelDownloadError(this.message);
 }
 
-/// The pinned expected-size manifest used by [IrodoriModelDownloadService].
-/// Defaults to the real, hardcoded sizes; overridable in tests so download
-/// fixtures don't need to produce multi-hundred-megabyte-to-gigabyte
-/// payloads to match the real manifest.
-final irodoriExpectedFileSizesProvider =
-    Provider<Map<IrodoriModelVariant, int>>(
-      (ref) => IrodoriModelDownloadService.defaultExpectedFileSizes,
-    );
+/// The size and SHA-256 a downloaded model must have. Overridable in tests, so
+/// that a fixture need not hold the real gigabytes.
+final irodoriExpectedFileProvider = Provider<({int size, String sha256})>(
+  (ref) => (size: IrodoriModel.fileSize, sha256: IrodoriModel.sha256),
+);
+
+IrodoriModelDownloadService _serviceOf(Ref ref) {
+  final expected = ref.read(irodoriExpectedFileProvider);
+  return IrodoriModelDownloadService(
+    client: ref.read(httpClientProvider),
+    expectedSize: expected.size,
+    expectedSha256: expected.sha256,
+  );
+}
 
 /// Presence and size of the pre-GGUF safetensors assets.
 ///
@@ -53,10 +58,7 @@ typedef IrodoriLegacyAssets = ({bool present, int bytes});
 final irodoriLegacyAssetsProvider = Provider<IrodoriLegacyAssets>((ref) {
   final modelsDir = ref.watch(modelsDirectoryPathProvider);
   if (modelsDir == null) return (present: false, bytes: 0);
-  final service = IrodoriModelDownloadService(
-    client: ref.read(httpClientProvider),
-    expectedFileSizes: ref.read(irodoriExpectedFileSizesProvider),
-  );
+  final service = _serviceOf(ref);
   return (
     present: service.hasLegacyAssets(modelsDir),
     bytes: service.legacyAssetBytes(modelsDir),
@@ -74,12 +76,11 @@ class IrodoriModelDownloadNotifier extends Notifier<IrodoriModelDownloadState> {
   /// Bumped on every [build]. A transfer captures the value current when it
   /// starts and drops its state writes once it no longer matches.
   ///
-  /// [build] re-runs when the selected variant changes, but Riverpod reuses
+  /// [build] re-runs when the models directory changes, but Riverpod reuses
   /// the notifier instance, so an in-flight transfer survives the rebuild
   /// while `_service` is replaced underneath it. Without this guard the old
-  /// transfer's completion would mark the newly selected variant as
-  /// downloaded — the UI would offer a model whose GGUF is not on disk, and
-  /// loading would fail later instead of offering the download.
+  /// transfer's completion would report the model as downloaded in a
+  /// directory that does not hold it.
   int _generation = 0;
 
   /// The service owning the transfer currently on the wire, if any.
@@ -92,18 +93,12 @@ class IrodoriModelDownloadNotifier extends Notifier<IrodoriModelDownloadState> {
   @override
   IrodoriModelDownloadState build() {
     _generation++;
-    _service = IrodoriModelDownloadService(
-      client: ref.read(httpClientProvider),
-      expectedFileSizes: ref.read(irodoriExpectedFileSizesProvider),
-    );
+    _service = _serviceOf(ref);
 
     final modelsDir = ref.watch(modelsDirectoryPathProvider);
     if (modelsDir == null) return const IrodoriModelDownloadIdle();
 
-    // Judged for the selected variant only: having v3 on disk says nothing
-    // about v4, so switching the variant re-evaluates readiness.
-    final variant = ref.watch(irodoriModelVariantProvider);
-    if (_service.isModelDownloaded(modelsDir, variant)) {
+    if (_service.isModelDownloaded(modelsDir)) {
       return IrodoriModelDownloadCompleted(modelsDir: modelsDir);
     }
     return const IrodoriModelDownloadIdle();
@@ -130,7 +125,6 @@ class IrodoriModelDownloadNotifier extends Notifier<IrodoriModelDownloadState> {
     try {
       await service.downloadModel(
         modelsDir,
-        ref.read(irodoriModelVariantProvider),
         onProgress: (fileName, progress) {
           if (generation != _generation) return;
           state = IrodoriModelDownloadDownloading(

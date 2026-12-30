@@ -47,7 +47,7 @@ void main() {
       fileName: '1_a.txt',
       config: TtsEngineConfig.resolveFromReader(
         h.container.read,
-        TtsEngineType.qwen3,
+        TtsEngineType.irodori,
       ),
       modelsReady: true,
       startOffset: from,

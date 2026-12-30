@@ -3,6 +3,7 @@
 ## Purpose
 Windows 版を Inno Setup 6 によるユーザ単位（UAC 不要）のインストーラで配布する。ショートカット、アンインストーラ登録、固定 AppId による上書きアップグレード、ユーザデータの保護、バージョン注入、配布形態識別レジストリキーの書き込みを定める。
 ## Requirements
+
 ### Requirement: Inno Setup 6 を使ったインストーラ生成
 Windows 版のインストーラは Inno Setup 6 系で生成しなければならない（SHALL）。スクリプトはリポジトリ内の `installer/novel_viewer.iss` に配置しなければならない（SHALL）。
 
@@ -138,3 +139,19 @@ Inno Setup インストーラは `HKCU\Software\NovelViewer` 配下に `InstallT
 - **WHEN** インストーラを `installer.exe /SILENT` で起動する
 - **THEN** インタラクティブインストールと同様に `HKCU\Software\NovelViewer\InstallType` が `installer` として書き込まれる
 
+### Requirement: 廃止したエンジンのファイルを更新時に取り除く
+インストーラは、以前の版が `{app}` に置いた `qwen3_tts_ffi.dll`、`audiocpp_ffi.dll`、`model_specs\` を、更新のときに削除しなければならない（MUST）。新しい版はこれらを使わないためである。ユーザデータのパス（「ユーザデータの保護」）にあるファイルは、廃止したエンジンのモデルも含めて、削除してはならない（MUST NOT）。
+
+#### Scenario: 以前の版から更新する
+- **GIVEN** `{app}` に、以前の版の `qwen3_tts_ffi.dll`、`audiocpp_ffi.dll`、`model_specs\irodori_tts.json` がある
+- **WHEN** 新しい版のインストーラを実行する
+- **THEN** これらのファイルは無くなり、アプリは起動して読み上げができる
+
+#### Scenario: 取得済みのモデルは残る
+- **GIVEN** `{app}\models\` に、廃止したエンジンのモデルがある
+- **WHEN** 新しい版のインストーラを実行する
+- **THEN** `{app}\models\` のファイルは変更されずに残る
+
+#### Scenario: 新規にインストールする
+- **WHEN** 以前の版が無い環境でインストーラを実行する
+- **THEN** インストールは成功し、廃止したエンジンのファイルは置かれない

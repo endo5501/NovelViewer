@@ -444,7 +444,6 @@ void main() {
             ),
             ttsSupportedProvider.overrideWithValue(true),
             ttsAudioExportSupportedProvider.overrideWithValue(false),
-            ttsModelDirProvider.overrideWith((ref) => '/models/piper'),
             ttsAudioStateProvider.overrideWith((ref, _) async => audioState),
           ],
           child: const NovelViewerApp(),

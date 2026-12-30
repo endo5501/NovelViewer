@@ -168,7 +168,7 @@ class _VoiceReferenceSectionState extends ConsumerState<VoiceReferenceSection> {
       voicesFolderRevealSupportedProvider,
     );
     final dropSupported = ref.watch(voiceFileDragDropSupportedProvider);
-    // A change of engine or variant changes the files the list may show.
+    // A change of engine changes the files the list may show.
     ref.listen(
       acceptedReferenceExtensionsProvider,
       (_, _) => _loadVoiceFiles(),

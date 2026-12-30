@@ -4,16 +4,17 @@ NovelViewerはWeb小説サイト（なろう、カクヨム）から小説をダ
 
 ## 開発コマンド
 
- - `scripts/build_tts_macos.sh` - TTSエンジンビルド(mac)
+ - `scripts/build_speech_macos.sh` - speech.cpp（Irodori-TTS の実行系）のビルド(mac)
+ - `scripts/build_piper_macos.sh` - Piperビルド(mac)
  - `scripts/build_lame_macos.sh` - LAMEビルド(mac)
  - `fvm flutter build macos` - 本番ビルド(mac)
- - `scripts/build_tts_windows.bat` - TTSエンジンビルド(windows)
+ - `scripts/build_speech_windows.bat` - speech.cpp（Irodori-TTS の実行系）のビルド(windows、要 Vulkan SDK)
+ - `scripts/build_piper_windows.bat` - Piperビルド(windows)
  - `scripts/build_lame_windows.bat` - LAMEビルド(windows)
  - `fvm flutter build windows` - 本番ビルド(windows)
  - `fvm flutter test` - テスト実行
  - `fvm flutter analyze` - リント実行
  - `fvm flutter pub get` - 依存パッケージ取得
- - `scripts/benchmark_tts.sh --model-dir <dir> --max-tokens 200` - TTSベンチマーク実行（結果はbenchmarks/に保存）
  - `scripts/release.ps1 <X.Y.Z>` / `scripts/release.sh <X.Y.Z>` - リリース実行(windows/unix)。pubspec.yamlのversionを`X.Y.Z+(N+1)`に更新→commit→`vX.Y.Z`タグ付け→pushを一括実行（事前検証込み）。手動の`git tag`は使わずこのスクリプト経由でリリースする
 
 ## 必須ルール(MUST)
