@@ -787,18 +787,26 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
     }
 
     return (location) {
+      // Both or neither: an episode reopened beside a folder the reader has
+      // since entered would act on that folder's novel.
+      final undisturbed =
+          container.read(currentDirectoryProvider) ==
+              (leavesDirectory ? parent : directory) &&
+          container.read(selectedFileProvider)?.path ==
+              (leavesEpisode ? null : episode?.path);
+      if (!undisturbed) return;
+
       String moved(String from) => followedCurrentDirectory(
         currentDir: from,
         sourcePath: path,
         newSourcePath: location,
       )!;
-      if (leavesDirectory &&
-          container.read(currentDirectoryProvider) == parent) {
+      if (leavesDirectory) {
         container
             .read(currentDirectoryProvider.notifier)
             .setDirectory(moved(directory!));
       }
-      if (leavesEpisode && container.read(selectedFileProvider) == null) {
+      if (leavesEpisode) {
         container
             .read(selectedFileProvider.notifier)
             .rebase(FileEntry(name: episode!.name, path: moved(episode.path)));
@@ -972,21 +980,22 @@ class _FileBrowserPanelState extends ConsumerState<FileBrowserPanel> {
       ),
     ).then((confirmed) async {
       if (confirmed != true || !context.mounted) return;
+      // Not `ref`: a confirmed delete goes on though the drawer is closed.
+      final container = ProviderScope.containerOf(context, listen: false);
       try {
         // Before the delete flow closes the per-folder DB handles, or the
         // listing and the text viewer would open them again right after. There
         // is nothing to reopen afterwards.
-        await _leaveFolder(
-          ProviderScope.containerOf(context, listen: false),
-          dir.path,
+        await _leaveFolder(container, dir.path);
+        final deleteService = await container.read(
+          novelDeleteServiceProvider.future,
         );
-        final deleteService = await ref.read(novelDeleteServiceProvider.future);
         await deleteService.delete(dir.name, dir.path);
-        ref.invalidate(allNovelsProvider);
+        container.invalidate(allNovelsProvider);
         // The delete removed the novel's reference-source relations; anyone
         // holding the old list must not go on seeing them.
-        ref.invalidate(novelReferenceRelationsProvider);
-        invalidateEpisodeListings(ref.invalidate);
+        container.invalidate(novelReferenceRelationsProvider);
+        invalidateEpisodeListings(container.invalidate);
       } catch (e) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
