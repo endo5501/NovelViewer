@@ -629,6 +629,14 @@ class _VerticalTextViewerState extends ConsumerState<VerticalTextViewer>
                         ? 0
                         : _currentPage.clamp(0, totalPages - 1);
 
+                    // A new font or window size can leave more to read after this
+                    // page. The end panel does not time out, so it goes here.
+                    if (_boundaryPrompt.atEnd && safePage < totalPages - 1) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _boundaryPrompt.reset();
+                      });
+                    }
+
                     final currentSegments = totalPages > 0
                         ? pages[safePage]
                         : <TextSegment>[];

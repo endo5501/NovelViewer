@@ -597,6 +597,14 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
       _ => false,
     };
     final metrics = notification.metrics;
+    // Unlike a hint, the end panel does not time out, so it has to go whenever
+    // the text leaves the end. The outcomes below do not cover an update that
+    // goes from one extent straight to the other. The tolerance is for a
+    // bounce settling back onto the end.
+    if (_boundaryPrompt.atEnd &&
+        metrics.pixels < metrics.maxScrollExtent - 0.5) {
+      _boundaryPrompt.reset();
+    }
     switch (resolveScrollBoundary(
       pixels: metrics.pixels,
       minScrollExtent: metrics.minScrollExtent,
