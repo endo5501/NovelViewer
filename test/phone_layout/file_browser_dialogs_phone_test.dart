@@ -19,6 +19,8 @@ import 'package:novel_viewer/features/novel_reference/providers/novel_reference_
 import 'package:novel_viewer/features/reading_progress/providers/reading_progress_providers.dart';
 import 'package:novel_viewer/features/settings/providers/settings_providers.dart';
 import 'package:novel_viewer/features/text_download/providers/text_download_providers.dart';
+import 'package:novel_viewer/features/tts/providers/tts_availability_provider.dart';
+import 'package:novel_viewer/features/tts_drive_transfer/providers/tts_drive_transfer_providers.dart';
 import 'package:novel_viewer/l10n/app_localizations.dart';
 import 'package:novel_viewer/l10n/app_localization_delegates.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,11 +55,12 @@ NovelMetadata _novel(
   String folderName,
   String title, {
   String site = 'narou',
+  String? url,
 }) => NovelMetadata(
   siteType: site,
   novelId: folderName,
   title: title,
-  url: 'https://ncode.syosetu.com/$folderName/',
+  url: url ?? 'https://ncode.syosetu.com/$folderName/',
   folderName: folderName,
   episodeCount: 120,
   downloadedAt: DateTime(2024, 1, 1),
@@ -225,6 +228,32 @@ void main() {
   }
 
   group('file browser panel dialogs', () {
+    testWidgets('the novel menu fits with a long source host name', (
+      tester,
+    ) async {
+      final host = '${'long-subdomain.' * 8}example.com';
+      await pumpPanel(
+        tester,
+        novels: [
+          _novel(_novelFolder, _novelTitle, url: 'https://$host/n1234ab/'),
+        ],
+        overrides: [
+          llmSummarySupportedProvider.overrideWithValue(true),
+          ttsSupportedProvider.overrideWithValue(true),
+          ttsDriveAccessProvider.overrideWithValue(TtsDriveAccess.signedIn),
+        ],
+      );
+      await tester.longPress(find.text(_novelTitle));
+      await tester.pumpAndSettle();
+
+      final entries = find.byType(PopupMenuItem<String>);
+      expect(entries, findsNWidgets(8));
+      for (var i = 0; i < 8; i++) {
+        expectReachable(tester, entries.at(i));
+      }
+      expectReachable(tester, find.text(host));
+    });
+
     testWidgets('the delete-novel confirmation fits', (tester) async {
       await pumpPanel(tester);
       await openFromMenu(tester, _novelTitle, l10n.fileBrowser_deleteMenuItem);

@@ -214,7 +214,17 @@ void main() {
     for (final item in tester.widgetList<PopupMenuItem<String>>(
       find.byType(PopupMenuItem<String>),
     ))
-      (item.child! as Text).data!,
+      // An entry may carry a second line below its label.
+      tester
+          .widget<Text>(
+            find
+                .descendant(
+                  of: find.byWidget(item),
+                  matching: find.byType(Text),
+                )
+                .first,
+          )
+          .data!,
   ];
 
   void openEpisode(ProviderContainer container, String folder) => container
@@ -269,6 +279,7 @@ void main() {
   group('メニューの項目', () {
     const all = [
       '更新',
+      'ダウンロード元を開く',
       'タイトル変更',
       '参照元の設定...',
       '読み上げ音声の一括生成',
@@ -318,17 +329,22 @@ void main() {
         drive: TtsDriveAccess.hidden,
       );
 
-      expect(fromToolbar, ['更新', 'タイトル変更', '移動', '削除']);
+      expect(fromToolbar, ['更新', 'ダウンロード元を開く', 'タイトル変更', '移動', '削除']);
       expect(fromToolbar, fromTile);
     });
 
-    testWidgets('Web のコレクションでは音声の受け渡しが出ない', (tester) async {
+    testWidgets('Web のコレクションではダウンロード元と音声の受け渡しが出ない', (tester) async {
       final (fromTile, fromToolbar) = await bothMenus(
         tester,
         folderName: 'web_my_list',
       );
 
-      expect(fromToolbar, [...all]..remove('読み上げ音声の受け渡し'));
+      expect(
+        fromToolbar,
+        [...all]
+          ..remove('ダウンロード元を開く')
+          ..remove('読み上げ音声の受け渡し'),
+      );
       expect(fromToolbar, fromTile);
     });
 
