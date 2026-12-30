@@ -125,6 +125,7 @@ class _LoggingNovelDeleteService extends Fake implements NovelDeleteService {
 class _EndingPlaybackSession extends Fake implements TtsPlaybackSession {
   final _ended = Completer<void>();
   void finish() => _ended.complete();
+  void fail() => _ended.completeError(StateError('shutdown failed'));
   @override
   Future<void> get ended => _ended.future;
 }
@@ -435,6 +436,31 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(log, contains('fileop:delete'));
+    });
+
+    testWidgets('a move that fails while still getting ready reopens both and '
+        'says so, even with the drawer closed', (tester) async {
+      final log = <String>[];
+      final playback = _EndingPlaybackSession();
+      final shown = ValueNotifier(true);
+      addTearDown(shown.dispose);
+      await pumpBrowsing(tester, log: log, playback: playback, shown: shown);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(FileBrowserPanel)),
+      );
+
+      await chooseFromMenu(tester, '移動');
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle();
+      shown.value = false;
+      await tester.pumpAndSettle();
+      playback.fail();
+      await tester.pumpAndSettle();
+
+      expect(log, isNot(contains('fileop:move')));
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(container.read(currentDirectoryProvider), novelPath);
+      expect(container.read(selectedFileProvider)?.path, '$novelPath/0001.txt');
     });
   });
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,10 +60,13 @@ class _FakeFileSystemService extends FileSystemService {
 
 class _RecordingNovelDeleteService extends Fake implements NovelDeleteService {
   final deleted = <({String name, String path})>[];
+  bool fail = false;
 
   @override
-  Future<void> delete(String folderName, String folderPath) async =>
-      deleted.add((name: folderName, path: folderPath));
+  Future<void> delete(String folderName, String folderPath) async {
+    if (fail) throw const FileSystemException('in use');
+    deleted.add((name: folderName, path: folderPath));
+  }
 }
 
 void main() {
@@ -77,6 +81,7 @@ void main() {
   Future<ProviderContainer> pumpPanel(
     WidgetTester tester, {
     required String currentDirectory,
+    String libraryPath = '/library',
     String folderName = 'narou_n1234ab',
     Future<List<NovelMetadata>>? novels,
     bool llm = true,
@@ -88,7 +93,7 @@ void main() {
         // A fresh scope per call, so one test can compare two locations.
         key: UniqueKey(),
         overrides: [
-          libraryPathProvider.overrideWithValue('/library'),
+          libraryPathProvider.overrideWithValue(libraryPath),
           allNovelsProvider.overrideWith(
             (ref) => novels ?? [_novel(folderName)],
           ),
@@ -372,6 +377,58 @@ void main() {
       expect(fs.moved, hasLength(1));
       expect(container.read(currentDirectoryProvider), '/library/読書中');
       expect(container.read(selectedFileProvider), isNull);
+    });
+
+    testWidgets('移動が終わるまで、一覧の操作を受け付けない', (tester) async {
+      // Entering the novel again would put its old path back in use.
+      final gate = fs.moveGate = Completer<void>();
+      final container = await pumpPanel(
+        tester,
+        currentDirectory: '/library/narou_n1234ab',
+      );
+      openEpisode(container, '/library/narou_n1234ab');
+
+      await openMenu(tester);
+      await choose(tester, '移動');
+      await tester.tap(find.text('完結済み'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_title), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(container.read(currentDirectoryProvider), '/library');
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        container.read(currentDirectoryProvider),
+        p.join('/library/完結済み', 'narou_n1234ab'),
+      );
+      // And accepted again afterwards.
+      await tester.tap(find.byIcon(Icons.arrow_upward));
+      await tester.pumpAndSettle();
+      expect(container.read(currentDirectoryProvider), '/library/完結済み');
+    });
+
+    testWidgets('削除に失敗して小説が残っていれば、元の場所で話を開き直す', (tester) async {
+      final library = Directory.systemTemp.createTempSync('novel_menu');
+      addTearDown(() => library.deleteSync(recursive: true));
+      final novel = p.join(library.path, 'narou_n1234ab');
+      File(p.join(novel, _episode)).createSync(recursive: true);
+      deleteService.fail = true;
+      final container = await pumpPanel(
+        tester,
+        libraryPath: library.path,
+        currentDirectory: novel,
+      );
+      openEpisode(container, novel);
+
+      await openMenu(tester);
+      await choose(tester, '削除');
+      await tester.tap(find.widgetWithText(TextButton, '削除'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(container.read(currentDirectoryProvider), novel);
+      expect(container.read(selectedFileProvider)?.name, _episode);
     });
 
     testWidgets('移動に失敗すると元の場所のままで、話も開いている', (tester) async {
