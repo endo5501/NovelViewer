@@ -1017,6 +1017,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get episodeSource_lastEpisode => 'This is the last downloaded episode';
+
+  @override
+  String get episodeSource_open => 'Open this episode on its site';
+
+  @override
+  String get homeScreen_moreTooltip => 'More';
+
+  @override
+  String episodeSource_openOnHost(String host) {
+    return 'Open on $host';
+  }
+
+  @override
+  String get episodeSource_openFailed =>
+      'Could not open the page of this episode';
+
+  @override
   String get update_badgeTooltip => 'Update available';
 
   @override

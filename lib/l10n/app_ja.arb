@@ -699,6 +699,18 @@
       }
     }
   },
+  "episodeSource_lastEpisode": "ダウンロード済みの最後の話です",
+  "episodeSource_open": "この話をサイトで開く",
+  "homeScreen_moreTooltip": "メニュー",
+  "episodeSource_openOnHost": "{host} で開く",
+  "@episodeSource_openOnHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "episodeSource_openFailed": "この話のページを開けませんでした",
   "update_badgeTooltip": "更新があります",
   "update_dialogTitle": "新しいバージョンが利用可能です",
   "update_versionTransition": "{current} → {newVersion}",

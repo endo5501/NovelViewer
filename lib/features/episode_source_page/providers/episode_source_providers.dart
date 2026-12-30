@@ -25,6 +25,18 @@ final episodeSourceWorkUriProvider = Provider<Uri?>((ref) {
   return novel == null ? null : episodeSourceWorkUri(novel);
 });
 
+/// The page of the work to offer past the end of the open episode, or null
+/// when the episode is not the last one, or has no source page.
+///
+/// Not "there is no next episode": that is also the answer while the listing
+/// is still loading, or when the open file is not in it.
+final episodeEndSourceProvider = Provider<Uri?>((ref) {
+  final file = ref.watch(selectedFileProvider);
+  final last = ref.watch(readingEpisodesProvider).value?.lastOrNull;
+  if (file == null || last?.path != file.path) return null;
+  return ref.watch(episodeSourceWorkUriProvider);
+});
+
 /// Finds the page of the open episode, or null when there is none to offer.
 /// Called when the reader asks for the page, not before.
 final resolveEpisodeSourceProvider = Provider<Future<Uri?> Function()>(

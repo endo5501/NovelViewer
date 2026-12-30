@@ -994,6 +994,23 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get episodeSource_lastEpisode => 'ダウンロード済みの最後の話です';
+
+  @override
+  String get episodeSource_open => 'この話をサイトで開く';
+
+  @override
+  String get homeScreen_moreTooltip => 'メニュー';
+
+  @override
+  String episodeSource_openOnHost(String host) {
+    return '$host で開く';
+  }
+
+  @override
+  String get episodeSource_openFailed => 'この話のページを開けませんでした';
+
+  @override
   String get update_badgeTooltip => '更新があります';
 
   @override

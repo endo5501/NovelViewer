@@ -16,6 +16,8 @@ import 'package:novel_viewer/features/episode_navigation/domain/file_entry_start
 import 'package:novel_viewer/features/episode_navigation/providers/adjacent_files_provider.dart';
 import 'package:novel_viewer/features/episode_navigation/providers/episode_navigation_controller.dart';
 import 'package:novel_viewer/features/episode_navigation/providers/pending_file_entry_intent_provider.dart';
+import 'package:novel_viewer/features/episode_source_page/presentation/episode_end_panel.dart';
+import 'package:novel_viewer/features/episode_source_page/providers/episode_source_providers.dart';
 import 'package:novel_viewer/features/file_browser/providers/file_browser_providers.dart';
 import 'package:novel_viewer/features/llm_summary/domain/mark_matcher.dart';
 import 'package:novel_viewer/features/llm_summary/presentation/analysis_runner.dart';
@@ -458,6 +460,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         ref.read(selectedTextProvider.notifier).setSelection(null);
         _lastScrollKey = null;
         _lastTtsScrolledRange = null;
+        _boundaryPrompt.reset();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           ref.read(currentViewLineProvider.notifier).set(1);
@@ -612,6 +615,8 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
     }
   }
 
+  bool _offersEpisodeEnd() => ref.read(episodeEndSourceProvider) != null;
+
   void _onBoundaryPromptChanged() {
     if (mounted) setState(() {});
   }
@@ -686,6 +691,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
           ? EpisodeBoundaryDirection.next
           : EpisodeBoundaryDirection.previous,
       hasAdjacent: (forward ? adjacent.next : adjacent.prev) != null,
+      offerEnd: _offersEpisodeEnd(),
     );
     if (!confirmed) return;
 
@@ -1167,6 +1173,7 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
         onMarkExit: _onMarkExit,
         onMarkTap: _onMarkTap,
         onHoverHideRequest: _onHoverHideRequest,
+        offersEpisodeEnd: _offersEpisodeEnd,
         onCenterDoubleTap: () {
           ref.read(fileBrowserOpenRequestProvider.notifier).request();
         },
@@ -1535,7 +1542,12 @@ class _TextContentRendererState extends ConsumerState<TextContentRenderer> {
             },
             child: Stack(
               fit: StackFit.expand,
-              children: [scrollView, ?_buildBoundaryHint(context)],
+              children: [
+                scrollView,
+                ?_buildBoundaryHint(context),
+                if (_boundaryPrompt.atEnd)
+                  EpisodeEndPanel(onClose: _boundaryPrompt.reset),
+              ],
             ),
           ),
         ),

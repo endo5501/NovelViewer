@@ -988,6 +988,23 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get episodeSource_lastEpisode => '这是已下载的最后一话';
+
+  @override
+  String get episodeSource_open => '在网站上打开本话';
+
+  @override
+  String get homeScreen_moreTooltip => '更多';
+
+  @override
+  String episodeSource_openOnHost(String host) {
+    return '在 $host 打开';
+  }
+
+  @override
+  String get episodeSource_openFailed => '无法打开本话的页面';
+
+  @override
   String get update_badgeTooltip => '有可用更新';
 
   @override
